@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · agente",
-  "version": "1.0.0-borrador.1",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo."
+  "version": "1.0.0-borrador.2",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO`. Espera y reenvía con la misma clave.\n- Si la clave ya se usó con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor.** Una respuesta `SEGUNDO_FACTOR` no consume la `Idempotency-Key`. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez."
  },
  "servers": [
   {
@@ -305,7 +305,7 @@
   "/acceso/invitacion/completar": {
    "post": {
     "operationId": "completarInvitacion",
-    "summary": "Alta de agentes y personal",
+    "summary": "Alta de agentes y personal, y contraseña nueva tras restablecer el acceso",
     "tags": [
      "acceso"
     ],
@@ -1162,7 +1162,8 @@
      "PIN_BLOQUEADO",
      "LIMITE_SUPERADO",
      "PRODUCTO_INACTIVO",
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1323,7 +1324,8 @@
      "EFECTIVO_INSUFICIENTE",
      "CAJA_CERRADA",
      "PIN_INCORRECTO",
-     "PIN_BLOQUEADO"
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1480,7 +1482,8 @@
      "LIMITE_SUPERADO",
      "CAJA_CERRADA",
      "PIN_INCORRECTO",
-     "PIN_BLOQUEADO"
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1613,7 +1616,8 @@
      "ESTADO_NO_VALIDO",
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
-     "EFECTIVO_INSUFICIENTE"
+     "EFECTIVO_INSUFICIENTE",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1788,7 +1792,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1857,7 +1862,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1972,7 +1978,8 @@
     },
     "x-errores": [
      "EFECTIVO_INSUFICIENTE",
-     "CAJA_CERRADA"
+     "CAJA_CERRADA",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2087,7 +2094,8 @@
     },
     "x-errores": [
      "ESTADO_NO_VALIDO",
-     "PIN_INCORRECTO"
+     "PIN_INCORRECTO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2157,7 +2165,8 @@
     },
     "x-errores": [
      "SALDO_INSUFICIENTE",
-     "PIN_INCORRECTO"
+     "PIN_INCORRECTO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2227,7 +2236,8 @@
     },
     "x-errores": [
      "SALDO_INSUFICIENTE",
-     "PIN_INCORRECTO"
+     "PIN_INCORRECTO",
+     "OPERACION_EN_CURSO"
     ]
    }
   }
@@ -2245,7 +2255,7 @@
     "name": "Idempotency-Key",
     "in": "header",
     "required": true,
-    "description": "La misma al reintentar el mismo intento",
+    "description": "La misma al reintentar el mismo intento, también si se perdió la respuesta o tras SEGUNDO_FACTOR. Una nueva para cada intento distinto",
     "schema": {
      "$ref": "#/components/schemas/Id"
     }
@@ -2417,6 +2427,7 @@
      "VALIDACION",
      "ESTADO_NO_VALIDO",
      "IDEMPOTENCIA_DISTINTA",
+     "OPERACION_EN_CURSO",
      "SALDO_INSUFICIENTE",
      "CAJA_CERRADA",
      "EFECTIVO_INSUFICIENTE",
@@ -3082,7 +3093,7 @@
       "enum": [
        "pendiente",
        "aceptada",
-       "cancelada"
+       "anulada"
       ]
      },
      "creada": {

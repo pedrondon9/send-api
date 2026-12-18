@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · cliente",
-  "version": "1.0.0-borrador.1",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo."
+  "version": "1.0.0-borrador.2",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO`. Espera y reenvía con la misma clave.\n- Si la clave ya se usó con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor.** Una respuesta `SEGUNDO_FACTOR` no consume la `Idempotency-Key`. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez."
  },
  "servers": [
   {
@@ -1446,7 +1446,8 @@
      "CUENTA_SIN_VERIFICAR",
      "PRODUCTO_INACTIVO",
      "LIMITE_SUPERADO",
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1511,7 +1512,8 @@
     },
     "x-errores": [
      "LIMITE_SUPERADO",
-     "PRODUCTO_INACTIVO"
+     "PRODUCTO_INACTIVO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1582,7 +1584,8 @@
     "x-errores": [
      "SALDO_INSUFICIENTE",
      "PIN_INCORRECTO",
-     "PIN_BLOQUEADO"
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1635,7 +1638,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1751,7 +1755,7 @@
     "name": "Idempotency-Key",
     "in": "header",
     "required": true,
-    "description": "La misma al reintentar el mismo intento",
+    "description": "La misma al reintentar el mismo intento, también si se perdió la respuesta o tras SEGUNDO_FACTOR. Una nueva para cada intento distinto",
     "schema": {
      "$ref": "#/components/schemas/Id"
     }
@@ -1893,6 +1897,7 @@
      "VALIDACION",
      "ESTADO_NO_VALIDO",
      "IDEMPOTENCIA_DISTINTA",
+     "OPERACION_EN_CURSO",
      "SALDO_INSUFICIENTE",
      "CAJA_CERRADA",
      "EFECTIVO_INSUFICIENTE",

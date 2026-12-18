@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API",
-  "version": "1.0.0-borrador.1",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo."
+  "version": "1.0.0-borrador.2",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO`. Espera y reenvía con la misma clave.\n- Si la clave ya se usó con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor.** Una respuesta `SEGUNDO_FACTOR` no consume la `Idempotency-Key`. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez."
  },
  "servers": [
   {
@@ -548,7 +548,7 @@
   "/acceso/invitacion/completar": {
    "post": {
     "operationId": "completarInvitacion",
-    "summary": "Alta de agentes y personal",
+    "summary": "Alta de agentes y personal, y contraseña nueva tras restablecer el acceso",
     "tags": [
      "acceso"
     ],
@@ -1764,7 +1764,8 @@
      "CUENTA_SIN_VERIFICAR",
      "PRODUCTO_INACTIVO",
      "LIMITE_SUPERADO",
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1832,7 +1833,8 @@
     },
     "x-errores": [
      "LIMITE_SUPERADO",
-     "PRODUCTO_INACTIVO"
+     "PRODUCTO_INACTIVO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1906,7 +1908,8 @@
     "x-errores": [
      "SALDO_INSUFICIENTE",
      "PIN_INCORRECTO",
-     "PIN_BLOQUEADO"
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -1962,7 +1965,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2456,7 +2460,8 @@
      "PIN_BLOQUEADO",
      "LIMITE_SUPERADO",
      "PRODUCTO_INACTIVO",
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2623,7 +2628,8 @@
      "EFECTIVO_INSUFICIENTE",
      "CAJA_CERRADA",
      "PIN_INCORRECTO",
-     "PIN_BLOQUEADO"
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2786,7 +2792,8 @@
      "LIMITE_SUPERADO",
      "CAJA_CERRADA",
      "PIN_INCORRECTO",
-     "PIN_BLOQUEADO"
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2925,7 +2932,8 @@
      "ESTADO_NO_VALIDO",
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
-     "EFECTIVO_INSUFICIENTE"
+     "EFECTIVO_INSUFICIENTE",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -3109,7 +3117,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -3181,7 +3190,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -3302,7 +3312,8 @@
     },
     "x-errores": [
      "EFECTIVO_INSUFICIENTE",
-     "CAJA_CERRADA"
+     "CAJA_CERRADA",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -3423,7 +3434,8 @@
     },
     "x-errores": [
      "ESTADO_NO_VALIDO",
-     "PIN_INCORRECTO"
+     "PIN_INCORRECTO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -3496,7 +3508,8 @@
     },
     "x-errores": [
      "SALDO_INSUFICIENTE",
-     "PIN_INCORRECTO"
+     "PIN_INCORRECTO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -3569,7 +3582,8 @@
     },
     "x-errores": [
      "SALDO_INSUFICIENTE",
-     "PIN_INCORRECTO"
+     "PIN_INCORRECTO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -4087,7 +4101,8 @@
     "x-errores": [
      "ESTADO_NO_VALIDO",
      "SALDO_INSUFICIENTE",
-     "SEGUNDO_FACTOR"
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -4189,7 +4204,7 @@
    },
    "post": {
     "operationId": "crearAgencia",
-    "summary": "Devuelve el enlace de invitación",
+    "summary": "Crea el agente y devuelve el enlace de invitación. Al repetir, enlaceVisible es false",
     "tags": [
      "admin"
     ],
@@ -4197,7 +4212,11 @@
      "admin"
     ],
     "x-permiso": "agencias.gestionar",
-    "parameters": [],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
     "responses": {
      "201": {
       "description": "Correcto",
@@ -4247,7 +4266,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "OPERACION_EN_CURSO"
+    ]
    }
   },
   "/admin/agencias/{id}": {
@@ -4456,6 +4478,105 @@
    }
   },
   "/admin/agencias/{id}/recargas": {
+   "get": {
+    "operationId": "listarRecargasAgencia",
+    "summary": "Recargas enviadas a un agente, por estado",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "aceptada",
+        "anulada"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RecargaAgente"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
    "post": {
     "operationId": "crearRecargaAgente",
     "summary": "El agente debe aceptarla",
@@ -4533,7 +4654,144 @@
     },
     "x-errores": [
      "ESTADO_NO_VALIDO",
-     "SEGUNDO_FACTOR"
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/agencias/{id}/invitacion": {
+   "post": {
+    "operationId": "crearInvitacionAgencia",
+    "summary": "Otro enlace mientras la cuenta no se haya activado. Anula el anterior. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Invitacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/recargas/{id}/anular": {
+   "post": {
+    "operationId": "anularRecargaAgente",
+    "summary": "Solo mientras siga pendiente de aceptar. No mueve dinero",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaAgente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -4705,7 +4963,8 @@
     "x-errores": [
      "ESTADO_NO_VALIDO",
      "SALDO_INSUFICIENTE",
-     "SEGUNDO_FACTOR"
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -5402,6 +5661,9 @@
       "schema": {
        "$ref": "#/components/schemas/Id"
       }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
      }
     ],
     "responses": {
@@ -5434,7 +5696,8 @@
     "x-errores": [
      "SIN_PERMISO",
      "ESTADO_NO_VALIDO",
-     "SEGUNDO_FACTOR"
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -5846,7 +6109,7 @@
    },
    "post": {
     "operationId": "crearUsuario",
-    "summary": "Devuelve el enlace de invitación",
+    "summary": "Crea el usuario y devuelve el enlace de invitación. Al repetir, enlaceVisible es false",
     "tags": [
      "admin"
     ],
@@ -5854,7 +6117,11 @@
      "admin"
     ],
     "x-permiso": "usuarios.gestionar",
-    "parameters": [],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
     "responses": {
      "201": {
       "description": "Correcto",
@@ -5927,7 +6194,8 @@
      }
     },
     "x-errores": [
-     "SEGUNDO_FACTOR"
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -6008,6 +6276,143 @@
     },
     "x-errores": [
      "SEGUNDO_FACTOR"
+    ]
+   }
+  },
+  "/admin/usuarios/{id}/invitacion": {
+   "post": {
+    "operationId": "crearInvitacionUsuario",
+    "summary": "Otro enlace mientras la cuenta no se haya activado. Anula el anterior. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Invitacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/usuarios/{id}/restablecer-acceso": {
+   "post": {
+    "operationId": "restablecerAccesoUsuario",
+    "summary": "Cierra sus sesiones, anula contraseña y segundo factor, y devuelve un enlace que caduca en 72 horas. Nunca sobre uno mismo. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Invitacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -6179,7 +6584,7 @@
     "name": "Idempotency-Key",
     "in": "header",
     "required": true,
-    "description": "La misma al reintentar el mismo intento",
+    "description": "La misma al reintentar el mismo intento, también si se perdió la respuesta o tras SEGUNDO_FACTOR. Una nueva para cada intento distinto",
     "schema": {
      "$ref": "#/components/schemas/Id"
     }
@@ -6357,6 +6762,7 @@
      "VALIDACION",
      "ESTADO_NO_VALIDO",
      "IDEMPOTENCIA_DISTINTA",
+     "OPERACION_EN_CURSO",
      "SALDO_INSUFICIENTE",
      "CAJA_CERRADA",
      "EFECTIVO_INSUFICIENTE",
@@ -7192,7 +7598,7 @@
       "enum": [
        "pendiente",
        "aceptada",
-       "cancelada"
+       "anulada"
       ]
      },
      "creada": {
@@ -7620,6 +8026,15 @@
         "type": "null"
        }
       ]
+     },
+     "recargasPendientes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Recargas que el agente aún no ha aceptado"
+     },
+     "importePendiente": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Suma de las recargas pendientes. No está incluida en el saldo"
      }
     },
     "required": [
@@ -7634,7 +8049,9 @@
      "saldo",
      "efectivo",
      "comision",
-     "ultimaActividad"
+     "ultimaActividad",
+     "recargasPendientes",
+     "importePendiente"
     ]
    },
    "AgenciaEntrada": {
@@ -8173,16 +8590,24 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
+     "enlaceVisible": {
+      "type": "boolean",
+      "description": "false al repetir la petición con la misma clave: el enlace ya se mostró"
+     },
      "enlace": {
-      "type": "string",
+      "type": [
+       "string",
+       "null"
+      ],
       "format": "uri",
-      "description": "Un solo uso. Se muestra una vez"
+      "description": "Un solo uso. Se muestra una vez; null si enlaceVisible es false"
      },
      "caduca": {
       "$ref": "#/components/schemas/FechaHora"
      }
     },
     "required": [
+     "enlaceVisible",
      "enlace",
      "caduca"
     ]
