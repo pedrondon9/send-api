@@ -8,6 +8,8 @@
 | Anular operaciones | Sí | Sí | No | No |
 | Recargar agentes, anular sus recargas pendientes y aprobar reembolsos | Sí | No | Sí | No |
 | Crear y desactivar agentes | Sí | Sí | No | No |
+| Bloquear y desbloquear agentes, y confirmar cambios de su teléfono de acceso | Sí | Sí | No | No |
+| Volver a activar a un agente dado de baja | Sí | No | No | No |
 | Bloquear clientes | Sí | Sí | No | No |
 | Proponer comisiones | Sí | Sí | No | No |
 | Aprobar comisiones | Sí | No | No | No |
@@ -17,7 +19,37 @@ Claves usadas en el contrato (`x-permiso`), en el mismo orden: `operaciones.ver`
 
 Los agentes solo ven y operan su agencia. Los clientes solo ven lo suyo.
 
-Restablecer el acceso de un superadmin necesita a dos superadmins distintos de él: uno lo pide y otro lo confirma. Detalle en `docs/06-seguridad.md`.
+### Acciones que necesitan a dos personas
+Una persona lo pide y otra, con el mismo permiso, lo confirma. Quien confirma nunca es quien lo pidió ni la persona afectada. Hasta entonces no cambia nada. Se puede rechazar con motivo.
+
+| Acción | Permiso de ambas |
+|---|---|
+| Cambiar el teléfono de acceso de un agente | `agencias.gestionar` |
+| Cambiar el teléfono de acceso de alguien de la central | `usuarios.gestionar` |
+| Crear un superadmin o ascender a alguien a superadmin | `usuarios.gestionar` |
+| Restablecer el acceso de un superadmin | `usuarios.gestionar` |
+
+Detalle en `docs/06-seguridad.md`.
+
+## Teléfonos
+- `telefonoPublico` de una agencia: se muestra a los clientes. Lo cambia quien tenga `agencias.gestionar`.
+- `telefonoAcceso`: sirve para entrar, recuperar la cuenta y recibir avisos de seguridad. **Es único entre todas las cuentas:** central, agentes y clientes. Si ya lo usa otra, se responde `TELEFONO_EN_USO`.
+
+## Estado de una cuenta
+Vale para agentes y personal de la central.
+
+| Estado | Significado |
+|---|---|
+| `invitada` | Aún no se ha activado, o se restableció su acceso |
+| `activa` | Uso normal |
+| `bloqueada` | No entra y sus sesiones se cierran. Sus datos y su saldo no cambian |
+| `desactivada` | Baja. No entra ni puede operar. Solo la revierte un superadmin |
+
+**Bloqueo automático:** 10 intentos fallidos seguidos de contraseña o de segundo factor. Cuentan juntos y vuelven a cero al completar una entrada. Se guarda el motivo.
+**Bloqueo manual:** la central bloquea con motivo y sesión reforzada. Queda en la auditoría.
+**Desbloqueo:** a un agente, quien tenga `agencias.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con sesión reforzada y motivo, y nunca uno mismo. Recuperar la contraseña no quita un bloqueo.
+
+El bloqueo del PIN es distinto: solo impide confirmar operaciones y se rige por `docs/06-seguridad.md`.
 
 ## Tipos de agente
 `financiado`, `capital_propio`, `interno`. El tipo determina su parte de la comisión.
@@ -94,7 +126,7 @@ El tipo del agente que **envía** se fija al crear. El del que **paga**, al paga
 ### Versiones
 - Estados: `borrador` → `propuesta` → `aprobada` → `vigente` → `sustituida`. También `rechazada`.
 - Requiere motivo y fecha de entrada en vigor.
-- **Quien propone no puede aprobar.**
+- **Quien propone no puede aprobar.** Tampoco puede aprobar una cuenta que esa persona creó, ascendió o restableció en los últimos 30 días, contados hasta el momento de aprobar.
 - Validaciones: tramos crecientes y sin huecos, importes enteros no negativos, porcentajes de 0 a 100, y la suma del mayor porcentaje de envío, el mayor de pago y el IVA ≤ 100 %. Lo mismo para la app.
 - Aviso, sin bloquear, si lo que queda para Send no cubre los SMS.
 
@@ -115,6 +147,7 @@ Son configurables. Los topes legales están pendientes de confirmar.
 - Verificación del teléfono al crear la cuenta, acceso desde un dispositivo nuevo, recuperación y cambio de teléfono.
 - Activación de cuentas de agentes y personal, también tras restablecer el acceso.
 - Aviso al titular cuando se usa uno de sus códigos de recuperación.
+- Cambio del teléfono de acceso: código al número nuevo y aviso al anterior.
 - Avisos de envío, cobro, recarga, retiro y anulación.
 - **El SMS al destinatario no lleva el código de cobro.** Solo lo recibe quien envía, en pantalla, en el recibo o, si lo pide, por SMS.
 - Nunca se envían contraseñas ni PIN.

@@ -11,6 +11,10 @@
 8. Se conserva el diseño del prototipo, con sus azules (afecta a las aplicaciones).
 9. Se eliminan los envíos internacionales y las demás conexiones externas.
 
+10. Nadie actúa solo sobre el acceso de un superadmin ni sobre un teléfono de acceso: hacen falta dos personas (Pedro, 2026-12-18).
+11. El teléfono de acceso es único entre central, agentes y clientes (Pedro, 2026-12-18).
+12. Una cuenta se bloquea tras 10 fallos seguidos o a mano; `desactivada` es la baja (Pedro, 2026-12-18).
+
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
 

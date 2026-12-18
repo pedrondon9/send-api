@@ -1,5 +1,70 @@
 # Cambios del contrato
 
+## 1.0.0-borrador.4
+Sigue siendo un borrador. Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
+
+**Qué archivo copiar, sin editarlo**
+
+| Aplicación | Archivo |
+|---|---|
+| Cliente | `contrato/openapi.cliente.json` |
+| Punto de venta (agente) | `contrato/openapi.agente.json` |
+| Administración | `contrato/openapi.admin.json` |
+
+### Qué rompe respecto a borrador.1
+
+| Aplicación | Qué rompe | Qué hacer |
+|---|---|---|
+| Cliente | Nada | Tratar los errores nuevos: `OPERACION_EN_CURSO`, `TELEFONO_EN_USO` y `CUENTA_BLOQUEADA` al entrar |
+| Agente | `POST /acceso/invitacion/completar` exige `codigo` | Pedir antes el SMS con `POST /acceso/invitacion/codigo` |
+| Agente | `POST /agencia/operaciones/{ref}/recibo-sms` exige `Idempotency-Key` | Enviar la clave |
+| Agente | En `RecargaAgente`, `cancelada` pasa a `anulada` | Cambiar el valor |
+| Administración | `POST /acceso/invitacion/completar` exige `codigo` | Igual que en Agente |
+| Administración | Exigen `Idempotency-Key`: `POST /admin/agencias`, `POST /admin/usuarios`, `POST /admin/agencias/{id}/pin/desbloquear`, `POST /admin/reembolsos/{id}/rechazar`, `POST /admin/tarifas` y `proponer`, `aprobar` y `rechazar` de una tarifa | Enviar la clave |
+| Administración | `telefono` desaparece de `AgenciaAdmin` y `AgenciaEntrada`: ahora son `telefonoPublico` y `telefonoAcceso` | Dos campos en el formulario |
+| Administración | `PATCH /admin/agencias/{id}` ya no acepta `telefono`, solo `telefonoPublico` | El de acceso, en `POST /admin/agencias/{id}/telefono-acceso` |
+| Administración | `PATCH /admin/agencias/{id}` con `activa: true` solo lo puede hacer un superadmin | Tratar `SIN_PERMISO` |
+| Administración | `POST /admin/usuarios` exige `telefonoAcceso`, y `motivo` si el rol es superadmin | Añadir los campos |
+| Administración | `POST /admin/usuarios` puede devolver `usuario` e `invitacion` en `null`, con un `nombramiento` pendiente | Mostrar que espera confirmación |
+| Administración | `PATCH /admin/usuarios/{id}` ya no acepta `rol: superadmin` | Usar `POST /admin/usuarios/{id}/ascender` |
+| Administración | `POST /admin/agencias` puede responder `SEGUNDO_FACTOR` | Reforzar la sesión y repetir con la misma clave |
+| Administración | `POST /acceso/totp/iniciar` puede responder `SEGUNDO_FACTOR` si ya hay un TOTP activo | Reforzar antes |
+| Administración | Cualquier ruta con sesión puede responder `SEGUNDO_FACTOR_PENDIENTE` | Llevar a configurar el TOTP |
+| Administración | En `UsuarioCentral`, `segundoFactor` pasa a `segundoFactorActivo` | Cambiar el nombre |
+| Administración | `Invitacion.enlace` puede ser `null`; nuevo `enlaceVisible` | Si es `false`, ofrecer generar otro enlace |
+| Administración | Al crear una recarga, `ingreso` pasa a `numeroIngreso`; devuelve `RecargaAdmin`, y `cancelada` pasa a `anulada` | Cambiar los nombres |
+| Administración | `POST /admin/operaciones/{ref}/anular` rechaza las recargas de agente | Usar `POST /admin/recargas/{id}/anular` |
+
+### Novedades respecto a borrador.3
+
+**Las tres aplicaciones**
+- Errores nuevos: `TELEFONO_EN_USO` (409) y `SEGUNDO_FACTOR_PENDIENTE` (403, solo en Administración).
+- `POST /acceso/entrar` y `/acceso/segundo-factor` pueden responder `CUENTA_BLOQUEADA`. Indica que debe contactar con la central.
+
+**Cliente**
+- `TELEFONO_EN_USO` puede llegar al completar el registro o al confirmar un cambio de teléfono.
+- `Agencia.telefono` no cambia de nombre: es el público.
+
+**Administración**
+- **Peticiones con dos personas.** Cambiar un teléfono de acceso, crear o ascender a un superadmin y restablecer a un superadmin quedan en `pendiente` hasta que otra persona lo confirma. No ofrezcas confirmar a quien lo pidió. Estados: `pendiente`, `completado`, `rechazado` y `caducado`.
+- **Cambio de teléfono, en orden:** pedirlo; introducir en `comprobar` el código que recibió el número nuevo, en 5 minutos; y que otra persona lo confirme.
+- `AgenciaAdmin` y `UsuarioCentral` añaden `bloqueo`: origen, motivo y fecha, o `null`.
+- `POST /acceso/reforzar` admite `metodo: recuperacion`.
+- Tras entrar con un código de recuperación, lleva directamente a configurar un TOTP nuevo.
+
+| Ruta nueva | Permiso | Clave | Segundo factor |
+|---|---|---|---|
+| `POST /admin/agencias/{id}/telefono-acceso`, `/bloquear` y `/desbloquear` | `agencias.gestionar` | Sí | Sí |
+| `POST /admin/usuarios/{id}/telefono-acceso`, `/bloquear`, `/desbloquear` y `/ascender` | `usuarios.gestionar` | Sí | Sí |
+| `GET /admin/cambios-telefono/agencias` | `agencias.gestionar` | No | No |
+| `GET /admin/cambios-telefono/usuarios` | `usuarios.gestionar` | No | No |
+| `POST /admin/cambios-telefono/agencias/{id}/comprobar` y `/admin/cambios-telefono/usuarios/{id}/comprobar` | El de su lista | No | No |
+| `POST /admin/cambios-telefono/agencias/{id}/confirmar` y `/admin/cambios-telefono/usuarios/{id}/confirmar` | El de su lista | Sí | Sí |
+| `POST /admin/cambios-telefono/agencias/{id}/rechazar` y `/admin/cambios-telefono/usuarios/{id}/rechazar` | El de su lista | Sí | No |
+| `GET /admin/nombramientos` | `usuarios.gestionar` | No | No |
+| `POST /admin/nombramientos/{id}/confirmar` | `usuarios.gestionar` | Sí | Sí |
+| `POST /admin/nombramientos/{id}/rechazar` y `/admin/restablecimientos/{id}/rechazar` | `usuarios.gestionar` | Sí | No |
+
 ## 1.0.0-borrador.3
 Sigue siendo un borrador. Si vienes de `borrador.1`, puedes saltarte el `borrador.2`: la tabla siguiente lo incluye todo.
 

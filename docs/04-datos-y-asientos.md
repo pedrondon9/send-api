@@ -8,11 +8,11 @@
 
 ## Tablas principales
 
-**Identidad:** `usuario` (tipo cliente, agente o central; teléfono, también en la central; nombre de usuario en la central; hash de contraseña, estado), `rol`, `usuario_rol`, `credencial_pin` (hash, fallos, bloqueado_hasta), `segundo_factor`, `codigo_recuperacion` (hash, usado_en), `invitacion` (usuario, hash del enlace, caducidad, usada_en, anulada_en), `restablecimiento_acceso` (usuario, motivo, estado, solicitado_por, confirmado_por, caducidad), `dispositivo`, `sesion` (hash del token, caducidad), `codigo_verificacion` (hash, propósito, intentos, caducidad).
+**Identidad:** `usuario` (tipo cliente, agente o central; `telefono_acceso`; nombre de usuario en la central; hash de contraseña, estado, fallos seguidos, creado_por), `rol`, `usuario_rol`, `credencial_pin` (hash, fallos, bloqueado_hasta), `segundo_factor`, `codigo_recuperacion` (hash, usado_en), `invitacion` (usuario, hash del enlace, caducidad, usada_en, anulada_en), `restablecimiento_acceso`, `nombramiento` (alta o ascenso a superadmin) y `cambio_telefono` (número anterior y nuevo, comprobado_en), las tres con persona afectada, motivo, estado, solicitado_por, confirmado_por, rechazado_por, motivo de rechazo y caducidad, `usuario_bloqueo` (origen, motivo, autor, desde, hasta), `dispositivo`, `sesion` (hash del token, caducidad), `codigo_verificacion` (hash, propósito, intentos, caducidad).
 
 **Personas:** `cliente` (usuario, nombre, verificado_en, bloqueado), `documento` (tipo, número cifrado, huella HMAC para buscar, últimos 4), `persona_ocasional` (remitentes y destinatarios sin cuenta).
 
-**Agencias:** `ciudad`, `agencia` (nombre, ciudad, dirección, horario, tipo, estado, `master_id` opcional), `agencia_usuario`.
+**Agencias:** `ciudad`, `agencia` (nombre, ciudad, dirección, horario, `telefono_publico`, tipo, estado, `master_id` opcional), `agencia_usuario`.
 
 **Tarifas:** `tarifa_version` (estado, motivo, propuesta_por, aprobada_por, vigente_desde, porcentajes), `tarifa_tramo` (hasta, agencia, app).
 
@@ -33,8 +33,9 @@
 - `UPDATE` y `DELETE` denegados en `asiento`, `movimiento` y `auditoria` para el usuario de la aplicación.
 - Índices únicos: `referencia`, huella del código pendiente, `(usuario, clave)` de idempotencia, un solo asiento de cada tipo por operación, una sola caja abierta por usuario, una sola tarifa vigente.
 - Número de ingreso: índice único parcial en `recarga_agente`, solo donde `anulada_en` es nulo.
-- Una sola invitación vigente y un solo restablecimiento pendiente por usuario.
-- `CHECK` en `restablecimiento_acceso`: quien lo pide y quien lo confirma son distintos entre sí y distintos de la persona afectada.
+- `telefono_acceso`: índice único en `usuario`, común a central, agentes y clientes.
+- Una sola invitación vigente, un solo bloqueo abierto y una sola petición pendiente de cada tipo por usuario.
+- `CHECK` en `restablecimiento_acceso`, `nombramiento` y `cambio_telefono`: quien lo pide y quien lo confirma son distintos entre sí y distintos de la persona afectada.
 - `CHECK` de estados y de que `pagada` tenga agencia, usuario y fecha de pago.
 
 ## Cuentas del libro

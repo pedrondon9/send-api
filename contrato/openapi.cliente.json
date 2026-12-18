@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · cliente",
-  "version": "1.0.0-borrador.3",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace."
+  "version": "1.0.0-borrador.4",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`."
  },
  "servers": [
   {
@@ -224,7 +224,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO"
+    ]
    }
   },
   "/acceso/entrar": {
@@ -294,14 +297,15 @@
      }
     },
     "x-errores": [
-     "NO_AUTENTICADO"
+     "NO_AUTENTICADO",
+     "CUENTA_BLOQUEADA"
     ]
    }
   },
   "/acceso/segundo-factor": {
    "post": {
     "operationId": "comprobarSegundoFactor",
-    "summary": "Termina la entrada. La central puede usar un código de recuperación, válido una sola vez",
+    "summary": "Termina la entrada. Con un código de recuperación, la sesión solo sirve para configurar un TOTP nuevo",
     "tags": [
      "acceso"
     ],
@@ -364,7 +368,8 @@
      }
     },
     "x-errores": [
-     "CODIGO_SMS"
+     "CODIGO_SMS",
+     "CUENTA_BLOQUEADA"
     ]
    }
   },
@@ -944,7 +949,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO"
+    ]
    }
   },
   "/version": {
@@ -1902,6 +1910,7 @@
     "enum": [
      "NO_AUTENTICADO",
      "SEGUNDO_FACTOR",
+     "SEGUNDO_FACTOR_PENDIENTE",
      "SIN_PERMISO",
      "NO_ENCONTRADO",
      "VALIDACION",
@@ -1920,6 +1929,7 @@
      "PRODUCTO_INACTIVO",
      "CUENTA_BLOQUEADA",
      "CUENTA_SIN_VERIFICAR",
+     "TELEFONO_EN_USO",
      "CODIGO_SMS",
      "DEMASIADOS_INTENTOS",
      "ERROR_INTERNO"
@@ -2114,7 +2124,8 @@
       "type": "string"
      },
      "telefono": {
-      "$ref": "#/components/schemas/Telefono"
+      "$ref": "#/components/schemas/Telefono",
+      "description": "El teléfono público de la agencia"
      }
     },
     "required": [

@@ -4,19 +4,19 @@
 **Depende de:** 05.
 
 ## Objetivo
-Registro público con verificación del teléfono y envío de SMS que nunca pone en riesgo una operación.
+Registro público con verificación del teléfono y envío real de SMS que nunca pone en riesgo una operación. La interfaz, el proveedor simulado y la bandeja de salida vienen de la fase 05.
 
 ## Haz
-1. Interfaz `ProveedorSms` con dos implementaciones: Twilio y simulado. El simulado guarda mensajes consultables **solo** en local y ensayo.
-2. `mensaje_salida` escrita en la misma transacción que el hecho. El trabajador envía, reintenta con espera creciente y se rinde con una alerta. Un mensaje no se envía dos veces por un reintento del trabajador; si el proveedor no permite garantizarlo, explica el caso restante.
-3. Plantillas en español y francés con variables tipadas. Longitud medida en segmentos.
+1. Implementación de `ProveedorSms` con Twilio, sin cambiar la interfaz de la fase 05.
+2. Completa el envío del trabajador: reintenta con espera creciente y se rinde con una alerta. Un mensaje no se envía dos veces por un reintento del trabajador; si el proveedor no permite garantizarlo, explica el caso restante.
+3. Las demás plantillas, y todas en español y francés con variables tipadas. Longitud medida en segmentos.
 4. Registro en tres pasos, entrada, segundo factor en dispositivo nuevo, recuperación, cambio de teléfono, PIN del cliente.
 5. Cuenta del libro del cliente, creada al completar el registro.
-6. Límites de envío por teléfono, IP, dispositivo y día.
+6. Amplía los límites de envío de la fase 05 al dispositivo y al total diario, con corte y alerta.
 
 ## Pruebas obligatorias
-- F12: con el proveedor caído, lento o rechazando, la API responde y el proceso sigue vivo.
-- F18: ninguna plantilla acepta contraseña ni PIN.
+- F12, ahora con Twilio: con el proveedor caído, lento o rechazando, la API responde y el proceso sigue vivo.
+- F18, con todas las plantillas: ninguna acepta contraseña ni PIN.
 - Código caducado, usado, equivocado 5 veces y de otro propósito.
 - Números de otros países rechazados. Dos registros simultáneos del mismo teléfono: uno.
 

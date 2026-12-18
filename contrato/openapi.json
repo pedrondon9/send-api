@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API",
-  "version": "1.0.0-borrador.3",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace."
+  "version": "1.0.0-borrador.4",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`."
  },
  "servers": [
   {
@@ -233,7 +233,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO"
+    ]
    }
   },
   "/acceso/entrar": {
@@ -308,14 +311,15 @@
      }
     },
     "x-errores": [
-     "NO_AUTENTICADO"
+     "NO_AUTENTICADO",
+     "CUENTA_BLOQUEADA"
     ]
    }
   },
   "/acceso/segundo-factor": {
    "post": {
     "operationId": "comprobarSegundoFactor",
-    "summary": "Termina la entrada. La central puede usar un código de recuperación, válido una sola vez",
+    "summary": "Termina la entrada. Con un código de recuperación, la sesión solo sirve para configurar un TOTP nuevo",
     "tags": [
      "acceso"
     ],
@@ -383,7 +387,8 @@
      }
     },
     "x-errores": [
-     "CODIGO_SMS"
+     "CODIGO_SMS",
+     "CUENTA_BLOQUEADA"
     ]
    }
   },
@@ -697,7 +702,7 @@
   "/acceso/totp/iniciar": {
    "post": {
     "operationId": "iniciarTotp",
-    "summary": "Secreto para la app de autenticación y 10 códigos de recuperación. Valen al confirmar y sustituyen a los anteriores",
+    "summary": "Secreto para la app de autenticación y 10 códigos de recuperación. Valen al confirmar y sustituyen a los anteriores. Si ya hay un TOTP activo, requiere sesión reforzada, salvo que se haya entrado con un código de recuperación",
     "tags": [
      "acceso"
     ],
@@ -752,13 +757,16 @@
      "403": {
       "$ref": "#/components/responses/Error"
      }
-    }
+    },
+    "x-errores": [
+     "SEGUNDO_FACTOR"
+    ]
    }
   },
   "/acceso/totp/confirmar": {
    "post": {
     "operationId": "confirmarTotp",
-    "summary": "Activa el segundo factor",
+    "summary": "Activa el segundo factor. La sesión deja de estar limitada",
     "tags": [
      "acceso"
     ],
@@ -812,7 +820,7 @@
   "/acceso/reforzar": {
    "post": {
     "operationId": "reforzarSesion",
-    "summary": "Repite el segundo factor antes de una acción sensible. Vale 5 minutos",
+    "summary": "Repite el segundo factor antes de una acción sensible. Vale 5 minutos. Acepta un código de recuperación, que se gasta",
     "tags": [
      "acceso"
     ],
@@ -849,9 +857,18 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+         "metodo": {
+          "type": "string",
+          "enum": [
+           "totp",
+           "recuperacion"
+          ],
+          "description": "Si falta, totp"
+         },
          "codigo": {
           "type": "string",
-          "pattern": "^\\d{6}$"
+          "pattern": "^(\\d{6}|[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5})$",
+          "description": "6 cifras con totp. Con recuperacion, el formato de codigosRecuperacion"
          }
         },
         "required": [
@@ -860,7 +877,11 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "CODIGO_SMS",
+     "CUENTA_BLOQUEADA"
+    ]
    }
   },
   "/yo": {
@@ -1318,7 +1339,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO"
+    ]
    }
   },
   "/version": {
@@ -4373,6 +4397,7 @@
     },
     "x-errores": [
      "SEGUNDO_FACTOR",
+     "TELEFONO_EN_USO",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -4428,7 +4453,7 @@
    },
    "patch": {
     "operationId": "cambiarAgencia",
-    "summary": "Datos, tipo o estado",
+    "summary": "Datos, tipo o estado. El teléfono de acceso tiene su propia ruta. Solo un superadmin puede volver a activar",
     "tags": [
      "admin"
     ],
@@ -4494,8 +4519,9 @@
           "type": "string",
           "maxLength": 100
          },
-         "telefono": {
-          "$ref": "#/components/schemas/Telefono"
+         "telefonoPublico": {
+          "$ref": "#/components/schemas/Telefono",
+          "description": "Se muestra a los clientes"
          },
          "tipo": {
           "$ref": "#/components/schemas/TipoAgente"
@@ -4515,7 +4541,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "SIN_PERMISO"
+    ]
    }
   },
   "/admin/agencias/{id}/pin/desbloquear": {
@@ -4749,7 +4778,7 @@
          "importe": {
           "$ref": "#/components/schemas/Xaf"
          },
-         "ingreso": {
+         "numeroIngreso": {
           "type": "string",
           "minLength": 3,
           "maxLength": 60
@@ -4757,7 +4786,7 @@
         },
         "required": [
          "importe",
-         "ingreso"
+         "numeroIngreso"
         ]
        }
       }
@@ -4824,6 +4853,558 @@
     "x-errores": [
      "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/agencias/{id}/telefono-acceso": {
+   "post": {
+    "operationId": "pedirCambioTelefonoAgencia",
+    "summary": "Pide cambiar el teléfono de acceso y envía un código SMS al número nuevo. Sustituye a otra petición pendiente. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "telefonoAcceso": {
+          "$ref": "#/components/schemas/Telefono"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "telefonoAcceso",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/agencias/{id}/bloquear": {
+   "post": {
+    "operationId": "bloquearAgencia",
+    "summary": "Cierra sus sesiones e impide entrar. Datos y saldo no cambian. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/agencias/{id}/desbloquear": {
+   "post": {
+    "operationId": "desbloquearAgencia",
+    "summary": "Quita un bloqueo automático o manual. Nunca uno mismo. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/agencias": {
+   "get": {
+    "operationId": "listarCambiosTelefonoAgencia",
+    "summary": "Cambios de teléfono de acceso, para confirmar los pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CambioTelefono"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/cambios-telefono/agencias/{id}/comprobar": {
+   "post": {
+    "operationId": "comprobarCambioTelefonoAgencia",
+    "summary": "Introduce el código que recibió el número nuevo. Solo quien lo pidió",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "codigo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "CODIGO_SMS",
+     "DEMASIADOS_INTENTOS"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/agencias/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarCambioTelefonoAgencia",
+    "summary": "Aplica el cambio y avisa por SMS al número anterior. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "TELEFONO_EN_USO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/agencias/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarCambioTelefonoAgencia",
+    "summary": "Con motivo. No cambia nada en la cuenta",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -5772,7 +6353,7 @@
   "/admin/tarifas/{id}/aprobar": {
    "post": {
     "operationId": "aprobarTarifa",
-    "summary": "Nunca quien la propuso",
+    "summary": "Nunca quien la propuso, ni una cuenta que esa persona creó, ascendió o restableció en los últimos 30 días",
     "tags": [
      "admin"
     ],
@@ -6240,7 +6821,7 @@
    },
    "post": {
     "operationId": "crearUsuario",
-    "summary": "Crea el usuario y devuelve el enlace de invitación. Al repetir, enlaceVisible es false",
+    "summary": "Crea el usuario y devuelve el enlace de invitación. Al repetir, enlaceVisible es false. Si el rol es superadmin, no crea la cuenta: queda un nombramiento pendiente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -6263,15 +6844,43 @@
          "additionalProperties": false,
          "properties": {
           "usuario": {
-           "$ref": "#/components/schemas/UsuarioCentral"
+           "anyOf": [
+            {
+             "$ref": "#/components/schemas/UsuarioCentral"
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "null si queda pendiente de confirmar"
           },
           "invitacion": {
-           "$ref": "#/components/schemas/Invitacion"
+           "anyOf": [
+            {
+             "$ref": "#/components/schemas/Invitacion"
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "null si queda pendiente de confirmar"
+          },
+          "nombramiento": {
+           "anyOf": [
+            {
+             "$ref": "#/components/schemas/Nombramiento"
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "Solo si el rol es superadmin"
           }
          },
          "required": [
           "usuario",
-          "invitacion"
+          "invitacion",
+          "nombramiento"
          ]
         }
        }
@@ -6311,18 +6920,24 @@
           "minLength": 3,
           "maxLength": 40
          },
-         "telefono": {
+         "telefonoAcceso": {
           "$ref": "#/components/schemas/Telefono",
-          "description": "Recibe el código de activación y los avisos de seguridad"
+          "description": "Recibe el código de activación y los avisos de seguridad. Único entre todas las cuentas"
          },
          "rol": {
           "$ref": "#/components/schemas/Rol"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300,
+          "description": "Obligatorio si el rol es superadmin"
          }
         },
         "required": [
          "nombre",
          "usuario",
-         "telefono",
+         "telefonoAcceso",
          "rol"
         ]
        }
@@ -6331,6 +6946,7 @@
     },
     "x-errores": [
      "SEGUNDO_FACTOR",
+     "TELEFONO_EN_USO",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -6338,7 +6954,7 @@
   "/admin/usuarios/{id}": {
    "patch": {
     "operationId": "cambiarUsuario",
-    "summary": "Rol o estado",
+    "summary": "Rol o estado. No asciende a superadmin",
     "tags": [
      "admin"
     ],
@@ -6392,7 +7008,13 @@
         "additionalProperties": false,
         "properties": {
          "rol": {
-          "$ref": "#/components/schemas/Rol"
+          "type": "string",
+          "enum": [
+           "gestor",
+           "cajera_central",
+           "contable"
+          ],
+          "description": "Para superadmin, usa /admin/usuarios/{id}/ascender"
          },
          "activo": {
           "type": "boolean"
@@ -6412,6 +7034,85 @@
     },
     "x-errores": [
      "SEGUNDO_FACTOR"
+    ]
+   }
+  },
+  "/admin/usuarios/{id}/ascender": {
+   "post": {
+    "operationId": "ascenderUsuario",
+    "summary": "Pide ascender a superadmin. No cambia el rol hasta que otro superadmin lo confirme. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Nombramiento"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -6469,6 +7170,558 @@
     "x-errores": [
      "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/usuarios/{id}/telefono-acceso": {
+   "post": {
+    "operationId": "pedirCambioTelefonoUsuario",
+    "summary": "Pide cambiar el teléfono de acceso y envía un código SMS al número nuevo. Sustituye a otra petición pendiente. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "telefonoAcceso": {
+          "$ref": "#/components/schemas/Telefono"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "telefonoAcceso",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/usuarios/{id}/bloquear": {
+   "post": {
+    "operationId": "bloquearUsuario",
+    "summary": "Cierra sus sesiones e impide entrar. Datos y saldo no cambian. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsuarioCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/usuarios/{id}/desbloquear": {
+   "post": {
+    "operationId": "desbloquearUsuario",
+    "summary": "Quita un bloqueo automático o manual. Nunca uno mismo. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsuarioCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/usuarios": {
+   "get": {
+    "operationId": "listarCambiosTelefonoUsuario",
+    "summary": "Cambios de teléfono de acceso, para confirmar los pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CambioTelefono"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/cambios-telefono/usuarios/{id}/comprobar": {
+   "post": {
+    "operationId": "comprobarCambioTelefonoUsuario",
+    "summary": "Introduce el código que recibió el número nuevo. Solo quien lo pidió",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "codigo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "CODIGO_SMS",
+     "DEMASIADOS_INTENTOS"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/usuarios/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarCambioTelefonoUsuario",
+    "summary": "Aplica el cambio y avisa por SMS al número anterior. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "TELEFONO_EN_USO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/usuarios/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarCambioTelefonoUsuario",
+    "summary": "Con motivo. No cambia nada en la cuenta",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -6594,6 +7847,7 @@
        "enum": [
         "pendiente",
         "completado",
+        "rechazado",
         "caducado"
        ]
       }
@@ -6742,6 +7996,341 @@
      "SIN_PERMISO",
      "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/restablecimientos/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarRestablecimiento",
+    "summary": "Con motivo. No cambia nada en la cuenta",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Restablecimiento"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/nombramientos": {
+   "get": {
+    "operationId": "listarNombramientos",
+    "summary": "Altas y ascensos de superadmin, para confirmar los pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Nombramiento"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/nombramientos/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarNombramiento",
+    "summary": "Crea la cuenta o aplica el ascenso. En un alta devuelve el enlace. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "nombramiento": {
+           "$ref": "#/components/schemas/Nombramiento"
+          },
+          "usuario": {
+           "$ref": "#/components/schemas/UsuarioCentral"
+          },
+          "invitacion": {
+           "anyOf": [
+            {
+             "$ref": "#/components/schemas/Invitacion"
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "null en un ascenso"
+          }
+         },
+         "required": [
+          "nombramiento",
+          "usuario",
+          "invitacion"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "TELEFONO_EN_USO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/nombramientos/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarNombramiento",
+    "summary": "Con motivo. No cambia nada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Nombramiento"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -7011,7 +8600,31 @@
      "bloqueada",
      "desactivada"
     ],
-    "description": "invitada: aún no se ha activado, o se restableció su acceso"
+    "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: no entra, por fallos o por decisión de la central. desactivada: baja, solo la revierte un superadmin"
+   },
+   "Bloqueo": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "origen": {
+      "type": "string",
+      "enum": [
+       "automatico",
+       "manual"
+      ]
+     },
+     "motivo": {
+      "type": "string"
+     },
+     "desde": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "origen",
+     "motivo",
+     "desde"
+    ]
    },
    "TipoOperacion": {
     "type": "string",
@@ -7097,6 +8710,7 @@
     "enum": [
      "NO_AUTENTICADO",
      "SEGUNDO_FACTOR",
+     "SEGUNDO_FACTOR_PENDIENTE",
      "SIN_PERMISO",
      "NO_ENCONTRADO",
      "VALIDACION",
@@ -7115,6 +8729,7 @@
      "PRODUCTO_INACTIVO",
      "CUENTA_BLOQUEADA",
      "CUENTA_SIN_VERIFICAR",
+     "TELEFONO_EN_USO",
      "CODIGO_SMS",
      "DEMASIADOS_INTENTOS",
      "ERROR_INTERNO"
@@ -7309,7 +8924,8 @@
       "type": "string"
      },
      "telefono": {
-      "$ref": "#/components/schemas/Telefono"
+      "$ref": "#/components/schemas/Telefono",
+      "description": "El teléfono público de la agencia"
      }
     },
     "required": [
@@ -8417,8 +10033,13 @@
      "horario": {
       "type": "string"
      },
-     "telefono": {
-      "$ref": "#/components/schemas/Telefono"
+     "telefonoPublico": {
+      "$ref": "#/components/schemas/Telefono",
+      "description": "Se muestra a los clientes"
+     },
+     "telefonoAcceso": {
+      "$ref": "#/components/schemas/Telefono",
+      "description": "Para entrar y recuperar la cuenta. Único entre todas las cuentas. Se cambia en su propia ruta"
      },
      "tipo": {
       "$ref": "#/components/schemas/TipoAgente"
@@ -8472,6 +10093,17 @@
        }
       ],
       "description": "null si no hay un enlace vigente"
+     },
+     "bloqueo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Bloqueo"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no está bloqueada"
      }
     },
     "required": [
@@ -8480,7 +10112,8 @@
      "ciudad",
      "direccion",
      "horario",
-     "telefono",
+     "telefonoPublico",
+     "telefonoAcceso",
      "tipo",
      "activa",
      "saldo",
@@ -8491,7 +10124,8 @@
      "importePendiente",
      "estadoCuenta",
      "segundoFactorActivo",
-     "invitacionCaducaEn"
+     "invitacionCaducaEn",
+     "bloqueo"
     ]
    },
    "AgenciaEntrada": {
@@ -8514,8 +10148,13 @@
       "type": "string",
       "maxLength": 100
      },
-     "telefono": {
-      "$ref": "#/components/schemas/Telefono"
+     "telefonoPublico": {
+      "$ref": "#/components/schemas/Telefono",
+      "description": "Se muestra a los clientes"
+     },
+     "telefonoAcceso": {
+      "$ref": "#/components/schemas/Telefono",
+      "description": "Para entrar y recuperar la cuenta. Único entre todas las cuentas. Se cambia en su propia ruta"
      },
      "tipo": {
       "$ref": "#/components/schemas/TipoAgente"
@@ -8531,7 +10170,8 @@
      "ciudad",
      "direccion",
      "horario",
-     "telefono",
+     "telefonoPublico",
+     "telefonoAcceso",
      "tipo",
      "titular"
     ]
@@ -8996,8 +10636,9 @@
      "usuario": {
       "type": "string"
      },
-     "telefono": {
-      "$ref": "#/components/schemas/Telefono"
+     "telefonoAcceso": {
+      "$ref": "#/components/schemas/Telefono",
+      "description": "Para entrar y recuperar la cuenta. Único entre todas las cuentas. Se cambia en su propia ruta"
      },
      "rol": {
       "$ref": "#/components/schemas/Rol"
@@ -9032,19 +10673,31 @@
        }
       ],
       "description": "null si no hay un enlace vigente"
+     },
+     "bloqueo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Bloqueo"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no está bloqueada"
      }
     },
     "required": [
      "id",
      "nombre",
      "usuario",
-     "telefono",
+     "telefonoAcceso",
      "rol",
      "activo",
      "estadoCuenta",
      "segundoFactorActivo",
      "ultimoAcceso",
-     "invitacionCaducaEn"
+     "invitacionCaducaEn",
+     "bloqueo"
     ]
    },
    "Invitacion": {
@@ -9098,6 +10751,7 @@
       "enum": [
        "pendiente",
        "completado",
+       "rechazado",
        "caducado"
       ],
       "description": "pendiente solo si la persona afectada es superadmin"
@@ -9117,6 +10771,22 @@
       ],
       "minLength": 1,
       "maxLength": 120
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
      },
      "caducaEn": {
       "anyOf": [
@@ -9139,6 +10809,220 @@
      "solicitadoPor",
      "solicitadoEn",
      "confirmadoPor",
+     "rechazadoPor",
+     "motivoRechazo",
+     "caducaEn"
+    ]
+   },
+   "Nombramiento": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "alta",
+       "ascenso"
+      ]
+     },
+     "cuenta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null en un alta sin confirmar: la cuenta aún no existe"
+     },
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "usuario": {
+      "type": "string"
+     },
+     "telefonoAcceso": {
+      "$ref": "#/components/schemas/Telefono"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "completado",
+       "rechazado",
+       "caducado"
+      ]
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarlo. null si no está pendiente"
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "cuenta",
+     "nombre",
+     "usuario",
+     "telefonoAcceso",
+     "motivo",
+     "estado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "rechazadoPor",
+     "motivoRechazo",
+     "caducaEn"
+    ]
+   },
+   "CambioTelefono": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "cuenta": {
+      "$ref": "#/components/schemas/Id",
+      "description": "Agencia o usuario, según la ruta"
+     },
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "telefonoAnterior": {
+      "$ref": "#/components/schemas/Telefono"
+     },
+     "telefonoNuevo": {
+      "$ref": "#/components/schemas/Telefono"
+     },
+     "telefonoComprobado": {
+      "type": "boolean",
+      "description": "Ya se introdujo el código enviado al número nuevo. Sin esto no se puede confirmar"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "completado",
+       "rechazado",
+       "caducado"
+      ]
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarlo. null si no está pendiente"
+     }
+    },
+    "required": [
+     "id",
+     "cuenta",
+     "nombre",
+     "telefonoAnterior",
+     "telefonoNuevo",
+     "telefonoComprobado",
+     "motivo",
+     "estado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "rechazadoPor",
+     "motivoRechazo",
      "caducaEn"
     ]
    },

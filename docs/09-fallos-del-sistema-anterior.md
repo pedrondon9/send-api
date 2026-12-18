@@ -17,13 +17,14 @@ Cada fila debe tener una prueba automática en el sistema nuevo, con el identifi
 | F09 | Enviar 999 y anular regalaba 999 | Importes fuera de rango, negativos y decimales dan 422 | 07 |
 | F10 | Un envío sin tarifa se registraba sin cobrar | Sin tramo aplicable no se crea nada | 02, 07 |
 | F11 | Si faltaba una cuenta, se descontaba saldo sin crear el envío | Un error en cualquier paso revierte todo | 07 |
-| F12 | Un SMS rechazado tumbaba la API | La operación termina y el proceso sigue vivo | 06 |
+| F12 | Un SMS rechazado tumbaba la API | La operación termina y el proceso sigue vivo | 05, 06 |
 | F13 | El servidor aceptaba del cliente el id de quien operaba | Los campos de identidad en el cuerpo se rechazan | 05 |
 | F14 | Un usuario desactivado seguía con acceso 30 días | Su siguiente petición da 401 | 05 |
 | F15 | La API devolvía hashes y códigos de cobro de otros | Las respuestas se comparan con su esquema y no llevan campos prohibidos | 05, 07 |
 | F16 | Un master cambiaba el teléfono del superadmin y tomaba la cuenta | Nadie modifica a alguien de rol igual o superior, salvo superadmin | 05 |
+| F16b | Variante de F16: un gestor podía cambiar el teléfono de un agente y recuperar su cuenta con un SMS | Cambiar `telefonoAcceso` sin segundo factor, sin el código del número nuevo o sin otra persona que confirme no cambia nada; al aplicarlo, avisa al número anterior | 05 |
 | F17 | Credenciales del proveedor dentro del JavaScript | Se revisan los archivos compilados | Apps |
-| F18 | Contraseñas y PIN enviados por SMS | Ninguna plantilla de SMS los contiene | 06 |
+| F18 | Contraseñas y PIN enviados por SMS | Ninguna plantilla de SMS los contiene | 05, 06 |
 | F19 | El primer acceso rebotaba al inicio por un token antiguo | Recorrido con navegador limpio | Apps |
 | F20 | Códigos con `Math.random` | Regla de lint que lo prohíbe en la API | 01 |
 | F21 | Búsquedas con expresiones regulares del usuario | `.*` se busca como texto | 07, 09 |

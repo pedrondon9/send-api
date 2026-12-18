@@ -18,7 +18,7 @@ Todo lo que la central necesita.
 
 ## Pruebas obligatorias
 - F03, F04, F21 y F25.
-- Quien propone una tarifa no puede aprobarla, tampoco con otra sesión. Dos aprobaciones a la vez dejan una vigente.
+- Quien propone una tarifa no puede aprobarla, tampoco con otra sesión ni con una cuenta que creó, ascendió o restableció en los últimos 30 días. Dos aprobaciones a la vez dejan una vigente.
 - Una tarifa programada entra a su hora de `Africa/Malabo`, con el trabajador parado y arrancado después.
 - Los informes coinciden con la suma del libro en un conjunto de datos conocido, también alrededor de medianoche.
 - CSV con una celda que empieza por `=`.
