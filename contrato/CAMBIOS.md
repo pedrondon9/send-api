@@ -1,5 +1,57 @@
 # Cambios del contrato
 
+## 1.0.0-borrador.3
+Sigue siendo un borrador. Si vienes de `borrador.1`, puedes saltarte el `borrador.2`: la tabla siguiente lo incluye todo.
+
+**Qué archivo copiar, sin editarlo**
+
+| Aplicación | Archivo |
+|---|---|
+| Cliente | `contrato/openapi.cliente.json` |
+| Punto de venta (agente) | `contrato/openapi.agente.json` |
+| Administración | `contrato/openapi.admin.json` |
+
+### Qué rompe respecto a borrador.1
+
+| Aplicación | Qué rompe | Qué hacer |
+|---|---|---|
+| Cliente | Nada | Tratar el error nuevo `OPERACION_EN_CURSO` |
+| Agente | `POST /acceso/invitacion/completar` exige `codigo` | Pedir antes el SMS con `POST /acceso/invitacion/codigo` |
+| Agente | `POST /agencia/operaciones/{ref}/recibo-sms` exige `Idempotency-Key` | Enviar la clave |
+| Agente | En `RecargaAgente`, `cancelada` pasa a `anulada` | Cambiar el valor |
+| Administración | `POST /acceso/invitacion/completar` exige `codigo` | Igual que en Agente |
+| Administración | Exigen `Idempotency-Key`: `POST /admin/agencias`, `POST /admin/usuarios`, `POST /admin/agencias/{id}/pin/desbloquear`, `POST /admin/reembolsos/{id}/rechazar`, `POST /admin/tarifas` y `proponer`, `aprobar` y `rechazar` de una tarifa | Enviar la clave |
+| Administración | `POST /admin/usuarios` exige `telefono` | Añadir el campo al formulario |
+| Administración | `POST /admin/agencias` puede responder `SEGUNDO_FACTOR` | Reforzar la sesión y repetir con la misma clave |
+| Administración | En `UsuarioCentral`, `segundoFactor` pasa a `segundoFactorActivo` | Cambiar el nombre |
+| Administración | `Invitacion.enlace` puede ser `null`; nuevo `enlaceVisible` | Si es `false`, ofrecer generar otro enlace |
+| Administración | Crear una recarga devuelve `RecargaAdmin` en vez de `RecargaAgente`, y `cancelada` pasa a `anulada` | Regenerar tipos y cambiar el valor |
+| Administración | `POST /admin/operaciones/{ref}/anular` rechaza las recargas de agente | Usar `POST /admin/recargas/{id}/anular` |
+
+### Para las tres aplicaciones
+- **Solo una respuesta 2xx consume la `Idempotency-Key`.** Tras cualquier error puedes corregir y repetir con la misma clave, por ejemplo con otro PIN.
+- **Ante un 5xx o un corte, reenvía lo mismo con la misma clave.** La operación pudo completarse. Con una clave nueva podrías duplicarla.
+- **Las claves se recuerdan 24 horas.** No reenvíes automáticamente una petición más antigua: consulta antes si la operación existe.
+- `POST /acceso/segundo-factor` admite `metodo`, opcional. Si no lo envías, funciona como antes. `recuperacion` es solo para Administración.
+
+### Agente
+- La activación pasa a tener dos pasos: `POST /acceso/invitacion/codigo` envía el SMS al teléfono registrado, y `completar` lo exige. Errores: `NO_ENCONTRADO` si el enlace ya no vale, `CODIGO_SMS` y `DEMASIADOS_INTENTOS`.
+
+### Administración
+- **Códigos de recuperación.** `POST /acceso/totp/iniciar` devuelve 10, con formato `ABCDE-FGH23`. Muéstralos una vez y pide guardarlos. Para entrar con uno, envía `metodo: recuperacion`.
+- **Restablecer el acceso** devuelve ahora `restablecimiento` e `invitacion`. Si la persona es superadmin, `estado` es `pendiente` e `invitacion` es `null` hasta que otro superadmin lo confirme. El enlace lo recibe quien confirma.
+- `POST /admin/recargas/{id}/anular` pide segundo factor.
+- `UsuarioCentral` y `AgenciaAdmin` añaden `estadoCuenta`, `segundoFactorActivo` e `invitacionCaducaEn`. Ofrece otro enlace cuando `estadoCuenta` sea `invitada`.
+- `RecargaAdmin` añade `numeroIngreso`, `motivoAnulacion`, `anuladaPor` y `anuladaEn`.
+- Nuevo tipo de alerta: `codigo_recuperacion`.
+- Rutas nuevas respecto a `borrador.2`:
+
+| Ruta | Para qué | Permiso | Clave | Segundo factor |
+|---|---|---|---|---|
+| `POST /acceso/invitacion/codigo` | Envía el SMS de activación. También en la app del agente | Pública | No | No |
+| `GET /admin/restablecimientos` | Lista los restablecimientos, con filtro por estado | `usuarios.gestionar` | No | No |
+| `POST /admin/restablecimientos/{id}/confirmar` | Otro superadmin confirma y recibe el enlace | `usuarios.gestionar` | Sí | Sí |
+
 ## 1.0.0-borrador.2
 Sigue siendo un borrador: hay cambios que rompen con `borrador.1`.
 

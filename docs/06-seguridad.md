@@ -13,16 +13,30 @@ Referencia: OWASP ASVS, nivel 2 como mínimo. La fase 10 comprueba requisito a r
 - Alta de agentes y personal con enlace de un solo uso que caduca en 72 horas. No se generan ni muestran contraseñas. El enlace se muestra una vez, se guarda solo su hash y cada enlace nuevo anula el anterior.
 - El primer superadministrador se crea con un comando en el servidor. **No existe ninguna ruta pública que cree personal.**
 
+## Activar una cuenta
+Vale para agentes y personal, tanto en el alta como al restablecer el acceso.
+- El enlace no basta: hace falta también un código SMS enviado al teléfono registrado de esa persona. Quien ve el enlace no puede usarlo.
+- La pantalla de activación no muestra el teléfono ni permite cambiarlo.
+- El código sigue las reglas de verificación por SMS de este documento. Sus envíos cuentan para los límites de SMS.
+
+## Códigos de recuperación
+- Se entregan 10 al activar el segundo factor, se muestran una vez y se guardan como hash. Valen cuando se confirma la activación. Activarlo de nuevo anula los anteriores.
+- Formato: dos grupos de 5 letras y cifras sin caracteres confusos, como `ABCDE-FGH23`.
+- Cada uno se usa una sola vez y solo para terminar la entrada. Los fallos se limitan igual que los del segundo factor.
+- Al usarlo, se avisa por SMS al titular y se crea una alerta `codigo_recuperacion`. Queda en la auditoría, sin el código.
+
 ## Recuperar el acceso del personal
 - Un superadministrador restablece el acceso de otra persona de la central con `POST /admin/usuarios/{id}/restablecer-acceso`. Exige `usuarios.gestionar`, sesión reforzada, motivo e `Idempotency-Key`.
 - **Nadie puede usarla sobre sí mismo.**
-- Al momento, cierra todas las sesiones de esa persona y anula su contraseña y su segundo factor.
-- Devuelve un enlace de un solo uso, mostrado una vez, que caduca en 72 horas. Con él, la persona elige una contraseña nueva y vuelve a activar el segundo factor.
+- Cierra todas las sesiones de esa persona y anula su contraseña y su segundo factor.
+- Devuelve un enlace de un solo uso, mostrado una vez, que caduca en 72 horas. Con él y con el código SMS, la persona elige una contraseña nueva y vuelve a activar el segundo factor.
 - Queda en la auditoría con autor, persona afectada y motivo, nunca con el enlace.
 
-**Último superadministrador.** Si el único superadministrador pierde también sus códigos de recuperación, nadie puede restablecerlo desde la aplicación. Se resuelve con un comando en el servidor, que exige acceso a la máquina y deja registro en la auditoría. No es una ruta de la API ni debe llegar a serlo.
+**Si la persona es superadministrador,** debe confirmarlo otro superadministrador, distinto de quien lo pidió y de la persona afectada, con sesión reforzada. Hasta entonces no se genera el enlace ni cambia nada en su cuenta: sus sesiones siguen abiertas, para que nadie pueda expulsarlo por sí solo con esta ruta. Al confirmar se aplica todo a la vez y el enlace lo recibe quien confirma. Una petición sin confirmar caduca a las 72 horas (valor provisional).
 
-Se recomienda tener **al menos dos superadministradores** activos, para que uno pueda restablecer al otro sin entrar en el servidor.
+**Cuántos superadministradores.** Se recomiendan **al menos tres**. Con dos, si uno pierde el acceso no queda nadie que pueda confirmar, y hay que usar el comando del servidor.
+
+**Comando del servidor.** Resuelve el caso en que no quedan superadministradores suficientes, por ejemplo si el último pierde también sus códigos de recuperación. Exige acceso a la máquina, deja registro en la auditoría y no necesita la confirmación de otro superadministrador. No es una ruta de la API ni debe llegar a serlo.
 
 ## Códigos
 - Aleatorios con el generador criptográfico. Nunca `Math.random`.
@@ -41,7 +55,8 @@ Se recomienda tener **al menos dos superadministradores** activos, para que uno 
 - Tamaño máximo de cuerpo: 100 KB. No hay subida de archivos.
 
 ## Datos
-- Número de documento y código de cobro cifrados (AES-256-GCM), con claves fuera de la base e identificador de clave para poder rotarlas.
+- Número de documento, código de cobro y respuestas guardadas de idempotencia cifrados (AES-256-GCM), con claves fuera de la base e identificador de clave para poder rotarlas.
+- Las respuestas de idempotencia pueden contener códigos de cobro: se borran a las 24 horas y solo se devuelven al mismo usuario, con su sesión.
 - Conservación de operaciones e identificación: 10 años como valor provisional, pendiente de asesoría legal.
 - Datos reales nunca en local ni en ensayo.
 
@@ -51,4 +66,4 @@ Se recomienda tener **al menos dos superadministradores** activos, para que uno 
 - **Todas las claves del sistema anterior (Twilio, MongoDB, proveedor internacional, token) se dan por comprometidas y se revocan.**
 
 ## Auditoría
-Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. Incluye accesos, invitaciones, restablecimientos de acceso, fallos de PIN, anulaciones, recargas, bloqueos, tarifas, productos, roles y exportaciones.
+Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, fallos de PIN, anulaciones, recargas, bloqueos, tarifas, productos, roles y exportaciones.

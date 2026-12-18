@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · cliente",
-  "version": "1.0.0-borrador.2",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO`. Espera y reenvía con la misma clave.\n- Si la clave ya se usó con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor.** Una respuesta `SEGUNDO_FACTOR` no consume la `Idempotency-Key`. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez."
+  "version": "1.0.0-borrador.3",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace."
  },
  "servers": [
   {
@@ -301,7 +301,7 @@
   "/acceso/segundo-factor": {
    "post": {
     "operationId": "comprobarSegundoFactor",
-    "summary": "Termina la entrada",
+    "summary": "Termina la entrada. La central puede usar un código de recuperación, válido una sola vez",
     "tags": [
      "acceso"
     ],
@@ -337,9 +337,19 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+         "metodo": {
+          "type": "string",
+          "enum": [
+           "totp",
+           "sms",
+           "recuperacion"
+          ],
+          "description": "Si falta, el que indicó Entrada.metodo. recuperacion, solo la central"
+         },
          "codigo": {
           "type": "string",
-          "pattern": "^\\d{6}$"
+          "pattern": "^(\\d{6}|[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5})$",
+          "description": "6 cifras con totp o sms. Con recuperacion, el formato de codigosRecuperacion"
          },
          "recordarDispositivo": {
           "type": "boolean"
@@ -1755,7 +1765,7 @@
     "name": "Idempotency-Key",
     "in": "header",
     "required": true,
-    "description": "La misma al reintentar el mismo intento, también si se perdió la respuesta o tras SEGUNDO_FACTOR. Una nueva para cada intento distinto",
+    "description": "La misma al reintentar, también si se perdió la respuesta o si hubo un error. Solo la consume una respuesta 2xx. Se recuerda 24 horas",
     "schema": {
      "$ref": "#/components/schemas/Id"
     }

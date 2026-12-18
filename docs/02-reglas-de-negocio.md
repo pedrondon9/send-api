@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Ver operaciones e informes | Sí | Sí | Sí | Sí |
 | Anular operaciones | Sí | Sí | No | No |
-| Recargar agentes y aprobar reembolsos | Sí | No | Sí | No |
+| Recargar agentes, anular sus recargas pendientes y aprobar reembolsos | Sí | No | Sí | No |
 | Crear y desactivar agentes | Sí | Sí | No | No |
 | Bloquear clientes | Sí | Sí | No | No |
 | Proponer comisiones | Sí | Sí | No | No |
@@ -17,13 +17,15 @@ Claves usadas en el contrato (`x-permiso`), en el mismo orden: `operaciones.ver`
 
 Los agentes solo ven y operan su agencia. Los clientes solo ven lo suyo.
 
+Restablecer el acceso de un superadmin necesita a dos superadmins distintos de él: uno lo pide y otro lo confirma. Detalle en `docs/06-seguridad.md`.
+
 ## Tipos de agente
 `financiado`, `capital_propio`, `interno`. El tipo determina su parte de la comisión.
 
 ## Operaciones
 Tipos: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`, `recarga_agente`, `reembolso_agente`, `cobro_comision`.
 
-Estados de un envío, recarga o retiro:
+Estados de un envío, recarga o retiro. Una recarga de agente usa los mismos, y `pagada` se muestra como `aceptada`:
 
 ```
 pendiente ──> pagada
@@ -58,11 +60,16 @@ Al crear el código se **reserva** el importe y su comisión. La agencia paga y 
 ### Recarga de un agente
 La central registra importe y número del ingreso bancario (único). El agente **acepta** en su app; solo entonces sube su saldo. Se acepta una sola vez.
 
+**Anular una recarga de agente.** Solo mientras el agente no la ha aceptado. La anula quien tiene el permiso `agencias.recargar`, con motivo y sesión reforzada, y únicamente desde la ruta de recargas: la anulación general de operaciones la rechaza. No mueve dinero, porque el saldo aún no había subido. Si el agente la acepta a la vez, gana la primera que bloquee la operación y la otra recibe `ESTADO_NO_VALIDO`.
+
+El número de ingreso es único entre las recargas no anuladas. Al anular una, puede usarse de nuevo, por ejemplo para corregir el importe. La recarga anulada y la auditoría conservan el historial.
+
 ### Cobro de comisión y reembolso
 El agente pasa su comisión ganada a su saldo. Puede pedir el reembolso de saldo; la central lo aprueba con el número de la transferencia.
 
 ### Anulación
 - Solo en estado `pendiente`. Se devuelven importe y comisión completos.
+- Las recargas de agente siguen sus propias reglas, descritas arriba.
 - Cliente: sus propias operaciones. Agente: envíos de su agencia durante 30 minutos. Después, gestor o superadmin con motivo.
 - En un envío en agencia, el efectivo lo devuelve la agencia de origen. Si anula la central, queda una tarea de devolución pendiente para esa agencia, y el efectivo no sale de la caja hasta que la confirme.
 
@@ -106,9 +113,11 @@ Son configurables. Los topes legales están pendientes de confirmar.
 
 ## SMS
 - Verificación del teléfono al crear la cuenta, acceso desde un dispositivo nuevo, recuperación y cambio de teléfono.
+- Activación de cuentas de agentes y personal, también tras restablecer el acceso.
+- Aviso al titular cuando se usa uno de sus códigos de recuperación.
 - Avisos de envío, cobro, recarga, retiro y anulación.
 - **El SMS al destinatario no lleva el código de cobro.** Solo lo recibe quien envía, en pantalla, en el recibo o, si lo pide, por SMS.
 - Nunca se envían contraseñas ni PIN.
 
 ## Alertas
-Saldo bajo de agente, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado.
+Saldo bajo de agente, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado.

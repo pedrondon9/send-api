@@ -23,15 +23,23 @@ No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente
 
 | Situación | Respuesta |
 |---|---|
-| La primera terminó | Su resultado, con el mismo código HTTP. No se ejecuta otra vez |
-| La primera sigue en curso | 409 `OPERACION_EN_CURSO`. El cliente espera y reenvía con la misma clave |
-| La misma clave con un cuerpo distinto | 409 `IDEMPOTENCIA_DISTINTA` |
-| La primera respondió `SEGUNDO_FACTOR` | La clave no se consumió. El cliente refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez |
+| La primera terminó con 2xx | Su resultado, con el mismo código HTTP. No se ejecuta otra vez |
+| La primera sigue en curso | 409 `OPERACION_EN_CURSO`, sin esperar. El cliente reenvía después con la misma clave |
+| La misma clave, en curso o consumida, con una petición distinta | 409 `IDEMPOTENCIA_DISTINTA` |
+| La primera respondió con un error | La clave quedó libre. La petición se ejecuta |
+
+- **Solo una respuesta 2xx consume la clave.** Cualquier error la deja libre, porque no se ha movido nada: `VALIDACION`, `PIN_INCORRECTO`, `SEGUNDO_FACTOR`, `SALDO_INSUFICIENTE`, 5xx y los demás. Tras corregir el PIN o reforzar la sesión, se repite con la misma clave y se ejecuta una sola vez.
+- **Un 5xx o un corte visto por el cliente no prueba que la operación fallara:** la respuesta pudo perderse después de confirmar. Se reenvía lo mismo con la misma clave, nunca con una nueva.
+- La petición se compara por una huella de método, ruta y cuerpo que excluye PIN, contraseñas y códigos.
+- **Las claves se recuerdan 24 horas.** Después pueden reutilizarse, y la misma petición se ejecutaría otra vez. Pasado ese plazo, el cliente no reenvía automáticamente: consulta antes si la operación existe.
+- Las respuestas guardadas van cifradas y se borran a las 24 horas.
+
+El funcionamiento interno está en `docs/03-arquitectura.md`.
 
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 95 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 98 operaciones. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
@@ -43,8 +51,12 @@ Están en `contrato/openapi.json`, con 95 operaciones. Extensiones propias:
 - `cobros/buscar` devuelve un permiso de pago de 5 minutos, ligado a agencia y usuario. `pagar` lo exige.
 - `comisionVista` es la comisión que vio la persona. Si no coincide con la vigente, responde `ESTADO_NO_VALIDO` con la nueva en `detalle.comision` y no mueve dinero.
 - Las acciones sensibles de administración piden una sesión reforzada en los últimos 5 minutos. Si falta, responden `SEGUNDO_FACTOR` sin consumir la `Idempotency-Key`.
-- `invitacion`, en agencias y usuarios, genera otro enlace solo mientras la cuenta no se haya activado; después responde `ESTADO_NO_VALIDO`. Cada enlace nuevo anula el anterior.
-- `restablecer-acceso` es para personal que ya activó su cuenta. Reglas en `docs/06-seguridad.md`. Sobre uno mismo responde `SIN_PERMISO`.
-- Una recarga de agente se anula solo mientras sigue `pendiente`; si ya se aceptó o anuló, responde `ESTADO_NO_VALIDO`. No mueve dinero, porque el saldo solo sube al aceptarla.
+- `invitacion`, en agencias y usuarios, genera otro enlace solo mientras `estadoCuenta` sea `invitada`, también tras restablecer el acceso; si no, responde `ESTADO_NO_VALIDO`. Cada enlace nuevo anula el anterior.
+- Activar una cuenta tiene dos pasos: `acceso/invitacion/codigo` envía el SMS al teléfono registrado, y `acceso/invitacion/completar` exige ese código. Un enlace usado, caducado o anulado responde `NO_ENCONTRADO` en ambos.
+- `restablecer-acceso` sobre uno mismo responde `SIN_PERMISO`. Si la persona es superadmin, devuelve `estado: pendiente` e `invitacion: null`; el enlace lo recibe quien confirma en `restablecimientos/{id}/confirmar`. Reglas en `docs/06-seguridad.md`.
+- `acceso/segundo-factor` acepta `metodo`. Si falta, se usa el que indicó `acceso/entrar`. `recuperacion` es solo para la central.
+- `estadoCuenta`, `segundoFactorActivo` e `invitacionCaducaEn` de una agencia son los de su titular. El agente no usa TOTP: `segundoFactorActivo` indica que comprobó su teléfono.
+- Una recarga de agente se anula **solo** en `admin/recargas/{id}/anular`, con sesión reforzada y mientras sigue `pendiente`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`.
+- El agente no ve el número de ingreso, ni quién anuló una recarga ni el motivo: usa `RecargaAgente`, y Administración, `RecargaAdmin`.
 - El número de documento completo solo viaja hacia el servidor. Las respuestas llevan los últimos 4.
 - En CSV, las celdas que empiezan por `=`, `+`, `-` o `@` se neutralizan.

@@ -8,7 +8,7 @@
 
 ## Tablas principales
 
-**Identidad:** `usuario` (tipo cliente, agente o central; teléfono o usuario, hash de contraseña, estado), `rol`, `usuario_rol`, `credencial_pin` (hash, fallos, bloqueado_hasta), `segundo_factor`, `dispositivo`, `sesion` (hash del token, caducidad), `codigo_verificacion` (hash, propósito, intentos, caducidad).
+**Identidad:** `usuario` (tipo cliente, agente o central; teléfono, también en la central; nombre de usuario en la central; hash de contraseña, estado), `rol`, `usuario_rol`, `credencial_pin` (hash, fallos, bloqueado_hasta), `segundo_factor`, `codigo_recuperacion` (hash, usado_en), `invitacion` (usuario, hash del enlace, caducidad, usada_en, anulada_en), `restablecimiento_acceso` (usuario, motivo, estado, solicitado_por, confirmado_por, caducidad), `dispositivo`, `sesion` (hash del token, caducidad), `codigo_verificacion` (hash, propósito, intentos, caducidad).
 
 **Personas:** `cliente` (usuario, nombre, verificado_en, bloqueado), `documento` (tipo, número cifrado, huella HMAC para buscar, últimos 4), `persona_ocasional` (remitentes y destinatarios sin cuenta).
 
@@ -16,7 +16,7 @@
 
 **Tarifas:** `tarifa_version` (estado, motivo, propuesta_por, aprobada_por, vigente_desde, porcentajes), `tarifa_tramo` (hasta, agencia, app).
 
-**Operaciones:** `operacion` (referencia única, tipo, estado, importe, comisión, tarifa_version, agencia_origen, tipo_agente_origen, agencia_pago, ciudad_cobro, remitente, destinatario, cliente, creada_por, pagada_por, fechas), `operacion_codigo` (huella HMAC única, código cifrado, intentos), `anulacion` (motivo, autor, devolución de efectivo confirmada_en), `idempotencia` (usuario, clave, huella del contenido, respuesta).
+**Operaciones:** `operacion` (referencia única, tipo, estado, importe, comisión, tarifa_version, agencia_origen, tipo_agente_origen, agencia_pago, ciudad_cobro, remitente, destinatario, cliente, creada_por, pagada_por, fechas), `operacion_codigo` (huella HMAC única, código cifrado, intentos), `anulacion` (motivo, autor, devolución de efectivo confirmada_en), `recarga_agente` (operación, número de ingreso, aceptada_en, anulada_en, anulada_por, motivo de anulación), `idempotencia` (usuario, clave, huella, estado `en_curso` o `completada`, intento, código HTTP, respuesta cifrada, reservada_en, caduca_en).
 
 **Libro:** `cuenta` (tipo, titular, saldo, versión), `asiento` (operación, tipo, asiento_inverso_de), `movimiento` (asiento, cuenta, importe con signo).
 
@@ -24,12 +24,17 @@
 
 **Resto:** `mensaje_salida`, `producto`, `parametro`, `alerta`, `auditoria`.
 
+**Respuestas de idempotencia.** Pueden contener códigos de cobro. Se guardan cifradas con la clave de datos, nunca incluyen un enlace de invitación y un trabajo periódico las borra, junto con su clave, a las 24 horas.
+
 ## Restricciones en la base
 - `movimiento.importe <> 0`.
 - Un disparador diferido comprueba al confirmar que cada asiento suma cero y tiene al menos dos movimientos.
 - `cuenta.saldo >= 0` en cuentas de cliente, agente, envíos pendientes, por repartir y comisión de agente.
 - `UPDATE` y `DELETE` denegados en `asiento`, `movimiento` y `auditoria` para el usuario de la aplicación.
-- Índices únicos: `referencia`, huella del código pendiente, `(usuario, clave)` de idempotencia, ingreso bancario, un solo asiento de cada tipo por operación, una sola caja abierta por usuario, una sola tarifa vigente.
+- Índices únicos: `referencia`, huella del código pendiente, `(usuario, clave)` de idempotencia, un solo asiento de cada tipo por operación, una sola caja abierta por usuario, una sola tarifa vigente.
+- Número de ingreso: índice único parcial en `recarga_agente`, solo donde `anulada_en` es nulo.
+- Una sola invitación vigente y un solo restablecimiento pendiente por usuario.
+- `CHECK` en `restablecimiento_acceso`: quien lo pide y quien lo confirma son distintos entre sí y distintos de la persona afectada.
 - `CHECK` de estados y de que `pagada` tenga agencia, usuario y fecha de pago.
 
 ## Cuentas del libro
@@ -59,14 +64,18 @@
 | Recarga de monedero | agente −A · cliente +(A−C) · comision_agente +g · iva +v · ingresos_send +(C−g−v) | +A |
 | Retiro: reserva | cliente −(A+C) · envios_pendientes +A · por_repartir +C | — |
 | Retiro: pago | envios_pendientes −A · agente +A · por_repartir −C · comision_agente +g · iva +v · ingresos_send +(C−g−v) | −A |
-| Recarga de agente | banco_respaldo −A · agente +A | — |
+| Recarga de agente, al crearla | Ninguno: aún no mueve dinero | — |
+| Recarga de agente, al aceptarla | banco_respaldo −A · agente +A | — |
+| Recarga de agente, al anularla pendiente | Ninguno: no hay asiento que invertir | — |
 | Reembolso de agente | agente −A · banco_respaldo +A | — |
 | Cobro de comisión | comision_agente −A · agente +A | — |
-| Anulación | inverso exacto del asiento de creación | se devuelve el efectivo cobrado |
+| Anulación de envío o retiro | inverso exacto del asiento de creación | se devuelve el efectivo cobrado |
 
 `g` es lo que gana el agente en recargas y retiros, calculado sobre el importe. Los movimientos de importe cero no se escriben.
 
 **Detalle de la anulación:** si la agencia ya cobró su comisión `e` y su cuenta `comision_agente` no alcanza, la diferencia se toma de su cuenta `agente`. Si tampoco alcanza, la anulación se rechaza con un motivo claro y se crea una alerta. El asiento sigue sumando cero.
+
+**Anular una recarga de agente** solo cambia su estado y guarda motivo, autor y fecha. Escribir un asiento inverso restaría al agente un saldo que nunca recibió. Una vez aceptada ya no se anula.
 
 ## Invariantes
 1. La suma de todos los movimientos es 0.

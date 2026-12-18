@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · admin",
-  "version": "1.0.0-borrador.2",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO`. Espera y reenvía con la misma clave.\n- Si la clave ya se usó con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor.** Una respuesta `SEGUNDO_FACTOR` no consume la `Idempotency-Key`. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez."
+  "version": "1.0.0-borrador.3",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace."
  },
  "servers": [
   {
@@ -90,7 +90,7 @@
   "/acceso/segundo-factor": {
    "post": {
     "operationId": "comprobarSegundoFactor",
-    "summary": "Termina la entrada",
+    "summary": "Termina la entrada. La central puede usar un código de recuperación, válido una sola vez",
     "tags": [
      "acceso"
     ],
@@ -126,9 +126,19 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+         "metodo": {
+          "type": "string",
+          "enum": [
+           "totp",
+           "sms",
+           "recuperacion"
+          ],
+          "description": "Si falta, el que indicó Entrada.metodo. recuperacion, solo la central"
+         },
          "codigo": {
           "type": "string",
-          "pattern": "^\\d{6}$"
+          "pattern": "^(\\d{6}|[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5})$",
+          "description": "6 cifras con totp o sms. Con recuperacion, el formato de codigosRecuperacion"
          },
          "recordarDispositivo": {
           "type": "boolean"
@@ -178,10 +188,79 @@
     }
    }
   },
+  "/acceso/invitacion/codigo": {
+   "post": {
+    "operationId": "pedirCodigoInvitacion",
+    "summary": "Envía el código SMS al teléfono registrado de la persona invitada. No devuelve el teléfono",
+    "tags": [
+     "acceso"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "caduca": {
+           "$ref": "#/components/schemas/FechaHora"
+          },
+          "reenviarDesde": {
+           "$ref": "#/components/schemas/FechaHora"
+          }
+         },
+         "required": [
+          "caduca",
+          "reenviarDesde"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "token": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "token"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "NO_ENCONTRADO",
+     "DEMASIADOS_INTENTOS"
+    ]
+   }
+  },
   "/acceso/invitacion/completar": {
    "post": {
     "operationId": "completarInvitacion",
-    "summary": "Alta de agentes y personal, y contraseña nueva tras restablecer el acceso",
+    "summary": "Alta de agentes y personal, y contraseña nueva tras restablecer el acceso. Exige el código SMS enviado al teléfono de esa persona",
     "tags": [
      "acceso"
     ],
@@ -213,6 +292,11 @@
          "token": {
           "type": "string"
          },
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{6}$",
+          "description": "El que envía /acceso/invitacion/codigo"
+         },
          "contrasena": {
           "type": "string",
           "minLength": 12,
@@ -221,18 +305,24 @@
         },
         "required": [
          "token",
+         "codigo",
          "contrasena"
         ]
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "NO_ENCONTRADO",
+     "CODIGO_SMS",
+     "DEMASIADOS_INTENTOS"
+    ]
    }
   },
   "/acceso/totp/iniciar": {
    "post": {
     "operationId": "iniciarTotp",
-    "summary": "Secreto para la app de autenticación",
+    "summary": "Secreto para la app de autenticación y 10 códigos de recuperación. Valen al confirmar y sustituyen a los anteriores",
     "tags": [
      "acceso"
     ],
@@ -253,8 +343,12 @@
           "codigosRecuperacion": {
            "type": "array",
            "items": {
-            "type": "string"
-           }
+            "type": "string",
+            "pattern": "^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$"
+           },
+           "minItems": 10,
+           "maxItems": 10,
+           "description": "De un solo uso. Se muestran una vez"
           }
          },
          "required": [
@@ -1070,7 +1164,7 @@
   "/admin/operaciones/{ref}/anular": {
    "post": {
     "operationId": "anularOperacionAdmin",
-    "summary": "Requiere sesión reforzada",
+    "summary": "Requiere sesión reforzada. Una recarga de agente responde ESTADO_NO_VALIDO, con la ruta correcta en detalle.ruta",
     "tags": [
      "admin"
     ],
@@ -1239,7 +1333,7 @@
    },
    "post": {
     "operationId": "crearAgencia",
-    "summary": "Crea el agente y devuelve el enlace de invitación. Al repetir, enlaceVisible es false",
+    "summary": "Crea el agente y devuelve el enlace de invitación. Al repetir, enlaceVisible es false. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -1300,6 +1394,7 @@
      }
     },
     "x-errores": [
+     "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -1455,6 +1550,9 @@
       "schema": {
        "$ref": "#/components/schemas/Id"
       }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
      }
     ],
     "responses": {
@@ -1497,7 +1595,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "OPERACION_EN_CURSO"
+    ]
    }
   },
   "/admin/agencias/{id}/recargas": {
@@ -1562,7 +1663,7 @@
           "elementos": {
            "type": "array",
            "items": {
-            "$ref": "#/components/schemas/RecargaAgente"
+            "$ref": "#/components/schemas/RecargaAdmin"
            }
           },
           "siguiente": {
@@ -1623,7 +1724,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/RecargaAgente"
+         "$ref": "#/components/schemas/RecargaAdmin"
         }
        }
       }
@@ -1734,7 +1835,7 @@
   "/admin/recargas/{id}/anular": {
    "post": {
     "operationId": "anularRecargaAgente",
-    "summary": "Solo mientras siga pendiente de aceptar. No mueve dinero",
+    "summary": "Única forma de anular una recarga de agente. Solo mientras siga pendiente de aceptar. No mueve dinero. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -1758,7 +1859,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/RecargaAgente"
+         "$ref": "#/components/schemas/RecargaAdmin"
         }
        }
       }
@@ -1802,6 +1903,7 @@
     },
     "x-errores": [
      "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -1989,6 +2091,9 @@
       "schema": {
        "$ref": "#/components/schemas/Id"
       }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
      }
     ],
     "responses": {
@@ -2040,7 +2145,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2357,7 +2463,11 @@
      "admin"
     ],
     "x-permiso": "tarifas.proponer",
-    "parameters": [],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
     "responses": {
      "201": {
       "description": "Correcto",
@@ -2403,7 +2513,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "OPERACION_EN_CURSO"
+    ]
    }
   },
   "/admin/tarifas/{id}": {
@@ -2560,6 +2673,9 @@
       "schema": {
        "$ref": "#/components/schemas/Id"
       }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
      }
     ],
     "responses": {
@@ -2616,7 +2732,8 @@
     },
     "x-errores": [
      "VALIDACION",
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -2692,6 +2809,9 @@
       "schema": {
        "$ref": "#/components/schemas/Id"
       }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
      }
     ],
     "responses": {
@@ -2743,7 +2863,8 @@
      }
     },
     "x-errores": [
-     "ESTADO_NO_VALIDO"
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
     ]
    }
   },
@@ -3134,6 +3255,10 @@
           "minLength": 3,
           "maxLength": 40
          },
+         "telefono": {
+          "$ref": "#/components/schemas/Telefono",
+          "description": "Recibe el código de activación y los avisos de seguridad"
+         },
          "rol": {
           "$ref": "#/components/schemas/Rol"
          }
@@ -3141,6 +3266,7 @@
         "required": [
          "nombre",
          "usuario",
+         "telefono",
          "rol"
         ]
        }
@@ -3288,7 +3414,7 @@
   "/admin/usuarios/{id}/restablecer-acceso": {
    "post": {
     "operationId": "restablecerAccesoUsuario",
-    "summary": "Cierra sus sesiones, anula contraseña y segundo factor, y devuelve un enlace que caduca en 72 horas. Nunca sobre uno mismo. Requiere sesión reforzada",
+    "summary": "Cierra sus sesiones, anula contraseña y segundo factor, y devuelve un enlace que caduca en 72 horas. Si es superadmin, queda pendiente y no cambia nada hasta que otro lo confirme. Nunca sobre uno mismo. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -3312,7 +3438,28 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Invitacion"
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "restablecimiento": {
+           "$ref": "#/components/schemas/Restablecimiento"
+          },
+          "invitacion": {
+           "anyOf": [
+            {
+             "$ref": "#/components/schemas/Invitacion"
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "null mientras esté pendiente de confirmar"
+          }
+         },
+         "required": [
+          "restablecimiento",
+          "invitacion"
+         ]
         }
        }
       }
@@ -3356,6 +3503,173 @@
     },
     "x-errores": [
      "SIN_PERMISO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/restablecimientos": {
+   "get": {
+    "operationId": "listarRestablecimientos",
+    "summary": "Restablecimientos de acceso, para confirmar los pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Restablecimiento"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/restablecimientos/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarRestablecimiento",
+    "summary": "Confirma el restablecimiento de un superadmin y devuelve el enlace. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "usuarios.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "restablecimiento": {
+           "$ref": "#/components/schemas/Restablecimiento"
+          },
+          "invitacion": {
+           "anyOf": [
+            {
+             "$ref": "#/components/schemas/Invitacion"
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "null mientras esté pendiente de confirmar"
+          }
+         },
+         "required": [
+          "restablecimiento",
+          "invitacion"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
     ]
@@ -3523,7 +3837,7 @@
     "name": "Idempotency-Key",
     "in": "header",
     "required": true,
-    "description": "La misma al reintentar el mismo intento, también si se perdió la respuesta o tras SEGUNDO_FACTOR. Una nueva para cada intento distinto",
+    "description": "La misma al reintentar, también si se perdió la respuesta o si hubo un error. Solo la consume una respuesta 2xx. Se recuerda 24 horas",
     "schema": {
      "$ref": "#/components/schemas/Id"
     }
@@ -3611,6 +3925,16 @@
      "anulada",
      "caducada"
     ]
+   },
+   "EstadoCuenta": {
+    "type": "string",
+    "enum": [
+     "invitada",
+     "activa",
+     "bloqueada",
+     "desactivada"
+    ],
+    "description": "invitada: aún no se ha activado, o se restableció su acceso"
    },
    "TipoOperacion": {
     "type": "string",
@@ -3835,7 +4159,7 @@
      "actual"
     ]
    },
-   "RecargaAgente": {
+   "RecargaAdmin": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
@@ -3865,6 +4189,38 @@
         "type": "null"
        }
       ]
+     },
+     "numeroIngreso": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60,
+      "description": "Único entre las recargas no anuladas"
+     },
+     "motivoAnulacion": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "anuladaPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "anuladaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -3872,7 +4228,11 @@
      "importe",
      "estado",
      "creada",
-     "aceptada"
+     "aceptada",
+     "numeroIngreso",
+     "motivoAnulacion",
+     "anuladaPor",
+     "anuladaEn"
     ]
    },
    "ResumenAdmin": {
@@ -3959,7 +4319,8 @@
        "rafaga",
        "diferencia_caja",
        "sms_fallido",
-       "libro_descuadrado"
+       "libro_descuadrado",
+       "codigo_recuperacion"
       ]
      },
      "gravedad": {
@@ -4188,7 +4549,8 @@
         }
        },
        "puedeAnular": {
-        "type": "boolean"
+        "type": "boolean",
+        "description": "Siempre false en una recarga de agente: se anula en /admin/recargas/{id}/anular"
        }
       }
      }
@@ -4251,6 +4613,25 @@
      "importePendiente": {
       "$ref": "#/components/schemas/Xaf",
       "description": "Suma de las recargas pendientes. No está incluida en el saldo"
+     },
+     "estadoCuenta": {
+      "$ref": "#/components/schemas/EstadoCuenta",
+      "description": "De la cuenta del titular"
+     },
+     "segundoFactorActivo": {
+      "type": "boolean",
+      "description": "El titular ya comprobó su teléfono por SMS. El agente no usa TOTP"
+     },
+     "invitacionCaducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no hay un enlace vigente"
      }
     },
     "required": [
@@ -4267,7 +4648,10 @@
      "comision",
      "ultimaActividad",
      "recargasPendientes",
-     "importePendiente"
+     "importePendiente",
+     "estadoCuenta",
+     "segundoFactorActivo",
+     "invitacionCaducaEn"
     ]
    },
    "AgenciaEntrada": {
@@ -4772,14 +5156,21 @@
      "usuario": {
       "type": "string"
      },
+     "telefono": {
+      "$ref": "#/components/schemas/Telefono"
+     },
      "rol": {
       "$ref": "#/components/schemas/Rol"
      },
      "activo": {
       "type": "boolean"
      },
-     "segundoFactor": {
-      "type": "boolean"
+     "estadoCuenta": {
+      "$ref": "#/components/schemas/EstadoCuenta"
+     },
+     "segundoFactorActivo": {
+      "type": "boolean",
+      "description": "Tiene la aplicación TOTP activada"
      },
      "ultimoAcceso": {
       "anyOf": [
@@ -4790,16 +5181,30 @@
         "type": "null"
        }
       ]
+     },
+     "invitacionCaducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no hay un enlace vigente"
      }
     },
     "required": [
      "id",
      "nombre",
      "usuario",
+     "telefono",
      "rol",
      "activo",
-     "segundoFactor",
-     "ultimoAcceso"
+     "estadoCuenta",
+     "segundoFactorActivo",
+     "ultimoAcceso",
+     "invitacionCaducaEn"
     ]
    },
    "Invitacion": {
@@ -4826,6 +5231,75 @@
      "enlaceVisible",
      "enlace",
      "caduca"
+    ]
+   },
+   "Restablecimiento": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "usuario": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "completado",
+       "caducado"
+      ],
+      "description": "pendiente solo si la persona afectada es superadmin"
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarlo. null si no está pendiente"
+     }
+    },
+    "required": [
+     "id",
+     "usuario",
+     "nombre",
+     "motivo",
+     "estado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "caducaEn"
     ]
    },
    "Informe": {

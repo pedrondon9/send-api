@@ -41,13 +41,26 @@ Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman
 
 ## Cómo se ejecuta una operación de dinero
 1. Validar la entrada con su esquema.
-2. Obtener usuario, rol y agencia de la sesión. Comprobar permiso.
-3. Abrir la transacción y registrar la clave de idempotencia. Si ya existe con el mismo contenido, devolver el resultado guardado; si el contenido es distinto, error 409.
-4. Comprobar el PIN. Los fallos se cuentan en una transacción aparte, para que no se pierdan al revertir.
-5. Bloquear operación y cuentas (`FOR UPDATE`), siempre en orden de id.
-6. Comprobar estado, producto, límites, saldo y caja **después** del bloqueo.
-7. Escribir operación, asiento, caja, auditoría y mensajes de salida.
-8. Confirmar. El trabajador envía los SMS después.
+2. Obtener usuario, rol y agencia de la sesión. Comprobar permiso y, si la ruta lo pide, sesión reforzada.
+3. **Reservar la clave de idempotencia** en una transacción corta y propia, que se confirma antes de seguir. La fila queda `en_curso`, con la huella de la petición y un identificador de intento. Si la clave ya existe y no ha caducado:
+   - Huella distinta: 409 `IDEMPOTENCIA_DISTINTA`.
+   - `en_curso`: 409 `OPERACION_EN_CURSO`, sin esperar.
+   - `completada`: devolver la respuesta guardada, con su código HTTP.
+4. Abrir la transacción principal.
+5. Comprobar el PIN. Los fallos se cuentan en una transacción aparte, para que no se pierdan al revertir.
+6. Bloquear operación y cuentas (`FOR UPDATE`), siempre en orden de id.
+7. Comprobar estado, producto, límites, saldo y caja **después** del bloqueo.
+8. Escribir operación, asiento, caja, auditoría y mensajes de salida.
+9. Marcar la clave como `completada` y guardar la respuesta cifrada, **dentro de la misma transacción principal** y solo si la fila sigue `en_curso` con el mismo intento. Si no se actualiza ninguna fila, revertir todo.
+10. Confirmar. El trabajador envía los SMS después.
+
+Si algo falla antes de confirmar, se revierte la transacción principal y se libera la clave en otra transacción corta, solo si sigue siendo del mismo intento.
+
+**Por qué el paso 9 va dentro.** El dinero y la clave se confirman juntos. Si la conexión se corta justo después, el cliente puede ver un 5xx, pero la clave ya está consumida y el reintento devuelve el resultado en vez de repetir la operación.
+
+**Proceso caído a medias.** Una clave `en_curso` abandonada puede volver a reservarse pasado un plazo configurable (valor provisional: 60 segundos), con un intento nuevo. La transacción principal tiene un límite de tiempo menor. Aunque el intento antiguo siguiera vivo, el paso 9 le impide confirmar.
+
+La huella incluye método, ruta y cuerpo, y excluye PIN, contraseñas y códigos. Las claves se recuerdan 24 horas desde que se completan. Una fila caducada se trata como inexistente aunque la limpieza aún no la haya borrado.
 
 ## Despliegue
 - Servicios de este repositorio: `api`, `trabajador` y `postgres`. PostgreSQL nunca se publica a internet.
