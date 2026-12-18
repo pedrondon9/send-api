@@ -1,0 +1,120 @@
+{
+  "descripcion": "Versión 1 de la tarifa. Importes en XAF; porcentajes en puntos básicos (3000 = 30 %).",
+  "importeMinimo": "1000",
+  "tramos": [
+    {
+      "hasta": "12000",
+      "agencia": "350",
+      "app": "150"
+    },
+    {
+      "hasta": "25000",
+      "agencia": "700",
+      "app": "300"
+    },
+    {
+      "hasta": "40000",
+      "agencia": "1300",
+      "app": "500"
+    },
+    {
+      "hasta": "60000",
+      "agencia": "1500",
+      "app": "600"
+    },
+    {
+      "hasta": "85000",
+      "agencia": "1700",
+      "app": "700"
+    },
+    {
+      "hasta": "100000",
+      "agencia": "2000",
+      "app": "800"
+    },
+    {
+      "hasta": "150000",
+      "agencia": "2300",
+      "app": "900"
+    },
+    {
+      "hasta": "200000",
+      "agencia": "2500",
+      "app": "1000"
+    },
+    {
+      "hasta": "250000",
+      "agencia": "3200",
+      "app": "1300"
+    },
+    {
+      "hasta": "350000",
+      "agencia": "4000",
+      "app": "1600"
+    },
+    {
+      "hasta": "450000",
+      "agencia": "5500",
+      "app": "2200"
+    },
+    {
+      "hasta": "550000",
+      "agencia": "6500",
+      "app": "2600"
+    },
+    {
+      "hasta": "650000",
+      "agencia": "7000",
+      "app": "2800"
+    },
+    {
+      "hasta": "800000",
+      "agencia": "8500",
+      "app": "3400"
+    },
+    {
+      "hasta": "1000000",
+      "agencia": "12500",
+      "app": "5000"
+    },
+    {
+      "hasta": "1500000",
+      "agencia": "17500",
+      "app": "7000"
+    },
+    {
+      "hasta": "2000000",
+      "agencia": "22500",
+      "app": "9000"
+    }
+  ],
+  "appPorcentajeSobreAgencia": 4000,
+  "appRedondeo": "50",
+  "iva": 1500,
+  "pagoDeEnvioApp": 5000,
+  "agentes": {
+    "financiado": {
+      "envia": 3000,
+      "paga": 3000
+    },
+    "capital_propio": {
+      "envia": 3500,
+      "paga": 3500
+    },
+    "interno": {
+      "envia": 0,
+      "paga": 0
+    }
+  },
+  "monedero": {
+    "recarga": {
+      "cliente": 0,
+      "agente": 0
+    },
+    "retiro": {
+      "cliente": 0,
+      "agente": 0
+    }
+  },
+  "costeSmsPorEnvio": "0"
+}

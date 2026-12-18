@@ -1,0 +1,33 @@
+# 9. Fallos del sistema anterior
+
+Cada fila debe tener una prueba automática en el sistema nuevo, con el identificador en su nombre (por ejemplo, `F03 …`). La fase 10 comprueba que estén todas.
+
+«Apps» significa que la prueba vive en los repositorios de las aplicaciones.
+
+| Id | Fallo | Prueba exigida | Fase |
+|---|---|---|---|
+| F01 | Una ruta pública creaba superadministradores | Todas las rutas declaran permiso; las públicas están en una lista cerrada | 05 |
+| F02 | Una ruta pública fijaba el saldo de cualquier cuenta | Ninguna ruta acepta un saldo; solo `libro` escribe cuentas | 04 |
+| F03 | Una recarga se confirmaba varias veces | 20 aceptaciones simultáneas producen un solo asiento | 09 |
+| F04 | Otro agente confirmaba una recarga ajena | Responde 404 a otra agencia | 09 |
+| F05 | Dos pagos simultáneos del mismo código | 20 pagos a la vez desde varias agencias: uno se acepta | 07 |
+| F06 | Dos envíos simultáneos superaban el saldo | 20 envíos a la vez: nunca saldo negativo | 07 |
+| F07 | Anular desde administración borraba el envío y no devolvía el dinero | Devuelve todo y conserva el rastro | 07 |
+| F08 | Anular el envío de otro sobrescribía el saldo del emisor | Sin permiso, 404; con permiso, saldos exactos | 07 |
+| F09 | Enviar 999 y anular regalaba 999 | Importes fuera de rango, negativos y decimales dan 422 | 07 |
+| F10 | Un envío sin tarifa se registraba sin cobrar | Sin tramo aplicable no se crea nada | 02, 07 |
+| F11 | Si faltaba una cuenta, se descontaba saldo sin crear el envío | Un error en cualquier paso revierte todo | 07 |
+| F12 | Un SMS rechazado tumbaba la API | La operación termina y el proceso sigue vivo | 06 |
+| F13 | El servidor aceptaba del cliente el id de quien operaba | Los campos de identidad en el cuerpo se rechazan | 05 |
+| F14 | Un usuario desactivado seguía con acceso 30 días | Su siguiente petición da 401 | 05 |
+| F15 | La API devolvía hashes y códigos de cobro de otros | Las respuestas se comparan con su esquema y no llevan campos prohibidos | 05, 07 |
+| F16 | Un master cambiaba el teléfono del superadmin y tomaba la cuenta | Nadie modifica a alguien de rol igual o superior, salvo superadmin | 05 |
+| F17 | Credenciales del proveedor dentro del JavaScript | Se revisan los archivos compilados | Apps |
+| F18 | Contraseñas y PIN enviados por SMS | Ninguna plantilla de SMS los contiene | 06 |
+| F19 | El primer acceso rebotaba al inicio por un token antiguo | Recorrido con navegador limpio | Apps |
+| F20 | Códigos con `Math.random` | Regla de lint que lo prohíbe en la API | 01 |
+| F21 | Búsquedas con expresiones regulares del usuario | `.*` se busca como texto | 07, 09 |
+| F22 | Comisiones con medios francos (52,5 XAF) | Reparto entero y suma exacta en todos los tramos | 02 |
+| F23 | Un envío ya pagado por el proveedor se podía anular o cobrar otra vez | Un estado final no cambia | 07 |
+| F24 | Errores con estado 200 | Cada error usa su código HTTP | 01 |
+| F25 | Un reembolso se confirmaba dos veces | 20 aprobaciones simultáneas: un asiento | 09 |

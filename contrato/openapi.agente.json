@@ -1,0 +1,3183 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Send API · agente",
+  "version": "1.0.0-borrador.1",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo."
+ },
+ "servers": [
+  {
+   "url": "/api/v1"
+  }
+ ],
+ "security": [
+  {
+   "sesion": []
+  }
+ ],
+ "paths": {
+  "/acceso/entrar": {
+   "post": {
+    "operationId": "entrar",
+    "summary": "Cliente y agente con teléfono; central con usuario",
+    "tags": [
+     "acceso"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Entrada"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "identificador": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+         },
+         "contrasena": {
+          "type": "string",
+          "maxLength": 128
+         },
+         "aplicacion": {
+          "type": "string",
+          "enum": [
+           "cliente",
+           "agente",
+           "admin"
+          ]
+         }
+        },
+        "required": [
+         "identificador",
+         "contrasena",
+         "aplicacion"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "NO_AUTENTICADO"
+    ]
+   }
+  },
+  "/acceso/segundo-factor": {
+   "post": {
+    "operationId": "comprobarSegundoFactor",
+    "summary": "Termina la entrada",
+    "tags": [
+     "acceso"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Yo"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         },
+         "recordarDispositivo": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "codigo",
+         "recordarDispositivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "CODIGO_SMS"
+    ]
+   }
+  },
+  "/acceso/salir": {
+   "post": {
+    "operationId": "salir",
+    "summary": "Cierra la sesión",
+    "tags": [
+     "acceso"
+    ],
+    "x-permiso": "sesion",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/acceso/recuperar/codigo": {
+   "post": {
+    "operationId": "pedirCodigoRecuperacion",
+    "summary": "Respuesta igual exista o no la cuenta",
+    "tags": [
+     "acceso"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "recuperacion": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "caduca": {
+           "$ref": "#/components/schemas/FechaHora"
+          }
+         },
+         "required": [
+          "recuperacion",
+          "caduca"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "telefono": {
+          "$ref": "#/components/schemas/Telefono"
+         }
+        },
+        "required": [
+         "telefono"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/acceso/recuperar/completar": {
+   "post": {
+    "operationId": "completarRecuperacion",
+    "summary": "Cambia la contraseña y cierra las demás sesiones",
+    "tags": [
+     "acceso"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "recuperacion": {
+          "$ref": "#/components/schemas/Id"
+         },
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         },
+         "contrasena": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128
+         }
+        },
+        "required": [
+         "recuperacion",
+         "codigo",
+         "contrasena"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "CODIGO_SMS"
+    ]
+   }
+  },
+  "/acceso/invitacion/completar": {
+   "post": {
+    "operationId": "completarInvitacion",
+    "summary": "Alta de agentes y personal",
+    "tags": [
+     "acceso"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "token": {
+          "type": "string"
+         },
+         "contrasena": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 128
+         }
+        },
+        "required": [
+         "token",
+         "contrasena"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/yo": {
+   "get": {
+    "operationId": "obtenerYo",
+    "summary": "Usuario, permisos y agencia",
+    "tags": [
+     "yo"
+    ],
+    "x-permiso": "sesion",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Yo"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/yo/sesiones": {
+   "get": {
+    "operationId": "listarSesiones",
+    "summary": "Sesiones abiertas",
+    "tags": [
+     "yo"
+    ],
+    "x-permiso": "sesion",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Sesion"
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/yo/sesiones/{id}": {
+   "delete": {
+    "operationId": "cerrarSesion",
+    "summary": "Cierra otra sesión",
+    "tags": [
+     "yo"
+    ],
+    "x-permiso": "sesion",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/yo/contrasena": {
+   "post": {
+    "operationId": "cambiarContrasena",
+    "summary": "Cierra las demás sesiones",
+    "tags": [
+     "yo"
+    ],
+    "x-permiso": "sesion",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "actual": {
+          "type": "string"
+         },
+         "nueva": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128
+         }
+        },
+        "required": [
+         "actual",
+         "nueva"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/yo/pin": {
+   "post": {
+    "operationId": "cambiarPin",
+    "summary": "Crea o cambia el PIN. 4 cifras el cliente, 6 el agente",
+    "tags": [
+     "yo"
+    ],
+    "x-permiso": "sesion",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "contrasena": {
+          "type": "string"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^(\\d{4}|\\d{6})$"
+         }
+        },
+        "required": [
+         "contrasena",
+         "pin"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/yo/desbloquear": {
+   "post": {
+    "operationId": "desbloquearPantalla",
+    "summary": "Vuelve a la app tras un bloqueo por inactividad. Agente con contraseña, cliente con PIN",
+    "tags": [
+     "yo"
+    ],
+    "x-permiso": "sesion",
+    "parameters": [],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "metodo": {
+          "type": "string",
+          "enum": [
+           "contrasena",
+           "pin"
+          ]
+         },
+         "secreto": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+         }
+        },
+        "required": [
+         "metodo",
+         "secreto"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "NO_AUTENTICADO"
+    ]
+   }
+  },
+  "/version": {
+   "get": {
+    "operationId": "obtenerVersion",
+    "summary": "Versión del contrato y de la API",
+    "tags": [
+     "version"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "contrato": {
+           "type": "string"
+          },
+          "api": {
+           "type": "string"
+          },
+          "minimoCliente": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "contrato",
+          "api",
+          "minimoCliente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/ciudades": {
+   "get": {
+    "operationId": "listarCiudades",
+    "summary": "Ciudades de cobro",
+    "tags": [
+     "ciudades"
+    ],
+    "x-permiso": "publica",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Ciudad"
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": []
+   }
+  },
+  "/tarifas/calcular": {
+   "get": {
+    "operationId": "calcularTarifa",
+    "summary": "Comisión de un envío. Las apps no la calculan por su cuenta",
+    "tags": [
+     "tarifas"
+    ],
+    "x-permiso": "publica",
+    "parameters": [
+     {
+      "name": "canal",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "agencia",
+        "app"
+       ]
+      }
+     },
+     {
+      "name": "importe",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Xaf"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Calculo"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [],
+    "x-errores": [
+     "LIMITE_SUPERADO"
+    ]
+   }
+  },
+  "/agencia/resumen": {
+   "get": {
+    "operationId": "obtenerResumenAgencia",
+    "summary": "Saldo, caja, comisión y tareas",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResumenAgencia"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agencia/movimientos": {
+   "get": {
+    "operationId": "listarMovimientosAgencia",
+    "summary": "Con la comisión de cada operación",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "desde",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MovimientoAgencia"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agencia/personas": {
+   "get": {
+    "operationId": "buscarPersona",
+    "summary": "Rellena el nombre de un teléfono ya atendido por esta agencia",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "telefono",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Telefono"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "nombre": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "minLength": 1,
+           "maxLength": 120
+          }
+         },
+         "required": [
+          "nombre"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agencia/envios/calcular": {
+   "get": {
+    "operationId": "calcularEnvioAgencia",
+    "summary": "Comisión, total y parte del agente",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "importe",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Xaf"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "importe": {
+           "$ref": "#/components/schemas/Xaf"
+          },
+          "comision": {
+           "$ref": "#/components/schemas/Xaf"
+          },
+          "total": {
+           "$ref": "#/components/schemas/Xaf"
+          },
+          "comisionAgente": {
+           "$ref": "#/components/schemas/Xaf"
+          }
+         },
+         "required": [
+          "importe",
+          "comision",
+          "total",
+          "comisionAgente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "LIMITE_SUPERADO"
+    ]
+   }
+  },
+  "/agencia/envios": {
+   "post": {
+    "operationId": "crearEnvioAgencia",
+    "summary": "Envío en efectivo",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResultadoAgente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "remitente": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "nombre": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+           },
+           "telefono": {
+            "$ref": "#/components/schemas/Telefono"
+           },
+           "documento": {
+            "$ref": "#/components/schemas/DocumentoEntrada"
+           }
+          },
+          "required": [
+           "nombre",
+           "telefono",
+           "documento"
+          ]
+         },
+         "destinatario": {
+          "$ref": "#/components/schemas/Destinatario"
+         },
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "comisionVista": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "efectivoCobrado": {
+          "const": true
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "remitente",
+         "destinatario",
+         "importe",
+         "comisionVista",
+         "efectivoCobrado",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "CAJA_CERRADA",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "LIMITE_SUPERADO",
+     "PRODUCTO_INACTIVO",
+     "ESTADO_NO_VALIDO"
+    ]
+   }
+  },
+  "/agencia/cobros/buscar": {
+   "post": {
+    "operationId": "buscarCobro",
+    "summary": "Código e importe. Da un permiso de pago de 5 minutos",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CobroEncontrado"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{10}$"
+         },
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         }
+        },
+        "required": [
+         "codigo",
+         "importe"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "CODIGO_O_IMPORTE",
+     "CIUDAD_NO_VALIDA",
+     "MISMA_AGENCIA",
+     "ESTADO_NO_VALIDO"
+    ]
+   }
+  },
+  "/agencia/cobros/{ref}/pagar": {
+   "post": {
+    "operationId": "pagarCobro",
+    "summary": "Entrega el efectivo",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResultadoAgente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "permiso": {
+          "type": "string"
+         },
+         "documento": {
+          "$ref": "#/components/schemas/DocumentoEntrada"
+         },
+         "documentoCoincide": {
+          "const": true
+         },
+         "efectivoEntregado": {
+          "const": true
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "permiso",
+         "documento",
+         "documentoCoincide",
+         "efectivoEntregado",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "EFECTIVO_INSUFICIENTE",
+     "CAJA_CERRADA",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO"
+    ]
+   }
+  },
+  "/agencia/monedero/buscar": {
+   "post": {
+    "operationId": "buscarOperacionMonedero",
+    "summary": "Recarga o retiro por código",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MonederoEncontrado"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{10}$"
+         }
+        },
+        "required": [
+         "codigo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "CODIGO_O_IMPORTE",
+     "ESTADO_NO_VALIDO"
+    ]
+   }
+  },
+  "/agencia/monedero/{ref}/confirmar": {
+   "post": {
+    "operationId": "confirmarOperacionMonedero",
+    "summary": "Confirma la recarga o el retiro",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResultadoAgente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "permiso": {
+          "type": "string"
+         },
+         "documento": {
+          "$ref": "#/components/schemas/DocumentoEntrada"
+         },
+         "documentoCoincide": {
+          "const": true
+         },
+         "efectivoComprobado": {
+          "const": true
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "permiso",
+         "documento",
+         "documentoCoincide",
+         "efectivoComprobado",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SALDO_INSUFICIENTE",
+     "EFECTIVO_INSUFICIENTE",
+     "LIMITE_SUPERADO",
+     "CAJA_CERRADA",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO"
+    ]
+   }
+  },
+  "/agencia/operaciones/{ref}": {
+   "get": {
+    "operationId": "consultarOperacionAgencia",
+    "summary": "Estado por referencia",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsultaAgente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agencia/operaciones/{ref}/anular": {
+   "post": {
+    "operationId": "anularEnvioAgencia",
+    "summary": "Dentro del plazo. La agencia devuelve el efectivo",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResultadoAgente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         },
+         "efectivoDevuelto": {
+          "const": true
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "motivo",
+         "efectivoDevuelto",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "EFECTIVO_INSUFICIENTE"
+    ]
+   }
+  },
+  "/agencia/operaciones/{ref}/recibo-sms": {
+   "post": {
+    "operationId": "enviarReciboSms",
+    "summary": "Al teléfono de quien envió",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Correcto"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agencia/operaciones/{ref}/recibo": {
+   "post": {
+    "operationId": "verRecibo",
+    "summary": "Para reimprimir. Pide PIN porque puede llevar el código",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recibo"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO"
+    ]
+   }
+  },
+  "/agencia/caja/abrir": {
+   "post": {
+    "operationId": "abrirCaja",
+    "summary": "Efectivo inicial",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Caja"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "efectivo": {
+          "$ref": "#/components/schemas/Xaf"
+         }
+        },
+        "required": [
+         "efectivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO"
+    ]
+   }
+  },
+  "/agencia/caja/cerrar": {
+   "post": {
+    "operationId": "cerrarCaja",
+    "summary": "Efectivo contado",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CierreCaja"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "contado": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "explicacion": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "contado"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO"
+    ]
+   }
+  },
+  "/agencia/devoluciones": {
+   "get": {
+    "operationId": "listarDevoluciones",
+    "summary": "Efectivo por devolver tras anular la central",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Devolucion"
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agencia/devoluciones/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarDevolucion",
+    "summary": "Efectivo devuelto",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Caja"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "EFECTIVO_INSUFICIENTE",
+     "CAJA_CERRADA"
+    ]
+   }
+  },
+  "/agencia/recargas": {
+   "get": {
+    "operationId": "listarRecargasAgente",
+    "summary": "Saldo enviado por la central",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RecargaAgente"
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/agencia/recargas/{id}/aceptar": {
+   "post": {
+    "operationId": "aceptarRecarga",
+    "summary": "Suma el saldo una sola vez",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResumenAgencia"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "PIN_INCORRECTO"
+    ]
+   }
+  },
+  "/agencia/comisiones/cobrar": {
+   "post": {
+    "operationId": "cobrarComision",
+    "summary": "Pasa la comisión a saldo",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResumenAgencia"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "importe",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "PIN_INCORRECTO"
+    ]
+   }
+  },
+  "/agencia/reembolsos": {
+   "post": {
+    "operationId": "pedirReembolso",
+    "summary": "Pide retirar saldo al banco",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Reembolso"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "importe",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "PIN_INCORRECTO"
+    ]
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "sesion": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "__Host-sesion"
+   }
+  },
+  "parameters": {
+   "Idempotencia": {
+    "name": "Idempotency-Key",
+    "in": "header",
+    "required": true,
+    "description": "La misma al reintentar el mismo intento",
+    "schema": {
+     "$ref": "#/components/schemas/Id"
+    }
+   }
+  },
+  "responses": {
+   "Error": {
+    "description": "Error",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Xaf": {
+    "type": "string",
+    "pattern": "^(0|[1-9]\\d{0,14})$",
+    "description": "Importe en XAF, entero, como texto",
+    "examples": [
+     "100000"
+    ]
+   },
+   "XafConSigno": {
+    "type": "string",
+    "pattern": "^-?(0|[1-9]\\d{0,14})$",
+    "examples": [
+     "-30000"
+    ]
+   },
+   "Telefono": {
+    "type": "string",
+    "pattern": "^\\+240\\d{9}$",
+    "examples": [
+     "+240222123456"
+    ]
+   },
+   "FechaHora": {
+    "type": "string",
+    "format": "date-time",
+    "description": "UTC. Se muestra en Africa/Malabo"
+   },
+   "Referencia": {
+    "type": "string",
+    "pattern": "^[A-Z0-9]{10}$",
+    "description": "Pública. No sirve para cobrar",
+    "examples": [
+     "SD7K2M9QXA"
+    ]
+   },
+   "Id": {
+    "type": "string",
+    "format": "uuid"
+   },
+   "Ciudad": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 40,
+    "examples": [
+     "Bata"
+    ]
+   },
+   "TipoAgente": {
+    "type": "string",
+    "enum": [
+     "financiado",
+     "capital_propio",
+     "interno"
+    ]
+   },
+   "EstadoOperacion": {
+    "type": "string",
+    "enum": [
+     "pendiente",
+     "pagada",
+     "anulada",
+     "caducada"
+    ]
+   },
+   "TipoOperacion": {
+    "type": "string",
+    "enum": [
+     "envio_agencia",
+     "envio_app",
+     "recarga_monedero",
+     "retiro_monedero",
+     "recarga_agente",
+     "reembolso_agente",
+     "cobro_comision"
+    ]
+   },
+   "Rol": {
+    "type": "string",
+    "enum": [
+     "superadmin",
+     "gestor",
+     "cajera_central",
+     "contable"
+    ]
+   },
+   "Producto": {
+    "type": "string",
+    "enum": [
+     "envio_agencia",
+     "envio_app",
+     "recarga_monedero",
+     "retiro_monedero",
+     "monedero"
+    ]
+   },
+   "DocumentoEntrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "dip",
+       "pasaporte",
+       "residencia"
+      ]
+     },
+     "numero": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 30
+     }
+    },
+    "required": [
+     "tipo",
+     "numero"
+    ]
+   },
+   "Error": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "codigo": {
+      "$ref": "#/components/schemas/CodigoError"
+     },
+     "mensaje": {
+      "type": "string"
+     },
+     "detalle": {
+      "type": "object",
+      "additionalProperties": true
+     },
+     "peticion": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "codigo",
+     "mensaje",
+     "detalle",
+     "peticion"
+    ]
+   },
+   "CodigoError": {
+    "type": "string",
+    "enum": [
+     "NO_AUTENTICADO",
+     "SEGUNDO_FACTOR",
+     "SIN_PERMISO",
+     "NO_ENCONTRADO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "IDEMPOTENCIA_DISTINTA",
+     "SALDO_INSUFICIENTE",
+     "CAJA_CERRADA",
+     "EFECTIVO_INSUFICIENTE",
+     "CODIGO_O_IMPORTE",
+     "CIUDAD_NO_VALIDA",
+     "MISMA_AGENCIA",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "LIMITE_SUPERADO",
+     "PRODUCTO_INACTIVO",
+     "CUENTA_BLOQUEADA",
+     "CUENTA_SIN_VERIFICAR",
+     "CODIGO_SMS",
+     "DEMASIADOS_INTENTOS",
+     "ERROR_INTERNO"
+    ]
+   },
+   "Entrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "estado": {
+      "type": "string",
+      "enum": [
+       "abierta",
+       "segundo_factor"
+      ]
+     },
+     "metodo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "totp",
+       "sms",
+       null
+      ]
+     }
+    },
+    "required": [
+     "estado",
+     "metodo"
+    ]
+   },
+   "Yo": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "cliente",
+       "agente",
+       "central"
+      ]
+     },
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "rol": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Rol"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "permisos": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "agencia": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "$ref": "#/components/schemas/Id"
+       },
+       "nombre": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+       },
+       "ciudad": {
+        "$ref": "#/components/schemas/Ciudad"
+       },
+       "tipo": {
+        "$ref": "#/components/schemas/TipoAgente"
+       }
+      },
+      "required": [
+       "id",
+       "nombre",
+       "ciudad",
+       "tipo"
+      ]
+     },
+     "pinCreado": {
+      "type": "boolean"
+     },
+     "pinBloqueado": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "nombre",
+     "rol",
+     "permisos",
+     "agencia",
+     "pinCreado",
+     "pinBloqueado"
+    ]
+   },
+   "Sesion": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "dispositivo": {
+      "type": "string"
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "ultimaActividad": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "actual": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "dispositivo",
+     "creada",
+     "ultimaActividad",
+     "actual"
+    ]
+   },
+   "Calculo": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comision": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "total": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comisionAgencia": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "ahorro": {
+      "$ref": "#/components/schemas/Xaf"
+     }
+    },
+    "required": [
+     "importe",
+     "comision",
+     "total",
+     "comisionAgencia",
+     "ahorro"
+    ]
+   },
+   "Destinatario": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "telefono": {
+      "$ref": "#/components/schemas/Telefono"
+     },
+     "ciudad": {
+      "$ref": "#/components/schemas/Ciudad"
+     }
+    },
+    "required": [
+     "nombre",
+     "telefono",
+     "ciudad"
+    ]
+   },
+   "ResumenAgencia": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "saldo": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comisionDisponible": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comisionHoy": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "caja": {
+      "$ref": "#/components/schemas/Caja"
+     },
+     "productos": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Producto"
+      }
+     },
+     "recargasPendientes": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "devolucionesPendientes": {
+      "type": "integer",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "saldo",
+     "comisionDisponible",
+     "comisionHoy",
+     "caja",
+     "productos",
+     "recargasPendientes",
+     "devolucionesPendientes"
+    ]
+   },
+   "Caja": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "abierta": {
+      "type": "boolean"
+     },
+     "apertura": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "efectivo": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "entradas": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "salidas": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "abiertaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "abierta",
+     "apertura",
+     "efectivo",
+     "entradas",
+     "salidas",
+     "abiertaEn"
+    ]
+   },
+   "CierreCaja": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "esperado": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "contado": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "diferencia": {
+      "$ref": "#/components/schemas/XafConSigno"
+     },
+     "cerradaEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "esperado",
+     "contado",
+     "diferencia",
+     "cerradaEn"
+    ]
+   },
+   "MovimientoAgencia": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoOperacion"
+     },
+     "sentido": {
+      "type": "string",
+      "enum": [
+       "entrada",
+       "salida",
+       "neutro"
+      ]
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comisionAgente": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "estado": {
+      "$ref": "#/components/schemas/EstadoOperacion"
+     },
+     "persona": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "documentoFinal": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 4
+     },
+     "fecha": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "referencia",
+     "tipo",
+     "sentido",
+     "importe",
+     "comisionAgente",
+     "estado",
+     "persona",
+     "documentoFinal",
+     "fecha"
+    ]
+   },
+   "Recibo": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "envio",
+       "cobro",
+       "recarga",
+       "retiro"
+      ]
+     },
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "fecha": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "agencia": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "remitente": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "destinatario": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "ciudad": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ciudad"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comision": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "total": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "codigo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{10}$"
+     },
+     "telefonoSoporte": {
+      "$ref": "#/components/schemas/Telefono"
+     }
+    },
+    "required": [
+     "tipo",
+     "referencia",
+     "fecha",
+     "agencia",
+     "remitente",
+     "destinatario",
+     "ciudad",
+     "importe",
+     "comision",
+     "total",
+     "codigo",
+     "telefonoSoporte"
+    ]
+   },
+   "ResultadoAgente": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "estado": {
+      "$ref": "#/components/schemas/EstadoOperacion"
+     },
+     "comisionAgente": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "saldo": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "efectivo": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "recibo": {
+      "$ref": "#/components/schemas/Recibo"
+     }
+    },
+    "required": [
+     "referencia",
+     "estado",
+     "comisionAgente",
+     "saldo",
+     "efectivo",
+     "recibo"
+    ]
+   },
+   "CobroEncontrado": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "permiso": {
+      "type": "string"
+     },
+     "permisoCaduca": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "remitente": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "destinatario": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comisionAgente": {
+      "$ref": "#/components/schemas/Xaf"
+     }
+    },
+    "required": [
+     "referencia",
+     "permiso",
+     "permisoCaduca",
+     "remitente",
+     "destinatario",
+     "importe",
+     "comisionAgente"
+    ]
+   },
+   "MonederoEncontrado": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "permiso": {
+      "type": "string"
+     },
+     "permisoCaduca": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "recarga_monedero",
+       "retiro_monedero"
+      ]
+     },
+     "cliente": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "verificado": {
+      "type": "boolean"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comision": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comisionAgente": {
+      "$ref": "#/components/schemas/Xaf"
+     }
+    },
+    "required": [
+     "referencia",
+     "permiso",
+     "permisoCaduca",
+     "tipo",
+     "cliente",
+     "verificado",
+     "importe",
+     "comision",
+     "comisionAgente"
+    ]
+   },
+   "ConsultaAgente": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoOperacion"
+     },
+     "estado": {
+      "$ref": "#/components/schemas/EstadoOperacion"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "ciudad": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ciudad"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "propia": {
+      "type": "boolean"
+     },
+     "anulableHasta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "referencia",
+     "tipo",
+     "estado",
+     "importe",
+     "ciudad",
+     "creada",
+     "propia",
+     "anulableHasta"
+    ]
+   },
+   "RecargaAgente": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "aceptada",
+       "cancelada"
+      ]
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "aceptada": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "importe",
+     "estado",
+     "creada",
+     "aceptada"
+    ]
+   },
+   "Devolucion": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "persona": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "id",
+     "referencia",
+     "persona",
+     "importe",
+     "motivo",
+     "creada"
+    ]
+   },
+   "Reembolso": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "agencia": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "aprobado",
+       "rechazado"
+      ]
+     },
+     "creado": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "id",
+     "agencia",
+     "importe",
+     "estado",
+     "creado"
+    ]
+   }
+  }
+ }
+}
