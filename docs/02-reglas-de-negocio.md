@@ -6,7 +6,8 @@
 |---|---|---|---|---|
 | Ver operaciones e informes | Sí | Sí | Sí | Sí |
 | Anular operaciones | Sí | Sí | No | No |
-| Recargar agentes, anular sus recargas pendientes y aprobar reembolsos | Sí | No | Sí | No |
+| Recargar agentes, anular sus recargas pendientes y tomar, aprobar o rechazar reembolsos | Sí | No | Sí | No |
+| Reasignar un reembolso en proceso | Sí | No | No | No |
 | Crear y desactivar agentes | Sí | Sí | No | No |
 | Bloquear y desbloquear agentes, y confirmar cambios de su teléfono de acceso | Sí | Sí | No | No |
 | Volver a activar a un agente dado de baja | Sí | No | No | No |
@@ -15,21 +16,36 @@
 | Aprobar comisiones | Sí | No | No | No |
 | Gestionar usuarios y roles | Sí | No | No | No |
 
-Claves usadas en el contrato (`x-permiso`), en el mismo orden: `operaciones.ver`, `operaciones.anular`, `agencias.recargar`, `agencias.gestionar`, `clientes.bloquear`, `tarifas.proponer`, `tarifas.aprobar`, `usuarios.gestionar`. Además, `configuracion.cambiar` (productos y límites) solo para superadmin, y `auditoria.ver` para superadmin y contable.
+Claves usadas en el contrato (`x-permiso`), en el mismo orden: `operaciones.ver`, `operaciones.anular`, `agencias.recargar`, `agencias.gestionar`, `clientes.bloquear`, `tarifas.proponer`, `tarifas.aprobar`, `usuarios.gestionar`. Además, `configuracion.cambiar` (productos y límites) y `reembolsos.reasignar` solo para superadmin, y `auditoria.ver` para superadmin y contable.
 
 Los agentes solo ven y operan su agencia. Los clientes solo ven lo suyo.
 
 ### Acciones que necesitan a dos personas
-Una persona lo pide y otra, con el mismo permiso, lo confirma. Quien confirma nunca es quien lo pidió ni la persona afectada. Hasta entonces no cambia nada. Se puede rechazar con motivo.
+Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces no cambia nada. Se puede rechazar con motivo.
 
-| Acción | Permiso de ambas |
-|---|---|
-| Cambiar el teléfono de acceso de un agente | `agencias.gestionar` |
-| Cambiar el teléfono de acceso de alguien de la central | `usuarios.gestionar` |
-| Crear un superadmin o ascender a alguien a superadmin | `usuarios.gestionar` |
-| Restablecer el acceso de un superadmin | `usuarios.gestionar` |
+| Acción | Permiso de quien pide | Permiso de quien confirma |
+|---|---|---|
+| Proponer y aprobar una tarifa | `tarifas.proponer` | `tarifas.aprobar` |
+| Cambiar el teléfono de acceso de un agente | `agencias.gestionar` | `agencias.gestionar` |
+| Cambiar el teléfono de acceso de alguien de la central | `usuarios.gestionar` | `usuarios.gestionar` |
+| Crear un superadmin o ascender a alguien a superadmin | `usuarios.gestionar` | `usuarios.gestionar` |
+| Restablecer el acceso de un superadmin | `usuarios.gestionar` | `usuarios.gestionar` |
 
-Detalle en `docs/06-seguridad.md`.
+**Quién puede confirmar.** Se comprueba en el momento de confirmar, dentro de la transacción:
+1. Es distinta de quien lo pidió y de la persona afectada.
+2. Ninguna de las dos creó, ascendió, restableció ni cambió el teléfono de la otra en los últimos 30 días, en cualquier sentido.
+3. Su cuenta tiene al menos 30 días.
+
+Si fallan la 2 o la 3, se responde `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"`.
+
+- Cambiar el rol de alguien cuenta como ascenderlo.
+- Si ese cambio previo también necesitó a dos personas, cuentan las dos.
+- Rechazar no exige las reglas 2 y 3: no cambia nada.
+- Cada acción resuelta deja **una** entrada de auditoría con ambas personas y aparece en el informe de aprobaciones. Cada una aprobada, y cada intento rechazado por `relacion_reciente`, crea una alerta.
+
+**Durante los primeros 30 días nadie puede confirmar.** Las cuentas de la central, también las del comando del servidor, se crean con esa antelación a la apertura.
+
+Detalle y riesgo que queda en `docs/06-seguridad.md`.
 
 ## Teléfonos
 - `telefonoPublico` de una agencia: se muestra a los clientes. Lo cambia quien tenga `agencias.gestionar`.
@@ -42,12 +58,24 @@ Vale para agentes y personal de la central.
 |---|---|
 | `invitada` | Aún no se ha activado, o se restableció su acceso |
 | `activa` | Uso normal |
-| `bloqueada` | No entra y sus sesiones se cierran. Sus datos y su saldo no cambian |
+| `bloqueada` | No puede entrar por un tiempo (automático) o hasta que la central lo quite (manual). Sus datos y su saldo no cambian |
 | `desactivada` | Baja. No entra ni puede operar. Solo la revierte un superadmin |
 
-**Bloqueo automático:** 10 intentos fallidos seguidos de contraseña o de segundo factor. Cuentan juntos y vuelven a cero al completar una entrada. Se guarda el motivo.
-**Bloqueo manual:** la central bloquea con motivo y sesión reforzada. Queda en la auditoría.
-**Desbloqueo:** a un agente, quien tenga `agencias.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con sesión reforzada y motivo, y nunca uno mismo. Recuperar la contraseña no quita un bloqueo.
+| | Automático | Manual |
+|---|---|---|
+| Quién lo pone | El sistema, tras 10 fallos seguidos | Una persona, con motivo y sesión reforzada |
+| Duración | 15 minutos. Se duplica en cada repetición, hasta 24 horas. Nunca es indefinido | Sin plazo, hasta que alguien lo quite |
+| Sesiones abiertas | Siguen abiertas | Se cierran |
+| Dispositivos reconocidos de la cuenta | Pueden seguir entrando | Tampoco entran |
+| Aviso | SMS al titular y alerta | Auditoría |
+
+- Cuentan juntos los fallos de contraseña y de segundo factor. Vuelven a cero al completar una entrada.
+- Los fallos desde un dispositivo reconocido se cuentan aparte y solo bloquean ese dispositivo, con las mismas duraciones.
+- La duración vuelve a 15 minutos tras 24 horas sin fallos (valor provisional).
+- Un bloqueo manual sustituye al automático. El automático termina solo.
+- El bloqueo automático es para agentes y personal. Los límites de intentos por IP, para todos.
+
+**Desbloqueo a mano:** a un agente, quien tenga `agencias.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con sesión reforzada y motivo, y nunca uno mismo. Recuperar la contraseña no quita un bloqueo.
 
 El bloqueo del PIN es distinto: solo impide confirmar operaciones y se rige por `docs/06-seguridad.md`.
 
@@ -57,7 +85,7 @@ El bloqueo del PIN es distinto: solo impide confirmar operaciones y se rige por 
 ## Operaciones
 Tipos: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`, `recarga_agente`, `reembolso_agente`, `cobro_comision`.
 
-Estados de un envío, recarga o retiro. Una recarga de agente usa los mismos, y `pagada` se muestra como `aceptada`:
+Estados de un envío, recarga o retiro. Una recarga de agente usa los mismos, y `pagada` se muestra como `aceptada`. Los del reembolso se describen en su apartado:
 
 ```
 pendiente ──> pagada
@@ -96,12 +124,34 @@ La central registra importe y número del ingreso bancario (único). El agente *
 
 El número de ingreso es único entre las recargas no anuladas. Al anular una, puede usarse de nuevo, por ejemplo para corregir el importe. La recarga anulada y la auditoría conservan el historial.
 
-### Cobro de comisión y reembolso
-El agente pasa su comisión ganada a su saldo. Puede pedir el reembolso de saldo; la central lo aprueba con el número de la transferencia.
+### Cobro de comisión
+El agente pasa su comisión ganada a su saldo.
+
+### Reembolso de un agente
+El agente cambia saldo por una transferencia a su banco.
+
+```
+pendiente ──> en_proceso ──> aprobado
+    │              └───────> rechazado
+    ├───────> rechazado
+    └───────> anulado   (por el agente)
+```
+
+1. **Pedir.** El importe sale del saldo del agente y queda reservado. Si no alcanza, `SALDO_INSUFICIENTE` y no se crea nada.
+2. **Tomar.** Quien va a transferir lo toma **antes** de ir al banco, con sesión reforzada. Solo una persona puede tomarlo. Desde ese momento el agente ya no puede anularlo.
+3. **Aprobar.** Solo quien lo tomó, con el número de la transferencia. No puede fallar por saldo.
+4. **Rechazar.** Con motivo; el importe vuelve al saldo del agente. Si está `pendiente`, cualquiera con `agencias.recargar`. Si está `en_proceso`, solo quien lo tomó y confirmando expresamente que no transfirió el dinero.
+5. **Anular.** El agente, solo mientras está `pendiente`. El importe vuelve a su saldo.
+
+**Reasignar.** Si quien lo tomó no está disponible, un superadmin se lo asigna a otra persona activa con `agencias.recargar`, con motivo y sesión reforzada. Nunca a sí mismo si fue quien lo pidió o lo tomó en algún momento. **Antes de transferir, la persona nueva comprueba en el banco que no se hizo ya.**
+
+**48 horas en `en_proceso`** sin resolver crean una alerta. No se libera solo, porque la transferencia podría estar hecha. Reasignarlo no reinicia el plazo.
+
+Aprobar, rechazar, anular y reasignar a la vez: gana la primera que bloquee la operación, y la otra recibe `ESTADO_NO_VALIDO` o `SIN_PERMISO`. La anulación general de operaciones rechaza los reembolsos.
 
 ### Anulación
 - Solo en estado `pendiente`. Se devuelven importe y comisión completos.
-- Las recargas de agente siguen sus propias reglas, descritas arriba.
+- Las recargas y los reembolsos de agente siguen sus propias reglas, descritas arriba.
 - Cliente: sus propias operaciones. Agente: envíos de su agencia durante 30 minutos. Después, gestor o superadmin con motivo.
 - En un envío en agencia, el efectivo lo devuelve la agencia de origen. Si anula la central, queda una tarea de devolución pendiente para esa agencia, y el efectivo no sale de la caja hasta que la confirme.
 
@@ -126,7 +176,7 @@ El tipo del agente que **envía** se fija al crear. El del que **paga**, al paga
 ### Versiones
 - Estados: `borrador` → `propuesta` → `aprobada` → `vigente` → `sustituida`. También `rechazada`.
 - Requiere motivo y fecha de entrada en vigor.
-- **Quien propone no puede aprobar.** Tampoco puede aprobar una cuenta que esa persona creó, ascendió o restableció en los últimos 30 días, contados hasta el momento de aprobar.
+- **Quien propone no puede aprobar.** Es una acción de dos personas, con las reglas de «Roles y permisos».
 - Validaciones: tramos crecientes y sin huecos, importes enteros no negativos, porcentajes de 0 a 100, y la suma del mayor porcentaje de envío, el mayor de pago y el IVA ≤ 100 %. Lo mismo para la app.
 - Aviso, sin bloquear, si lo que queda para Send no cubre los SMS.
 
@@ -146,11 +196,11 @@ Son configurables. Los topes legales están pendientes de confirmar.
 ## SMS
 - Verificación del teléfono al crear la cuenta, acceso desde un dispositivo nuevo, recuperación y cambio de teléfono.
 - Activación de cuentas de agentes y personal, también tras restablecer el acceso.
-- Aviso al titular cuando se usa uno de sus códigos de recuperación.
+- Aviso al titular cuando se usa uno de sus códigos de recuperación y cuando su cuenta se bloquea sola.
 - Cambio del teléfono de acceso: código al número nuevo y aviso al anterior.
 - Avisos de envío, cobro, recarga, retiro y anulación.
 - **El SMS al destinatario no lleva el código de cobro.** Solo lo recibe quien envía, en pantalla, en el recibo o, si lo pide, por SMS.
 - Nunca se envían contraseñas ni PIN.
 
 ## Alertas
-Saldo bajo de agente, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado.
+Saldo bajo de agente, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso, y acción de dos personas aprobada o intentada con una relación reciente.

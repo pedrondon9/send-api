@@ -2,13 +2,17 @@
 
 Anotaciones hechas al preparar el contrato, antes de la fase 00. **No sustituyen la revisión de la fase 00**, que completará este archivo con el recorrido numérico de las operaciones y el cruce de rutas, tablas y permisos.
 
-## Graves, pendientes de decisión
+## Graves
 
-| N.º | Problema | Propuesta |
+Ninguna abierta. Resueltas en `1.0.0-borrador.5` (Pedro, 2026-12-19):
+
+| N.º | Problema | Solución |
 |---|---|---|
-| G1 | El saldo de un reembolso de agente no se reserva al pedirlo. La central hace la transferencia y, si el agente ya gastó el saldo, la aprobación falla con el dinero fuera | Reservarlo al pedirlo, en una cuenta propia del libro, y devolverlo si se rechaza |
-| G2 | Un superadmin puede crear un gestor con un segundo número suyo, proponer una tarifa con él y aprobarla con su cuenta. La regla de 30 días solo mira las cuentas que creó quien **propone**. El mismo gestor le sirve para confirmar el cambio de teléfono de un agente | Aplicar la regla en los dos sentidos, y a toda acción que exija dos personas |
-| G3 | 10 contraseñas falsas bloquean una cuenta y cierran sus sesiones. Cualquiera que conozca el teléfono o usuario puede dejar fuera a un agente, o a todos los superadmins | Limitar por IP y dispositivo antes de contar, no cerrar las sesiones ya abiertas en un bloqueo automático y no bloquear desde un dispositivo reconocido por fallos ajenos |
+| G1 | El saldo de un reembolso no se reservaba | Se aparta al pedirlo en `reembolsos_reservados` |
+| G2 | La doble aprobación se saltaba con una segunda cuenta propia | Regla de los 30 días en los dos sentidos y cuenta con 30 días de antigüedad |
+| G3 | Cualquiera podía bloquear cuentas ajenas | Límites por IP, bloqueo temporal y dispositivos reconocidos |
+| G4 | Con la reserva, el agente aún podía anular, u otra cajera rechazar o transferir, un reembolso ya transferido | Se toma antes de transferir y solo quien lo tomó lo resuelve |
+| G5 | `CUENTA_BLOQUEADA` con la contraseña correcta permitía seguir adivinándola durante un bloqueo automático | Durante el bloqueo no se comprueba: siempre `DEMASIADOS_INTENTOS` |
 
 ## Menores
 
@@ -19,13 +23,22 @@ Anotaciones hechas al preparar el contrato, antes de la fase 00. **No sustituyen
 | M3 | No hay rutas para crear ni editar ciudades | Cargarlas con una migración en la versión 1 |
 | M4 | `agencia_usuario` admite varios empleados por agencia, pero ninguna ruta los gestiona. Estado, teléfono e invitación son los del titular | Un usuario por agencia en la versión 1 |
 | M5 | `POST /yo/contrasena` y `recuperar/completar` aceptan 10 caracteres; agentes y central necesitan 12 | Validarlo según el tipo de cuenta y decirlo en el contrato |
-| M6 | Faltan errores en `x-errores`: `PIN_BLOQUEADO` en aceptar recarga, cobrar comisión y pedir reembolso; `PIN_INCORRECTO` y `PIN_BLOQUEADO` en confirmar devolución; `PRODUCTO_INACTIVO`, `CUENTA_SIN_VERIFICAR` y `LIMITE_SUPERADO` en crear retiro | Completarlos en la fase 03 |
+| M6 | Faltan errores en `x-errores`: `PIN_BLOQUEADO` en aceptar recarga y cobrar comisión; `PIN_INCORRECTO` y `PIN_BLOQUEADO` en confirmar devolución; `PRODUCTO_INACTIVO`, `CUENTA_SIN_VERIFICAR` y `LIMITE_SUPERADO` en crear retiro | Completarlos en la fase 03 |
 | M7 | `POST /monedero/retiros` no lleva `comisionVista`, aunque el retiro puede tener comisión | Añadirla antes de `1.0.0` |
 | M8 | Un código TOTP equivocado responde `CODIGO_SMS` | Renombrar el error a uno neutro antes de `1.0.0` |
 | M9 | Bloquear o desbloquear a un cliente no lleva `Idempotency-Key` ni segundo factor; a un agente, sí | Igualarlos |
-| M10 | El bloqueo automático se definió para agentes y personal, no para clientes | Decidir si los clientes siguen solo con límite de intentos |
+| M10 | El bloqueo automático es para agentes y personal. Los clientes tienen solo los límites por IP y por cuenta e IP | Confirmar si basta |
 | M11 | Un teléfono de acceso de una cuenta dada de baja sigue ocupado. Quien deja la empresa no podría ser cliente con ese número, y las operadoras reasignan números | Liberarlo al dar de baja, conservando el histórico |
 | M12 | El titular de dos agencias, o un agente que quiera ser cliente, necesita dos números | Confirmarlo con el negocio |
 | M13 | Un solo superadmin puede bloquear, dar de baja o bajar de rol a todos los demás | Exigir también dos personas |
-| M14 | Un bloqueo automático no crea alerta | Añadir el tipo `cuenta_bloqueada` |
+| M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — |
 | M15 | Plazos provisionales elegidos sin confirmar: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Confirmarlos |
+| M16 | El número de transferencia de un reembolso no es único: podría registrarse el mismo en dos | Índice único, como en el número de ingreso |
+| M17 | No se guarda a qué cuenta bancaria se transfiere un reembolso. Un cambio de cuenta por teléfono sería una vía de fraude | Guardarla en la agencia y cambiarla con dos personas |
+| M18 | Una sola cajera toma y aprueba un reembolso, y podría escribir una transferencia falsa | Conciliar con el banco cada día; decidir si hace falta un tope con segunda persona |
+| M19 | Durante los primeros 30 días nadie puede confirmar nada, tampoco un cambio de teléfono | Crear las cuentas 30 días antes. Lo mismo tras rehacerlas todas con el comando |
+| M20 | Con tres superadmins, dos incidencias en 30 días pueden exigir el comando del servidor | Valorar cuatro superadmins |
+| M21 | Dos cuentas a las que la misma persona cambió el rol no quedan relacionadas entre sí | Valorar contar también el autor común |
+| M22 | Cualquiera con `operaciones.ver` puede cerrar una alerta, también una que hable de su propia acción | Impedir cerrar las alertas propias |
+| M23 | El agente ve que su reembolso se rechazó, pero no el motivo | Decidir si se le muestra |
+| M24 | Al reasignar un reembolso, la comprobación en el banco de quien lo recibe es una norma, no un control | Pedir una confirmación expresa, como al rechazar |

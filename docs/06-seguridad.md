@@ -8,10 +8,37 @@ Referencia: OWASP ASVS, nivel 2 como mínimo. La fase 10 comprueba requisito a r
 - El PIN no sustituye a la contraseña: confirma operaciones con la sesión abierta.
 - Sesiones opacas guardadas como hash. Cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`.
 - Caducidad por inactividad: central 30 minutos, agente 12 horas con bloqueo de pantalla a los 5 minutos, cliente 30 días con PIN al volver.
-- Desactivar o bloquear a alguien cierra sus sesiones al momento. Estados y bloqueo automático en `docs/02-reglas-de-negocio.md`.
+- Desactivar o bloquear a mano a alguien cierra sus sesiones al momento. El bloqueo automático, no. Estados en `docs/02-reglas-de-negocio.md`.
 - Segundo factor: aplicación TOTP obligatoria para la central; SMS para clientes y agentes en un dispositivo nuevo.
 - Alta de agentes y personal con enlace de un solo uso que caduca en 72 horas. No se generan ni muestran contraseñas. El enlace se muestra una vez, se guarda solo su hash y cada enlace nuevo anula el anterior.
 - Los primeros superadministradores se crean con un comando en el servidor, que pide también su teléfono. **No existe ninguna ruta pública que cree personal.**
+
+## Intentos fallidos
+Valores iniciales, configurables. Los límites se aplican en este orden:
+
+| Límite | Valor provisional | A quién |
+|---|---|---|
+| Por IP | Desde 30 fallos en 15 minutos, espera creciente | Todos |
+| Por cuenta e IP | Desde 3 fallos seguidos, espera de 1 segundo que se duplica, hasta 15 minutos | Todos |
+| Bloqueo automático de la cuenta | 10 fallos seguidos: 15 minutos, que se duplican hasta 24 horas | Agentes y personal |
+
+- Solo cuentan los fallos, porque muchos teléfonos comparten IP en las redes móviles.
+- Durante una espera o un bloqueo no se comprueba la contraseña ni el código: la respuesta es la misma acierte o no, y exista o no la cuenta. Así, el bloqueo no sirve para confirmar contraseñas.
+- **Dispositivo reconocido:** aquel en el que la cuenta completó una entrada con segundo factor y eligió recordarlo. Se guarda el hash de un identificador aleatorio en una cookie `HttpOnly`, vale 90 días (provisional) y solo para esa cuenta. Los fallos desde otros dispositivos o IP no le afectan; los suyos se cuentan aparte.
+- En la central, recordar un dispositivo **no** evita el TOTP: solo evita que un tercero le impida entrar.
+- Un bloqueo manual, restablecer el acceso o cambiar el teléfono de acceso olvidan todos los dispositivos reconocidos.
+- Los fallos al reforzar la sesión cuentan para ese dispositivo. Con el bloqueo, la sesión sigue abierta pero no puede reforzarse: una sesión robada no sirve para adivinar el TOTP.
+- El bloqueo automático avisa por SMS al titular y crea una alerta `cuenta_bloqueada`, una vez por bloqueo.
+
+## Acciones de dos personas
+La lista, los permisos y la regla de los 30 días están en `docs/02-reglas-de-negocio.md`. Impiden que una sola persona complete una acción con una segunda cuenta que acaba de crear o de controlar.
+
+**Riesgo que queda.** Ningún control técnico lo elimina:
+- **Dos personas de acuerdo pueden saltarse cualquiera de estos controles.**
+- Una sola persona que prepare una segunda cuenta y espere más de 30 días también.
+- Quien tiene acceso a la máquina puede usar el comando del servidor.
+
+Se mitiga con la auditoría, que no se puede editar y guarda a ambas personas; con alertas en cada acción aprobada y en cada intento rechazado por relación reciente; y con la **auditoría externa**, que revisa el informe de aprobaciones, las altas y los cambios de rol, y comprueba que cada cuenta corresponde a una persona real.
 
 ## Activar una cuenta
 Vale para agentes y personal, tanto en el alta como al restablecer el acceso.
@@ -31,15 +58,15 @@ Vale para agentes y personal, tanto en el alta como al restablecer el acceso.
 Vale para agentes y personal de la central. Quien controla ese número puede recuperar la cuenta, así que el cambio exige:
 1. Sesión reforzada y motivo de quien lo pide.
 2. El código SMS enviado al número nuevo, que introduce quien lo pidió.
-3. La confirmación, con sesión reforzada, de otra persona con el mismo permiso. No puede ser quien lo pidió ni la persona afectada.
+3. La confirmación, con sesión reforzada, de otra persona con el mismo permiso que cumpla las reglas de las acciones de dos personas.
 
 Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la auditoría. Hasta entonces sigue valiendo el anterior. Una petición sin confirmar caduca a las 72 horas (valor provisional).
 
 ## Crear o ascender a un superadministrador
-- Lo confirma otro superadministrador, distinto de quien lo pidió y de la persona afectada, con sesión reforzada.
+- Lo confirma otro superadministrador, con sesión reforzada, que cumpla las reglas de las acciones de dos personas.
 - En un alta, la cuenta y su enlace no existen hasta la confirmación. El enlace lo recibe quien confirma.
 - El teléfono de acceso es único entre todas las cuentas, para que nadie tenga dos con el mismo número.
-- **Arranque.** El primer superadministrador no tiene quién le confirme otros. Por eso, el comando del servidor crea los iniciales, hasta llegar a los tres recomendados. Esas altas no cuentan como hechas por ninguno de ellos.
+- **Arranque.** El primer superadministrador no tiene quién le confirme otros. Por eso, el comando del servidor crea los iniciales, hasta llegar a los tres recomendados. Esas altas no cuentan como hechas por ninguno de ellos, pero sí se les aplican los 30 días de antigüedad: hay que crearlos al menos 30 días antes de la apertura.
 
 ## Recuperar el acceso del personal
 - Un superadministrador restablece el acceso de otra persona de la central con `POST /admin/usuarios/{id}/restablecer-acceso`. Exige `usuarios.gestionar`, sesión reforzada, motivo e `Idempotency-Key`.
@@ -48,9 +75,9 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 - Devuelve un enlace de un solo uso, mostrado una vez, que caduca en 72 horas. Con él y con el código SMS, la persona elige una contraseña nueva y vuelve a activar el segundo factor.
 - Queda en la auditoría con autor, persona afectada y motivo, nunca con el enlace.
 
-**Si la persona es superadministrador,** debe confirmarlo otro superadministrador, distinto de quien lo pidió y de la persona afectada, con sesión reforzada. Hasta entonces no se genera el enlace ni cambia nada en su cuenta: sus sesiones siguen abiertas, para que nadie pueda expulsarlo por sí solo con esta ruta. Al confirmar se aplica todo a la vez y el enlace lo recibe quien confirma. Una petición sin confirmar caduca a las 72 horas (valor provisional). Se puede rechazar con motivo; también puede hacerlo la persona afectada, que conserva su acceso.
+**Si la persona es superadministrador,** debe confirmarlo otro superadministrador, con sesión reforzada, que cumpla las reglas de las acciones de dos personas. Hasta entonces no se genera el enlace ni cambia nada en su cuenta: sus sesiones siguen abiertas, para que nadie pueda expulsarlo por sí solo con esta ruta. Al confirmar se aplica todo a la vez y el enlace lo recibe quien confirma. Una petición sin confirmar caduca a las 72 horas (valor provisional). Se puede rechazar con motivo; también puede hacerlo la persona afectada, que conserva su acceso.
 
-**Cuántos superadministradores.** Se recomiendan **al menos tres**. Con dos, si uno pierde el acceso no queda nadie que pueda confirmar, y hay que usar el comando del servidor.
+**Cuántos superadministradores.** Se recomiendan **al menos tres**. Con dos, si uno pierde el acceso no queda nadie que pueda confirmar, y hay que usar el comando del servidor. También puede hacer falta con tres, si dos necesitan ayuda en los mismos 30 días: quienes ayudaron al primero quedan relacionados con él.
 
 **Comando del servidor.** Resuelve el caso en que no quedan superadministradores suficientes, por ejemplo en el arranque, si el último pierde también sus códigos de recuperación o si todos quedan bloqueados. Exige acceso a la máquina, deja registro en la auditoría y no necesita la confirmación de otro superadministrador. No es una ruta de la API ni debe llegar a serlo.
 
@@ -82,4 +109,4 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 - **Todas las claves del sistema anterior (Twilio, MongoDB, proveedor internacional, token) se dan por comprometidas y se revocan.**
 
 ## Auditoría
-Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, bloqueos, tarifas, productos, roles y exportaciones.
+Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, reasignar, aprobar, rechazar y anular), bloqueos, tarifas, productos, roles y exportaciones.

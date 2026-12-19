@@ -39,7 +39,7 @@ El funcionamiento interno está en `docs/03-arquitectura.md`.
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 117 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 122 operaciones. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
@@ -56,14 +56,20 @@ Están en `contrato/openapi.json`, con 117 operaciones. Extensiones propias:
 - `restablecer-acceso` sobre uno mismo responde `SIN_PERMISO`. Si la persona es superadmin, devuelve `estado: pendiente` e `invitacion: null`; el enlace lo recibe quien confirma en `restablecimientos/{id}/confirmar`. Reglas en `docs/06-seguridad.md`.
 - `acceso/segundo-factor` acepta `metodo`. Si falta, se usa el que indicó `acceso/entrar`. `recuperacion` es solo para la central.
 - `SEGUNDO_FACTOR_PENDIENTE` puede darlo cualquier ruta con sesión de Administración: la sesión solo sirve para `acceso/totp/iniciar`, `acceso/totp/confirmar` y `acceso/salir`. No figura en `x-errores` de cada ruta.
-- `acceso/entrar` responde `CUENTA_BLOQUEADA` solo si la contraseña es correcta. Si no, `NO_AUTENTICADO`, para no revelar qué cuentas existen.
+- `acceso/entrar` responde `CUENTA_BLOQUEADA`, por un bloqueo manual, solo si la contraseña es correcta. Si no, `NO_AUTENTICADO`, para no revelar qué cuentas existen.
 - `TELEFONO_EN_USO` llega a un cliente solo después de demostrar con un SMS que el número es suyo. Pedir el código responde siempre igual.
 - **Peticiones con dos personas.** Un superadmin nuevo, un ascenso, un cambio de teléfono de acceso y el restablecimiento de un superadmin quedan `pendiente`. Se consultan en `admin/nombramientos`, `admin/cambios-telefono/…` y `admin/restablecimientos`, y se confirman o rechazan allí.
 - En un cambio de teléfono, quien lo pidió introduce en `comprobar` el código que recibió el número nuevo. Sin eso, `confirmar` responde `ESTADO_NO_VALIDO`. Si el código caduca, se pide el cambio otra vez y la petición anterior queda sustituida.
 - `PATCH` de un usuario no asciende a superadmin, y `PATCH` de una agencia no cambia el teléfono de acceso.
 - El campo `telefono` de `GET /agencias` es el público.
 - `estadoCuenta`, `segundoFactorActivo` e `invitacionCaducaEn` de una agencia son los de su titular. El agente no usa TOTP: `segundoFactorActivo` indica que comprobó su teléfono.
-- Una recarga de agente se anula **solo** en `admin/recargas/{id}/anular`, con sesión reforzada y mientras sigue `pendiente`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`.
-- El agente no ve el número de ingreso, ni quién anuló una recarga ni el motivo: usa `RecargaAgente`, y Administración, `RecargaAdmin`.
+- **Segunda persona.** `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"` significa que esa persona no puede confirmar por la regla de los 30 días de `docs/02`; debe hacerlo otra.
+- **Demasiados intentos.** Durante un bloqueo automático, `entrar`, `segundo-factor` y `reforzar` responden `DEMASIADOS_INTENTOS` sin comprobar la contraseña ni el código, con `detalle.esperaSegundos`. Responden igual si la cuenta no existe. `CUENTA_BLOQUEADA` queda para el bloqueo manual.
+- `bloqueo.hasta` es el fin de un bloqueo automático, y `null` en uno manual.
+- **Reembolsos.** `tomar` antes de transferir; después, `aprobar` o `rechazar`. Aprobar uno `pendiente` responde `ESTADO_NO_VALIDO`; resolver uno que tomó otra persona, `SIN_PERMISO`. Rechazar uno `en_proceso` sin `sinTransferencia: true` responde `VALIDACION`. `tomadoPorMi` indica si puede resolverlo quien pregunta.
+- `reembolsosReservados` no está incluido en `saldo`.
+- `admin/aprobaciones` es el informe de acciones de dos personas, en JSON con cursor o en CSV con todo el periodo. `segundaPersona` aparece también en la auditoría.
+- Una recarga de agente se anula **solo** en `admin/recargas/{id}/anular`, con sesión reforzada y mientras sigue `pendiente`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`. Hace lo mismo con los reembolsos.
+- El agente no ve el número de ingreso, ni quién anuló una recarga ni el motivo: usa `RecargaAgente`, y Administración, `RecargaAdmin`. Tampoco ve quién tomó su reembolso, la transferencia ni el motivo de un rechazo: `Reembolso` y `ReembolsoAdmin`.
 - El número de documento completo solo viaja hacia el servidor. Las respuestas llevan los últimos 4.
 - En CSV, las celdas que empiezan por `=`, `+`, `-` o `@` se neutralizan.

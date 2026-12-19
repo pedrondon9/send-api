@@ -12,7 +12,7 @@ El único lugar por donde se mueve dinero. **Es la fase más delicada: presenta 
 3. `libro.invertir(tx, asientoId)`: crea el inverso una sola vez, con el caso especial de `comision_agente` descrito en `docs/04`.
 4. Funciones con nombre para cada asiento de la tabla de `docs/04`. Nadie compone movimientos a mano fuera de aquí.
 5. Tabla y servicio de idempotencia.
-6. `pnpm libro:verificar` con los cinco invariantes. Los que dependan de tablas futuras se añaden en su fase y quedan anotados en `docs/ESTADO.md`.
+6. `pnpm libro:verificar` con los seis invariantes. Los que dependan de tablas futuras se añaden en su fase y quedan anotados en `docs/ESTADO.md`.
 
 ## Pruebas obligatorias, con PostgreSQL real
 - Cada asiento de la tabla, con números, y su inverso.

@@ -3,7 +3,7 @@
 Claude Code actualiza este archivo al terminar cada fase.
 
 **Fase en curso:** 00
-**Versión del contrato:** 1.0.0-borrador.4
+**Versión del contrato:** 1.0.0-borrador.5
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|

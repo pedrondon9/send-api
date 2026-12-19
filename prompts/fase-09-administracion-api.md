@@ -1,6 +1,6 @@
 # Fase 09 — Administración en la API
 
-**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Recarga de un agente, Cobro y reembolso, Alertas), `docs/05-api.md` (Administración), decisiones P5 y P6, fallos F03, F04, F21 y F25.
+**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Recarga de un agente, Cobro de comisión, Reembolso de un agente, Alertas), `docs/05-api.md` (Administración), decisiones P5 y P6, fallos F03, F04, F16c, F21, F25, F25b y F25c.
 **Depende de:** 08.
 
 ## Objetivo
@@ -8,17 +8,18 @@ Todo lo que la central necesita.
 
 ## Haz
 1. Agencias: crear, editar, cambiar tipo, desactivar.
-2. Recarga de agente con aceptación, cobro de comisión y reembolso con aprobación.
+2. Recarga de agente con aceptación, cobro de comisión y reembolso: pedir, tomar, reasignar, aprobar, rechazar y anular. Añade a `libro:verificar` el invariante 6.
 3. Tarifas: borrador, simulación con `dominio`, propuesta, aprobación por otra persona, entrada en vigor programada, rechazo e historial con diferencias.
 4. Productos, parámetros y límites, con auditoría.
 5. Buscador de operaciones con filtros y detalle con asientos.
 6. Alertas con reglas y cierre manual, sin duplicar una alerta que ya está abierta.
 7. Informes calculados **desde el libro**, no estimados: importes, comisión por beneficiario, ciudades, canales, y CSV.
-8. Tarea nocturna: verificar el libro, caducar recargas y revisar envíos sin cobrar.
+8. Tarea nocturna: verificar el libro, caducar recargas y revisar envíos sin cobrar. Los reembolsos con más de 48 horas en proceso se revisan cada hora.
 
 ## Pruebas obligatorias
-- F03, F04, F21 y F25.
-- Quien propone una tarifa no puede aprobarla, tampoco con otra sesión ni con una cuenta que creó, ascendió o restableció en los últimos 30 días. Dos aprobaciones a la vez dejan una vigente.
+- F03, F04, F16c, F21, F25, F25b y F25c.
+- Un reembolso de 48 horas en proceso crea una sola alerta y no se libera. Reasignarlo no reinicia el plazo ni permite a un superadmin volver a quedárselo.
+- Quien propone una tarifa no puede aprobarla, tampoco con otra sesión ni con una cuenta con relación reciente, en ningún sentido. Dos aprobaciones a la vez dejan una vigente.
 - Una tarifa programada entra a su hora de `Africa/Malabo`, con el trabajador parado y arrancado después.
 - Los informes coinciden con la suma del libro en un conjunto de datos conocido, también alrededor de medianoche.
 - CSV con una celda que empieza por `=`.

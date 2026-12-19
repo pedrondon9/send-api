@@ -13,7 +13,9 @@
 
 10. Nadie actúa solo sobre el acceso de un superadmin ni sobre un teléfono de acceso: hacen falta dos personas (Pedro, 2026-12-18).
 11. El teléfono de acceso es único entre central, agentes y clientes (Pedro, 2026-12-18).
-12. Una cuenta se bloquea tras 10 fallos seguidos o a mano; `desactivada` es la baja (Pedro, 2026-12-18).
+12. `desactivada` es la baja y `bloqueada`, un bloqueo automático o manual (Pedro, 2026-12-18). El automático es temporal, de 15 minutos a 24 horas, y no cierra sesiones (Pedro, 2026-12-19).
+13. El saldo de un reembolso se reserva al pedirlo. La central lo toma antes de transferir, y solo quien lo tomó lo resuelve (Pedro, 2026-12-19).
+14. En las acciones de dos personas, no puede haber relación entre ambas en 30 días, y la segunda cuenta tiene al menos 30 días (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
@@ -36,5 +38,6 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P14 | ¿Dónde se aloja? | VPS con Docker Compose | Fase 11 |
 | P15 | ¿Impresoras de las agencias? | Impresión del navegador a 80 mm | Apps |
 | P16 | ¿Segundo idioma? | Francés | Apps |
+| P17 | ¿Límites por IP, duración de un dispositivo reconocido y cuándo vuelve el bloqueo a 15 minutos? | Los de `docs/06`: 30 fallos por IP, 90 días y 24 horas sin fallos | Fase 05 |
 
 Al cerrar una, muévela arriba con fecha y autor, y actualiza el documento afectado en el mismo commit.

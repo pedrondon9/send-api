@@ -23,6 +23,7 @@ Cada fila debe tener una prueba automática en el sistema nuevo, con el identifi
 | F15 | La API devolvía hashes y códigos de cobro de otros | Las respuestas se comparan con su esquema y no llevan campos prohibidos | 05, 07 |
 | F16 | Un master cambiaba el teléfono del superadmin y tomaba la cuenta | Nadie modifica a alguien de rol igual o superior, salvo superadmin | 05 |
 | F16b | Variante de F16: un gestor podía cambiar el teléfono de un agente y recuperar su cuenta con un SMS | Cambiar `telefonoAcceso` sin segundo factor, sin el código del número nuevo o sin otra persona que confirme no cambia nada; al aplicarlo, avisa al número anterior | 05 |
+| F16c | Variante de F16: alguien confirmaba sus propias acciones con una segunda cuenta suya | Con una relación de menos de 30 días en cualquier sentido, o una cuenta de menos de 30 días, confirmar da `SIN_PERMISO` con `relacion_reciente` y no cambia nada. Cubre tarifas, teléfonos, ascensos y restablecimientos | 05, 09 |
 | F17 | Credenciales del proveedor dentro del JavaScript | Se revisan los archivos compilados | Apps |
 | F18 | Contraseñas y PIN enviados por SMS | Ninguna plantilla de SMS los contiene | 05, 06 |
 | F19 | El primer acceso rebotaba al inicio por un token antiguo | Recorrido con navegador limpio | Apps |
@@ -32,3 +33,5 @@ Cada fila debe tener una prueba automática en el sistema nuevo, con el identifi
 | F23 | Un envío ya pagado por el proveedor se podía anular o cobrar otra vez | Un estado final no cambia | 07 |
 | F24 | Errores con estado 200 | Cada error usa su código HTTP | 01 |
 | F25 | Un reembolso se confirmaba dos veces | 20 aprobaciones simultáneas: un asiento | 09 |
+| F25b | Variante de F25: el agente gastaba el saldo de un reembolso ya transferido | Al pedirlo se reserva; 20 envíos y reembolsos a la vez nunca superan el saldo. Aprobar no falla por saldo. Anular o rechazar devuelve exactamente lo reservado | 09 |
+| F25c | Variante de F25: se anulaba, rechazaba o transfería dos veces un reembolso con la transferencia hecha | 20 personas lo toman a la vez: una lo consigue. En `en_proceso`, el agente no puede anular y solo quien lo tomó lo resuelve. Anular y tomar a la vez: gana una | 09 |

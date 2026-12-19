@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · admin",
-  "version": "1.0.0-borrador.4",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`."
+  "version": "1.0.0-borrador.5",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días. Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir."
  },
  "servers": [
   {
@@ -84,7 +84,8 @@
     },
     "x-errores": [
      "NO_AUTENTICADO",
-     "CUENTA_BLOQUEADA"
+     "CUENTA_BLOQUEADA",
+     "DEMASIADOS_INTENTOS"
     ]
    }
   },
@@ -155,7 +156,8 @@
     },
     "x-errores": [
      "CODIGO_SMS",
-     "CUENTA_BLOQUEADA"
+     "CUENTA_BLOQUEADA",
+     "DEMASIADOS_INTENTOS"
     ]
    }
   },
@@ -493,7 +495,7 @@
     },
     "x-errores": [
      "CODIGO_SMS",
-     "CUENTA_BLOQUEADA"
+     "DEMASIADOS_INTENTOS"
     ]
    }
   },
@@ -1939,7 +1941,7 @@
   "/admin/agencias/{id}/bloquear": {
    "post": {
     "operationId": "bloquearAgencia",
-    "summary": "Cierra sus sesiones e impide entrar. Datos y saldo no cambian. Requiere sesión reforzada",
+    "summary": "Cierra sus sesiones e impide entrar, sin plazo. Sustituye a un bloqueo automático. Datos y saldo no cambian. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -2257,7 +2259,7 @@
   "/admin/cambios-telefono/agencias/{id}/confirmar": {
    "post": {
     "operationId": "confirmarCambioTelefonoAgencia",
-    "summary": "Aplica el cambio y avisa por SMS al número anterior. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "summary": "Aplica el cambio y avisa por SMS al número anterior. Ni quien lo pidió, ni la persona afectada, ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -2479,8 +2481,10 @@
        "type": "string",
        "enum": [
         "pendiente",
+        "en_proceso",
         "aprobado",
-        "rechazado"
+        "rechazado",
+        "anulado"
        ]
       }
      },
@@ -2516,7 +2520,7 @@
           "elementos": {
            "type": "array",
            "items": {
-            "$ref": "#/components/schemas/Reembolso"
+            "$ref": "#/components/schemas/ReembolsoAdmin"
            }
           },
           "siguiente": {
@@ -2552,10 +2556,10 @@
     }
    }
   },
-  "/admin/reembolsos/{id}/aprobar": {
+  "/admin/reembolsos/{id}/tomar": {
    "post": {
-    "operationId": "aprobarReembolso",
-    "summary": "Con número de transferencia",
+    "operationId": "tomarReembolso",
+    "summary": "Lo pasa a en_proceso, antes de hacer la transferencia. Desde entonces el agente no puede anularlo y solo quien lo tomó puede resolverlo. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -2579,7 +2583,62 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Reembolso"
+         "$ref": "#/components/schemas/ReembolsoAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/reembolsos/{id}/aprobar": {
+   "post": {
+    "operationId": "aprobarReembolso",
+    "summary": "Con número de transferencia. Solo en en_proceso y solo quien lo tomó. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "agencias.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReembolsoAdmin"
         }
        }
       }
@@ -2622,8 +2681,8 @@
      }
     },
     "x-errores": [
+     "SIN_PERMISO",
      "ESTADO_NO_VALIDO",
-     "SALDO_INSUFICIENTE",
      "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
     ]
@@ -2632,7 +2691,7 @@
   "/admin/reembolsos/{id}/rechazar": {
    "post": {
     "operationId": "rechazarReembolso",
-    "summary": "Con motivo",
+    "summary": "Con motivo. El importe vuelve al saldo del agente. En en_proceso, solo quien lo tomó y con sinTransferencia en true",
     "tags": [
      "admin"
     ],
@@ -2656,7 +2715,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Reembolso"
+         "$ref": "#/components/schemas/ReembolsoAdmin"
         }
        }
       }
@@ -2689,6 +2748,10 @@
           "type": "string",
           "minLength": 4,
           "maxLength": 300
+         },
+         "sinTransferencia": {
+          "type": "boolean",
+          "description": "Confirma que el dinero no se transfirió. Obligatorio y true si está en_proceso; si no, VALIDACION"
          }
         },
         "required": [
@@ -2699,7 +2762,92 @@
      }
     },
     "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
      "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/reembolsos/{id}/reasignar": {
+   "post": {
+    "operationId": "reasignarReembolso",
+    "summary": "Cambia quién tiene un reembolso en_proceso. Nunca a uno mismo si ya lo tomó antes. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "reembolsos.reasignar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReembolsoAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "usuario": {
+          "$ref": "#/components/schemas/Id",
+          "description": "Persona activa con el permiso agencias.recargar"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "usuario",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -3294,7 +3442,7 @@
   "/admin/tarifas/{id}/aprobar": {
    "post": {
     "operationId": "aprobarTarifa",
-    "summary": "Nunca quien la propuso, ni una cuenta que esa persona creó, ascendió o restableció en los últimos 30 días",
+    "summary": "Nunca quien la propuso ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -4166,7 +4314,7 @@
   "/admin/usuarios/{id}/bloquear": {
    "post": {
     "operationId": "bloquearUsuario",
-    "summary": "Cierra sus sesiones e impide entrar. Datos y saldo no cambian. Requiere sesión reforzada",
+    "summary": "Cierra sus sesiones e impide entrar, sin plazo. Sustituye a un bloqueo automático. Datos y saldo no cambian. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -4484,7 +4632,7 @@
   "/admin/cambios-telefono/usuarios/{id}/confirmar": {
    "post": {
     "operationId": "confirmarCambioTelefonoUsuario",
-    "summary": "Aplica el cambio y avisa por SMS al número anterior. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "summary": "Aplica el cambio y avisa por SMS al número anterior. Ni quien lo pidió, ni la persona afectada, ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -4804,7 +4952,7 @@
   "/admin/restablecimientos/{id}/confirmar": {
    "post": {
     "operationId": "confirmarRestablecimiento",
-    "summary": "Confirma el restablecimiento de un superadmin y devuelve el enlace. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "summary": "Aplica el restablecimiento de un superadmin y devuelve el enlace. Ni quien lo pidió, ni la persona afectada, ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -5047,7 +5195,7 @@
   "/admin/nombramientos/{id}/confirmar": {
    "post": {
     "operationId": "confirmarNombramiento",
-    "summary": "Crea la cuenta o aplica el ascenso. En un alta devuelve el enlace. Ni quien lo pidió ni la persona afectada. Requiere sesión reforzada",
+    "summary": "Crea la cuenta o aplica el ascenso. En un alta devuelve el enlace. Ni quien lo pidió, ni la persona afectada, ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -5236,6 +5384,122 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Informe"
+        }
+       },
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/aprobaciones": {
+   "get": {
+    "operationId": "listarAprobaciones",
+    "summary": "Informe de acciones de dos personas, con ambas. JSON o CSV",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "auditoria.ver",
+    "parameters": [
+     {
+      "name": "desde",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "tipo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "tarifa",
+        "telefono_agencia",
+        "telefono_usuario",
+        "alta_superadmin",
+        "ascenso",
+        "restablecimiento"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Aprobacion"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
         }
        },
        "text/csv": {
@@ -5460,7 +5724,7 @@
      "bloqueada",
      "desactivada"
     ],
-    "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: no entra, por fallos o por decisión de la central. desactivada: baja, solo la revierte un superadmin"
+    "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: ver bloqueo.origen; automatico es temporal, no cierra sesiones y no afecta a dispositivos reconocidos; manual cierra sesiones e impide entrar sin plazo. desactivada: baja, solo la revierte un superadmin"
    },
    "Bloqueo": {
     "type": "object",
@@ -5478,12 +5742,24 @@
      },
      "desde": {
       "$ref": "#/components/schemas/FechaHora"
+     },
+     "hasta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Fin de un bloqueo automático. null si es manual: no tiene plazo"
      }
     },
     "required": [
      "origen",
      "motivo",
-     "desde"
+     "desde",
+     "hasta"
     ]
    },
    "TipoOperacion": {
@@ -5872,7 +6148,10 @@
        "diferencia_caja",
        "sms_fallido",
        "libro_descuadrado",
-       "codigo_recuperacion"
+       "codigo_recuperacion",
+       "cuenta_bloqueada",
+       "reembolso_detenido",
+       "dos_personas"
       ]
      },
      "gravedad": {
@@ -6102,7 +6381,7 @@
        },
        "puedeAnular": {
         "type": "boolean",
-        "description": "Siempre false en una recarga de agente: se anula en /admin/recargas/{id}/anular"
+        "description": "Siempre false en una recarga o un reembolso de agente: tienen sus propias rutas"
        }
       }
      }
@@ -6145,6 +6424,10 @@
      },
      "saldo": {
       "$ref": "#/components/schemas/Xaf"
+     },
+     "reembolsosReservados": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Reembolsos pendientes o en proceso. No está incluido en el saldo"
      },
      "efectivo": {
       "$ref": "#/components/schemas/Xaf"
@@ -6213,6 +6496,7 @@
      "tipo",
      "activa",
      "saldo",
+     "reembolsosReservados",
      "efectivo",
      "comision",
      "ultimaActividad",
@@ -6272,7 +6556,7 @@
      "titular"
     ]
    },
-   "Reembolso": {
+   "ReembolsoAdmin": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
@@ -6291,12 +6575,55 @@
       "type": "string",
       "enum": [
        "pendiente",
+       "en_proceso",
        "aprobado",
-       "rechazado"
-      ]
+       "rechazado",
+       "anulado"
+      ],
+      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
      },
      "creado": {
       "$ref": "#/components/schemas/FechaHora"
+     },
+     "tomadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Quien lo tiene en proceso, o lo resolvió tras tomarlo"
+     },
+     "tomadoEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Cuándo pasó a en_proceso. Reasignarlo no lo cambia"
+     },
+     "tomadoPorMi": {
+      "type": "boolean",
+      "description": "Si es true y está en_proceso, quien pregunta puede aprobarlo o rechazarlo"
+     },
+     "transferencia": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 3,
+      "maxLength": 60
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
      }
     },
     "required": [
@@ -6304,7 +6631,12 @@
      "agencia",
      "importe",
      "estado",
-     "creado"
+     "creado",
+     "tomadoPor",
+     "tomadoEn",
+     "tomadoPorMi",
+     "transferencia",
+     "motivoRechazo"
     ]
    },
    "ClienteAdmin": {
@@ -7256,6 +7588,13 @@
        "null"
       ]
      },
+     "segundaPersona": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Quien confirmó o rechazó una acción de dos personas. null en las demás"
+     },
      "accion": {
       "type": "string"
      },
@@ -7273,9 +7612,82 @@
      "id",
      "fecha",
      "autor",
+     "segundaPersona",
      "accion",
      "objeto",
      "motivo"
+    ]
+   },
+   "Aprobacion": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "tarifa",
+       "telefono_agencia",
+       "telefono_usuario",
+       "alta_superadmin",
+       "ascenso",
+       "restablecimiento"
+      ]
+     },
+     "objeto": {
+      "type": "string",
+      "description": "Versión de tarifa, agencia o persona afectada. Nunca un teléfono"
+     },
+     "resultado": {
+      "type": "string",
+      "enum": [
+       "aprobada",
+       "rechazada"
+      ]
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "resueltoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "resueltoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "objeto",
+     "resultado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "resueltoPor",
+     "resueltoEn",
+     "motivo",
+     "motivoRechazo"
     ]
    }
   }
