@@ -402,11 +402,15 @@ abierta ──> saldada       (compensada por completo)
 
 **Mientras tenga una abierta,** el master no puede pedir reembolsos de saldo ni cobros de comisión: `RECLAMACION_ABIERTA`. Puede seguir operando su red, y ve en su resumen cuánto debe. Lo que pidió antes sigue su curso. Tampoco la central puede pedir el reembolso de su liquidación ni la salida de sus fondos por devolver.
 
-**Cobrarla por compensación.** Dos personas, con motivo y sesión reforzada.
-1. Una elige de dónde sale el dinero (el saldo del master, su comisión recogida o sus fondos por devolver) y el importe, sin pasar de lo pendiente. No aparta nada.
-2. Otra lo confirma. El dinero pasa a las ganancias de Send y se avisa por SMS al master. Si ya no alcanza, `SALDO_INSUFICIENTE` y la petición sigue pendiente.
+**Tope de recargas.** Mientras tenga una abierta, sus recargas a puntos de venta no pueden pasar de 500.000 XAF al día entre todas (`reclamacion_recargas_tope_dia`, provisional y protegido). Así no puede repartir su saldo antes de que la central lo compense.
+- Se comprueba al crear la recarga, sumando las aceptadas ese día y las que esperan, y otra vez al aceptarla, sumando las aceptadas. Vale también para las creadas antes de la reclamación. Se responde `LIMITE_SUPERADO`; la recarga sigue pendiente.
+- El día es el civil de `Africa/Malabo`. El tope termina al cerrarse la última reclamación.
 
-Se puede hacer en varias veces y desde varios orígenes: cada compensación tiene un solo origen. La comisión por recoger en sus puntos de venta se recoge antes.
+**Cobrarla por compensación.** Dos personas, con motivo y sesión reforzada.
+1. Una elige de dónde sale el dinero (el saldo del master, su comisión recogida, sus fondos por devolver, o el saldo o la comisión por recoger de un punto de venta de su red) y el importe, sin pasar de lo pendiente. No aparta nada.
+2. Otra lo confirma. El dinero pasa a las ganancias de Send y se avisa por SMS al master y, si sale de un punto de venta, también a este. Si ya no alcanza, `SALDO_INSUFICIENTE` y la petición sigue pendiente.
+
+Se puede hacer en varias veces y desde varios orígenes: cada compensación tiene un solo origen y, si es un punto de venta, uno solo. No cambia el efectivo de su caja. Vale también si el punto está bloqueado o de baja.
 
 **Cerrarla.** Queda `saldada` al compensar todo. Si no se puede cobrar, dos personas la declaran `incobrable`, con motivo: no mueve dinero, porque Send ya lo había puesto, y lo pendiente queda como pérdida en el informe. Una cerrada no se reabre.
 
@@ -470,6 +474,7 @@ Al pagar se usan los porcentajes de la versión guardada en la operación.
 | Anulaciones y entregas sin SMS, por agencia y día | 3 y 300.000 XAF · protegido |
 | Cuenta bancaria reciente en una liquidación, y su espera | 30 días y 72 horas · protegido |
 | Pedir «devolver comisión» o abrir una incidencia | 30 días · protegido |
+| Recargas de un master a sus puntos con una reclamación abierta, por día | 500.000 XAF · protegido |
 | Plazo para conciliar una salida bancaria | 3 días |
 | Anulaciones con el mismo teléfono de remitente en una agencia, para avisar | 3 en 30 días |
 
@@ -484,7 +489,7 @@ Son configurables. Los topes legales están pendientes de confirmar.
 - Aviso al master al registrar o cambiar su cuenta bancaria, al pedir y al confirmar su liquidación, y al pedir el reembolso de esta. También al compensar una reclamación.
 - Aviso al titular cuando empieza una espera tras recuperar el acceso, y cuando la central la termina.
 - Código al remitente para anular en agencia o recibir una devolución, y aviso con el importe y el teléfono de soporte después.
-- Aviso al punto de venta cuando su master le retira saldo.
+- Aviso al punto de venta cuando su master le retira saldo, y cuando la central compensa con su dinero una reclamación.
 - Cambio del teléfono de acceso: código al número nuevo y aviso al anterior.
 - Avisos de envío, cobro, recarga, retiro y anulación.
 - **El SMS al destinatario no lleva el código de cobro.** Solo lo recibe quien envía, en pantalla, en el recibo o, si lo pide, por SMS.

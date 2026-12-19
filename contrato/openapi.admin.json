@@ -9906,7 +9906,7 @@
    },
    "post": {
     "operationId": "recargarPuntoRed",
-    "summary": "De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla",
+    "summary": "De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla. LIMITE_SUPERADO si tiene una reclamación abierta y supera el tope diario",
     "tags": [
      "master"
     ],
@@ -9981,6 +9981,7 @@
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
      "SALIDA_EN_ESPERA",
+     "LIMITE_SUPERADO",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -14586,9 +14587,11 @@
           "enum": [
            "saldo",
            "comision",
-           "fondos_por_devolver"
+           "fondos_por_devolver",
+           "saldo_punto",
+           "comision_punto"
           ],
-          "description": "saldo y comision: los del master. No incluye la comisión por recoger en sus puntos de venta"
+          "description": "saldo y comision: los del master. saldo_punto y comision_punto: el saldo y la comisión por recoger de un punto de venta de su red"
          },
          "importe": {
           "$ref": "#/components/schemas/Xaf",
@@ -14598,6 +14601,10 @@
           "type": "string",
           "minLength": 4,
           "maxLength": 300
+         },
+         "agencia": {
+          "$ref": "#/components/schemas/Id",
+          "description": "El punto de venta, de la red de ese master. Obligatorio con saldo_punto y comision_punto; con los demás no se envía"
          }
         },
         "required": [
@@ -14800,7 +14807,7 @@
   "/admin/peticiones-reclamacion/{id}/confirmar": {
    "post": {
     "operationId": "confirmarPeticionReclamacion",
-    "summary": "Aplica la compensación y avisa por SMS al master, o cierra la reclamación como incobrable. Si el dinero ya no está, SALDO_INSUFICIENTE y sigue pendiente. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "summary": "Aplica la compensación y avisa por SMS al master, y al punto de venta si el dinero sale de él, o cierra la reclamación como incobrable. Si el dinero ya no está, SALDO_INSUFICIENTE y sigue pendiente. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -18430,6 +18437,17 @@
      "reclamacionPendiente": {
       "$ref": "#/components/schemas/Xaf",
       "description": "Lo que debe a Send por reclamaciones abiertas. Si no es 0, no puede pedir reembolsos ni cobros de comisión"
+     },
+     "recargasDisponiblesHoy": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Lo que aún puede recargar hoy a sus puntos de venta con una reclamación abierta. null si no tiene ninguna"
      }
     },
     "required": [
@@ -18446,7 +18464,8 @@
      "limitePuntos",
      "recargasPorAceptar",
      "alertas",
-     "reclamacionPendiente"
+     "reclamacionPendiente",
+     "recargasDisponiblesHoy"
     ]
    },
    "OperacionRed": {
@@ -20044,6 +20063,8 @@
        "saldo",
        "comision",
        "fondos_por_devolver",
+       "saldo_punto",
+       "comision_punto",
        null
       ],
       "description": "De dónde sale el dinero. null si es incobrable"
@@ -20108,6 +20129,32 @@
        }
       ],
       "description": "Plazo para confirmarla. null si no está pendiente"
+     },
+     "agencia": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "$ref": "#/components/schemas/Id"
+         },
+         "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         }
+        },
+        "required": [
+         "id",
+         "nombre"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "El punto de venta del que sale el dinero. null si no sale de ninguno"
      }
     },
     "required": [
@@ -20123,7 +20170,8 @@
      "confirmadoPor",
      "rechazadoPor",
      "motivoRechazo",
-     "caducaEn"
+     "caducaEn",
+     "agencia"
     ]
    }
   }

@@ -22,7 +22,7 @@ El único lugar por donde se mueve dinero. **Es la fase más delicada: presenta 
 - Devolver comisión tomando la parte de quien envía de una, dos y las tres cuentas, y sin saldo suficiente: Send pone lo que falta.
 - `devoluciones_pendientes` solo llega a la agencia que entrega. Una incidencia, en sus dos finales, tomando de una, varias y ninguna cuenta: Send pone lo que falta y, si se rechaza, cada cuenta recupera lo suyo.
 - Transferencia devuelta a cada cuenta de origen, una sola vez, y a `fondos_por_devolver` con el master de baja. De ahí solo sale hacia el banco o para compensar una reclamación de ese master.
-- Compensación desde cada origen, parcial y total, y sin saldo suficiente: no cambia nada.
+- Compensación desde cada origen, también el saldo y la comisión de un punto de venta de la red y nunca de otra, parcial y total, y sin saldo suficiente: no cambia nada.
 - Cambiar `es_empresa` falla también con SQL directo.
 - F02: una prueba recorre el código y falla si otro módulo escribe en esas tablas.
 - Insertar directamente un asiento descuadrado falla al confirmar.

@@ -2170,7 +2170,7 @@
   "/agencia/recargas/{id}/aceptar": {
    "post": {
     "operationId": "aceptarRecarga",
-    "summary": "Suma el saldo una sola vez. SALDO_INSUFICIENTE si su master ya no lo tiene, y SALIDA_EN_ESPERA si su master está en espera",
+    "summary": "Suma el saldo una sola vez. SALDO_INSUFICIENTE si su master ya no lo tiene, y SALIDA_EN_ESPERA si su master está en espera. LIMITE_SUPERADO si su master ha alcanzado hoy su tope de recargas",
     "tags": [
      "agencia"
     ],
@@ -2241,6 +2241,7 @@
      "PIN_BLOQUEADO",
      "SALDO_INSUFICIENTE",
      "SALIDA_EN_ESPERA",
+     "LIMITE_SUPERADO",
      "OPERACION_EN_CURSO"
     ]
    }

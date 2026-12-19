@@ -68,6 +68,7 @@ Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con tel�
 - **Anular, en orden:** `anular/codigo`, que envía un SMS al remitente, y `anular` con `prueba: { "metodo": "sms", "codigo": "…" }`. Desde `alternativaDesde` se acepta también `codigo_cobro` con el documento del remitente. En ese caso llega `comprobante`: imprímelo para que lo firme. El resultado de antes está ahora en `resultado`.
 - **Entregar una devolución:** el mismo orden con `devoluciones/{id}/codigo` y `confirmar`, siempre con el documento. Sin SMS, `prueba: { "metodo": "documento" }`.
 - Sin SMS hay un tope diario por agencia: `LIMITE_SUPERADO`. Indica que contacte con la central.
+- Aceptar una recarga puede responder `LIMITE_SUPERADO`: su master alcanzó su tope de hoy, y se puede aceptar otro día. `compensacion_reclamacion` puede aparecer en los movimientos.
 - Crear un envío puede responder `TELEFONO_NO_VALIDO`: pide otro teléfono del remitente.
 - El saldo de una anulación de la central ya no sube al anular, sino al entregar el efectivo.
 
@@ -81,8 +82,8 @@ Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con tel�
 - Los topes que exigen otra persona se miden por la suma de 24 horas: usa `confirmacion` y `estado`, no compares importes.
 - `Aprobacion.tipo` añade `parametro`, `transferencia_devuelta`, `levantar_espera` e `incidencia`. Alertas nuevas: `devolucion_sin_codigo`, `transferencia_devuelta`, `incidencia_sin_saldo` y `telefono_repetido`.
 - **Incidencias:** resolver a favor del remitente nunca falla por saldo. `pagos` dice quién paga, y `reclamacion`, si Send adelantó dinero.
-- **Reclamaciones:** en `/admin/reclamaciones` se compensan o se declaran incobrables, y otra persona lo confirma en `/admin/peticiones-reclamacion`. `Liquidacion` añade `reclamacionPendiente`.
-- **Masters:** con una reclamación abierta, `POST /master/reembolsos` responde `RECLAMACION_ABIERTA`. `ResumenMaster.reclamacionPendiente` dice cuánto debe: muéstralo y desactiva el botón.
+- **Reclamaciones:** en `/admin/reclamaciones` se compensan o se declaran incobrables, y otra persona lo confirma en `/admin/peticiones-reclamacion`. El dinero puede salir también de un punto de venta de esa red: `origen` `saldo_punto` o `comision_punto`, con `agencia`. `Liquidacion` añade `reclamacionPendiente`.
+- **Masters:** con una reclamación abierta, `POST /master/reembolsos` responde `RECLAMACION_ABIERTA`. `ResumenMaster.reclamacionPendiente` dice cuánto debe: muéstralo y desactiva el botón. Sus recargas a puntos tienen entonces un tope diario: `LIMITE_SUPERADO` y `recargasDisponiblesHoy`.
 - **Master de baja:** lo que devuelve el banco queda en `/admin/fondos-por-devolver`. Se registra una cuenta bancaria nueva, se pide la salida, otra persona la confirma y quien la pidió la transfiere. `Tesoreria` añade `fondosPorDevolver`. Su alerta no se puede cerrar a mano.
 - Tipo nuevo `devolucion_fondos` en operaciones, banco y aprobaciones; `compensacion_reclamacion` en operaciones y aprobaciones, y `reclamacion_incobrable` en aprobaciones. El filtro de `GET /admin/banco/operaciones` admite `devuelta`.
 - **Masters:** `POST /yo/pin` exige `pinActual`. Durante una espera, pedir un reembolso o recargar un punto de venta responde `SALIDA_EN_ESPERA`.

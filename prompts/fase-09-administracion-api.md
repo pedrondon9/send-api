@@ -1,6 +1,6 @@
 # Fase 09 — Administración en la API
 
-**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Reclamaciones contra un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20 y 39, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
+**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Reclamaciones contra un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20, P26, 39 y 40, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
 **Depende de:** 08.
 
 ## Objetivo
@@ -13,7 +13,7 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 2. Banco: justificantes en el volumen cifrado, recarga de master (solicitar, registrar, verificar, aceptar y anular), verificación, bandeja e informe de conciliación.
    Reembolsos y cobros de comisión: cuenta bancaria, pedir, tomar, confirmar desde el límite, revisar tras un cambio de cuenta, reasignar, aprobar con justificante, rechazar, anular y conciliar.
    Tesorería: reinversión, aportación, devolución, retirada de ganancias, pago de IVA y recarga al master de la empresa. Completa en `libro:verificar` los invariantes 6 a 12, 15 y 16. Transferencias devueltas y fondos por devolver.
-   Reclamaciones contra un master: bloqueo de reembolsos, compensación, cierre como incobrable e informe, con tablas `peticion_reclamacion` y `salida_fondos`.
+   Reclamaciones contra un master: bloqueo de reembolsos, tope diario de recargas a puntos, compensación, cierre como incobrable e informe, con tablas `peticion_reclamacion` y `salida_fondos`.
    Liquidación y baja de un master: empezar, concentrar, reembolsar y baja definitiva.
 3. Tarifas: borrador, simulación con `dominio`, propuesta, aprobación por otra persona, entrada en vigor programada, rechazo e historial con diferencias.
 4. Productos, parámetros y límites, con auditoría. Los protegidos, con dos personas.
@@ -31,6 +31,8 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 - Transferencia devuelta con el master de baja: sigue de baja y la alerta no se puede cerrar. La salida exige una cuenta nueva del mismo titular y otra persona. Dos salidas a la vez: una. Si el banco la devuelve, el dinero vuelve a `fondos_por_devolver`.
 - Con una reclamación abierta: pedir un reembolso o un cobro de comisión, reembolsar en la liquidación y sacar fondos por devolver dan `RECLAMACION_ABIERTA`. Recargar puntos, recoger comisión y operar siguen funcionando. Al cerrarse, vuelve a poder pedir.
 - Compensar desde cada origen, en varias veces, por más de lo pendiente y sin saldo al confirmar. Dos confirmaciones a la vez: un asiento. Quien la pidió no la confirma. El SMS sale una vez.
+- Compensar desde un punto de venta: avisa por SMS a los dos, no cambia su caja, y con un punto de otra red se rechaza.
+- Tope de recargas a puntos: 20 recargas creadas o aceptadas a la vez no lo superan, tampoco las creadas antes de la reclamación. Se reinicia a medianoche de `Africa/Malabo` y desaparece al cerrarla. Un superadmin solo no lo cambia.
 - Compensar y declarar incobrable a la vez: una sola petición pendiente. Incobrable no crea asiento, y el informe cuadra: importe = compensado + pendiente + pérdida.
 - Diez reembolsos pequeños que juntos alcanzan el tope: el que lo alcanza necesita a otra persona, también si se toman a la vez. Saldo y comisión suman juntos.
 - Un superadmin solo no cambia un parámetro protegido, ni mezclándolo con otros.
