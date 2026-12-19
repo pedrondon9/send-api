@@ -12,14 +12,16 @@ import { registroParaNest, type Registro } from './infra/registros/registro.js';
 export async function crearApi(
   configuracion: Configuracion,
   registro: Registro,
-  imports: NonNullable<ModuleMetadata['imports']> = [],
+  extra: NonNullable<ModuleMetadata['imports']> = [],
 ): Promise<NestExpressApplication> {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- NestJS declara sus opciones como clase, pero se le pasan como objeto
-  const api = await NestFactory.create<NestExpressApplication>(ApiModule.con(imports), {
-    bodyParser: false,
-    logger: registroParaNest(registro),
-    abortOnError: false,
-  });
+  const api = await NestFactory.create<NestExpressApplication>(
+    ApiModule.con({ proceso: 'api', base: configuracion.base, registro }, extra),
+    {
+      bodyParser: false,
+      logger: registroParaNest(registro),
+      abortOnError: false,
+    },
+  );
   api.disable('x-powered-by');
   api.disable('etag');
   api.set('trust proxy', configuracion.proxiesDeConfianza);

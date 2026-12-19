@@ -6,6 +6,7 @@ import {
   type RespuestaDeError,
 } from '../../contratos/errores.js';
 import { errores } from '../../idiomas/es.js';
+import { esFalloDeDisponibilidad } from '../base-de-datos/fallos.js';
 import type { DatosLocales } from '../http/peticion.js';
 import type { Registro } from '../registros/registro.js';
 import { ErrorDeAplicacion } from './error-de-aplicacion.js';
@@ -21,6 +22,7 @@ const CODIGO_POR_ESTADO: Readonly<Record<number, CodigoError>> = {
 
 /** Errores de NestJS y de Express, que no conocen los códigos de la API. */
 function codigoDe(error: unknown): CodigoError {
+  if (esFalloDeDisponibilidad(error)) return 'NO_DISPONIBLE';
   const estado: unknown =
     error instanceof HttpException
       ? error.getStatus()

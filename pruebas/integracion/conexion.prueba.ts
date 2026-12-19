@@ -1,0 +1,212 @@
+import { setTimeout as esperar } from 'node:timers/promises';
+import { Controller, Get, Inject, Module } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { sql } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BaseDeDatos } from '../../src/infra/base-de-datos/base-de-datos.js';
+import {
+  conCliente,
+  contenedorDePostgres,
+  ejecutar,
+  levantarApi,
+  variablesDe,
+} from '../apoyo/postgres.js';
+
+@Controller('prueba')
+class ControladorDePrueba {
+  constructor(@Inject(BaseDeDatos) private readonly base: BaseDeDatos) {}
+
+  @Get('consulta')
+  async consulta(): Promise<unknown> {
+    const { rows } = await this.base.consultas.execute(sql`SELECT 1 AS uno`);
+    return rows[0];
+  }
+
+  @Get('transaccion')
+  async transaccion(): Promise<unknown> {
+    return this.base.transaccion(async (tx) => (await tx.execute(sql`SELECT 1 AS uno`)).rows[0]);
+  }
+}
+
+@Module({ controllers: [ControladorDePrueba] })
+class ModuloDePrueba {}
+
+let contenedor: StartedPostgreSqlContainer;
+let api: NestExpressApplication;
+let base: BaseDeDatos;
+let url: string;
+let lineas: string[];
+
+beforeAll(async () => {
+  contenedor = await contenedorDePostgres().start();
+  await ejecutar('migrar', variablesDe(contenedor));
+  await conCliente(contenedor, 'api_migracion', async (c) => {
+    await c.query('CREATE TABLE apunte (valor int PRIMARY KEY)');
+    await c.query('GRANT SELECT, INSERT ON apunte TO api_aplicacion');
+  });
+});
+
+afterAll(() => contenedor.stop());
+
+beforeEach(async () => {
+  ({ api, url, lineas } = await levantarApi(
+    variablesDe(contenedor, {
+      BD_POOL_MAXIMO: '2',
+      BD_ESPERA_CONEXION_MS: '500',
+      BD_ESPERA_CONSULTA_MS: '1000',
+      BD_ESPERA_BLOQUEO_MS: '300',
+      BD_ESPERA_INACTIVA_MS: '1000',
+      BD_ESPERA_TRANSACCION_MS: '1500',
+    }),
+    [ModuloDePrueba],
+  ));
+  base = api.get(BaseDeDatos);
+});
+
+afterEach(() => api.close());
+
+async function guardados(): Promise<number[]> {
+  const { rows } = await conCliente(contenedor, 'postgres', (c) =>
+    c.query<{ valor: number }>('SELECT valor FROM apunte ORDER BY valor'),
+  );
+  return rows.map((f) => f.valor);
+}
+
+describe('pool agotado', () => {
+  it.each(['consulta', 'transaccion'])(
+    'una petición (%s) falla en su plazo, /listo sigue bien y después se recupera',
+    async (ruta) => {
+      const soltar = Promise.withResolvers<undefined>();
+      const ocupadas = [1, 2].map(() =>
+        base.transaccion(async (tx) => {
+          await tx.execute(sql`SELECT 1`);
+          await soltar.promise;
+        }),
+      );
+      await esperar(100);
+
+      const inicio = performance.now();
+      const respuesta = await fetch(`${url}/prueba/${ruta}`);
+      const duracion = performance.now() - inicio;
+      expect(respuesta.status).toBe(503);
+      expect(await respuesta.json()).toMatchObject({ codigo: 'NO_DISPONIBLE', detalle: {} });
+      expect(duracion).toBeGreaterThan(400);
+      expect(duracion).toBeLessThan(900);
+      expect((await fetch(`${url}/listo`)).status).toBe(200);
+
+      soltar.resolve(undefined);
+      await Promise.all(ocupadas);
+      expect((await fetch(`${url}/prueba/${ruta}`)).status).toBe(200);
+    },
+  );
+});
+
+describe('transacciones', () => {
+  it('confirma lo que se escribe y revierte si algo falla', async () => {
+    await base.transaccion((tx) => tx.execute(sql`INSERT INTO apunte VALUES (1)`));
+    const fallo = new Error('fallo de negocio');
+    await expect(
+      base.transaccion(async (tx) => {
+        await tx.execute(sql`INSERT INTO apunte VALUES (2)`);
+        throw fallo;
+      }),
+    ).rejects.toBe(fallo);
+    expect(await guardados()).toEqual([1]);
+  });
+
+  it('falla si el trabajo se traga el error de una consulta', async () => {
+    await expect(
+      base.transaccion(async (tx) => {
+        await tx.execute(sql`INSERT INTO apunte VALUES (3)`);
+        await tx.execute(sql`SELECT 1 / 0`).catch(() => undefined);
+      }),
+    ).rejects.toThrow('se ha revertido');
+    expect(await guardados()).not.toContain(3);
+  });
+
+  it('corta en su plazo una transacción larga aunque cada consulta sea corta', async () => {
+    const inicio = performance.now();
+    const larga = base.transaccion(async (tx) => {
+      await tx.execute(sql`INSERT INTO apunte VALUES (4)`);
+      for (let i = 0; i < 20; i++) await tx.execute(sql`SELECT pg_sleep(0.3)`);
+    });
+    await expect(larga).rejects.toThrow();
+    expect(performance.now() - inicio).toBeLessThan(2500);
+    expect(await guardados()).not.toContain(4);
+    // El proceso sigue vivo y el pool no guarda la conexión rota
+    for (let i = 0; i < 4; i++) {
+      expect((await fetch(`${url}/prueba/transaccion`)).status).toBe(200);
+    }
+  });
+
+  it('una conexión cortada entre dos consultas no tira el proceso', async () => {
+    await expect(
+      base.transaccion(async (tx) => {
+        await tx.execute(sql`INSERT INTO apunte VALUES (5)`);
+        await conCliente(contenedor, 'postgres', (c) =>
+          c.query(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'api_aplicacion'",
+          ),
+        );
+        await esperar(200);
+      }),
+    ).rejects.toThrow();
+    expect(await guardados()).not.toContain(5);
+    expect((await fetch(`${url}/prueba/consulta`)).status).toBe(200);
+  });
+
+  it('una consulta lenta y un bloqueo ajeno se cortan en su plazo', async () => {
+    await expect(
+      base.transaccion((tx) => tx.execute(sql`SELECT pg_sleep(5)`)),
+    ).rejects.toMatchObject({ cause: { code: '57014' } });
+    await conCliente(contenedor, 'postgres', async (c) => {
+      await c.query('BEGIN');
+      await c.query('LOCK TABLE apunte');
+      await expect(
+        base.transaccion((tx) => tx.execute(sql`SELECT * FROM apunte`)),
+      ).rejects.toMatchObject({ cause: { code: '55P03' } });
+      await c.query('ROLLBACK');
+    });
+  });
+});
+
+it('si faltan migraciones, /listo falla; si la base tiene otras más nuevas, no', async () => {
+  const cambiar = (consulta: string) =>
+    conCliente(contenedor, 'postgres', (c) => c.query(consulta));
+
+  await cambiar("INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('x', 9e12)");
+  expect((await fetch(`${url}/listo`)).status).toBe(200);
+
+  await cambiar('UPDATE drizzle.__drizzle_migrations SET created_at = -created_at');
+  const respuesta = await fetch(`${url}/listo`);
+  expect(respuesta.status).toBe(503);
+  expect(await respuesta.text()).not.toContain('migra');
+  expect(lineas.join('')).toContain('Faltan migraciones: 0000_');
+
+  await cambiar('UPDATE drizzle.__drizzle_migrations SET created_at = -created_at');
+  expect((await fetch(`${url}/listo`)).status).toBe(200);
+});
+
+it('al cerrar la API no queda ninguna conexión abierta', async () => {
+  await fetch(`${url}/prueba/consulta`);
+  await fetch(`${url}/listo`);
+  await api.close();
+  await expect
+    .poll(async () => {
+      const { rows } = await conCliente(contenedor, 'postgres', (c) =>
+        c.query("SELECT 1 FROM pg_stat_activity WHERE usename = 'api_aplicacion'"),
+      );
+      return rows.length;
+    })
+    .toBe(0);
+});
+
+it.each([
+  ['api', 'API en marcha'],
+  ['trabajador', 'Trabajador en marcha'],
+] as const)('el programa compilado %s arranca', async (programa, mensaje) => {
+  const { salida } = await ejecutar(programa, variablesDe(contenedor, { PUERTO: '0' }), mensaje);
+  expect(salida).toContain(mensaje);
+  expect(salida).not.toContain('"nivel":"error"');
+});

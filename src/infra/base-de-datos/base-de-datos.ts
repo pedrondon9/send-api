@@ -1,0 +1,118 @@
+import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import type { ConfiguracionDeBase } from '../configuracion/configuracion.js';
+import type { Registro } from '../registros/registro.js';
+import { opcionesDeConexion } from './conexion.js';
+import { migracionesPendientes } from './migraciones.js';
+
+export type Consultas = NodePgDatabase;
+
+export const OPCIONES_DE_BASE = Symbol('OPCIONES_DE_BASE');
+
+export interface OpcionesDeBase {
+  readonly proceso: string;
+  readonly base: ConfiguracionDeBase;
+  readonly registro: Registro;
+}
+
+@Injectable()
+export class BaseDeDatos implements OnApplicationShutdown {
+  /** Para consultas sueltas. Lo que mueva dinero va siempre en `transaccion`. */
+  readonly consultas: Consultas;
+  private readonly pool: Pool;
+  /** Conexión aparte para /listo: un pool lleno no debe parecer una base caída. */
+  private readonly poolDeListo: Pool;
+
+  constructor(@Inject(OPCIONES_DE_BASE) private readonly opciones: OpcionesDeBase) {
+    const { base, proceso, registro } = opciones;
+    const comunes = opcionesDeConexion(base);
+    this.pool = new Pool({
+      ...comunes,
+      application_name: proceso,
+      max: base.poolMaximo,
+      statement_timeout: base.esperaConsultaMs,
+      idle_in_transaction_session_timeout: base.esperaInactivaMs,
+      options: `-c transaction_timeout=${String(base.esperaTransaccionMs)}`,
+      // Si la red se corta, el servidor no puede avisar: el cliente deja de esperar por su cuenta
+      query_timeout: base.esperaConsultaMs + 1000,
+    });
+    this.poolDeListo = new Pool({
+      ...comunes,
+      application_name: `${proceso}-listo`,
+      max: 1,
+      connectionTimeoutMillis: base.esperaListoMs,
+      statement_timeout: base.esperaListoMs,
+      query_timeout: base.esperaListoMs,
+    });
+    for (const pool of [this.pool, this.poolDeListo]) {
+      // Sin esto, una conexión inactiva que se corta tiraría el proceso
+      pool.on('error', (error) => {
+        registro.warn({ error }, 'Conexión inactiva perdida');
+      });
+    }
+    this.consultas = drizzle(this.pool);
+  }
+
+  /**
+   * Ejecuta `trabajo` en una transacción. Se usa esta y no la de Drizzle porque:
+   * - Si la conexión queda en mal estado, se cierra en vez de volver al pool.
+   * - Si PostgreSQL corta la conexión entre dos consultas, el proceso no cae.
+   * - Si `trabajo` se traga el error de una consulta, PostgreSQL responde al COMMIT con un
+   *   ROLLBACK y sin error. Aquí falla, para no dar por hecho algo que no se guardó.
+   *
+   * Nunca reintenta: si el fallo ocurre al confirmar, no se sabe si se guardó (docs/03).
+   */
+  async transaccion<T>(trabajo: (tx: Consultas) => Promise<T>): Promise<T> {
+    const cliente = await this.pool.connect();
+    let perdida: Error | undefined;
+    const alPerder = (error: Error): void => {
+      perdida = error;
+    };
+    cliente.on('error', alPerder);
+    let inservible = true;
+    try {
+      await cliente.query('BEGIN');
+      const resultado = await trabajo(drizzle(cliente));
+      const fin = await cliente.query('COMMIT');
+      inservible = false;
+      if (fin.command !== 'COMMIT') {
+        throw new Error('La transacción se ha revertido: una de sus consultas falló');
+      }
+      return resultado;
+    } catch (error) {
+      if (inservible && perdida === undefined) {
+        inservible = await cliente.query('ROLLBACK').then(
+          () => false,
+          () => true,
+        );
+      }
+      // Si la conexión se cortó, esa es la causa; el error recibido suele ser su consecuencia
+      throw perdida ?? error;
+    } finally {
+      cliente.off('error', alPerder);
+      cliente.release(inservible);
+    }
+  }
+
+  /** Falla si la base no responde dentro del plazo o le faltan migraciones. */
+  async comprobar(): Promise<void> {
+    const plazo = this.opciones.base.esperaListoMs;
+    const { promise: agotado, reject } = Promise.withResolvers<never>();
+    const reloj = setTimeout(() => {
+      reject(new Error(`La base no ha respondido en ${String(plazo)} ms`));
+    }, plazo);
+    try {
+      const pendientes = await Promise.race([migracionesPendientes(this.poolDeListo), agotado]);
+      if (pendientes.length > 0) {
+        throw new Error(`Faltan migraciones: ${pendientes.join(', ')}`);
+      }
+    } finally {
+      clearTimeout(reloj);
+    }
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await Promise.all([this.pool.end(), this.poolDeListo.end()]);
+  }
+}
