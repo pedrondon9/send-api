@@ -1,7 +1,7 @@
 # Cambios del contrato
 
 ## 1.0.0-borrador.9
-Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
+Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con teléfonos no válidos, incidencias que cubre Send y fondos por devolver: solo añade rutas, campos de respuesta y valores. Si copiaste el archivo antes, vuelve a copiarlo. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 
 **Qué archivo copiar, sin editarlo**
 
@@ -27,6 +27,7 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | Agente | Anular un envío devuelve al cliente solo el importe, exige `prueba` y responde `AnulacionAgente` | Pedir antes el SMS con `POST /agencia/operaciones/{ref}/anular/codigo`. Mostrar `devolucion` como efectivo a entregar |
 | Agente | `POST /agencia/devoluciones/{id}/confirmar` exige `documento`, `prueba` y `efectivoEntregado`, y responde `EntregaAgente` | Pedir antes el SMS con `POST /agencia/devoluciones/{id}/codigo` |
 | Agente | `TipoOperacion` cambia: salen `reembolso_agente` y `cobro_comision`, y entran los de la red y la central | Tratar `recarga_agente`, `retirada_agente` y `recogida_comision` en los movimientos |
+| Agente | `POST /agencia/envios` puede responder `TELEFONO_NO_VALIDO` | Pedir otro teléfono del remitente, sin explicar de quién es |
 | Agente | `POST /agencia/recargas/{id}/aceptar` puede responder `SALDO_INSUFICIENTE` | Explicar que su master ya no tiene ese saldo |
 | Agente | `POST /acceso/invitacion/completar` exige `codigo` | Pedir antes el SMS con `POST /acceso/invitacion/codigo` |
 | Agente | `POST /agencia/operaciones/{ref}/recibo-sms` exige `Idempotency-Key` | Enviar la clave |
@@ -67,6 +68,7 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 - **Anular, en orden:** `anular/codigo`, que envía un SMS al remitente, y `anular` con `prueba: { "metodo": "sms", "codigo": "…" }`. Desde `alternativaDesde` se acepta también `codigo_cobro` con el documento del remitente. En ese caso llega `comprobante`: imprímelo para que lo firme. El resultado de antes está ahora en `resultado`.
 - **Entregar una devolución:** el mismo orden con `devoluciones/{id}/codigo` y `confirmar`, siempre con el documento. Sin SMS, `prueba: { "metodo": "documento" }`.
 - Sin SMS hay un tope diario por agencia: `LIMITE_SUPERADO`. Indica que contacte con la central.
+- Crear un envío puede responder `TELEFONO_NO_VALIDO`: pide otro teléfono del remitente.
 - El saldo de una anulación de la central ya no sube al anular, sino al entregar el efectivo.
 
 **Administración. Rompe si ya usabas borrador.8:**
@@ -77,7 +79,10 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 - **Corrección:** los envíos pendientes **sí impiden** la baja de un master. `Liquidacion` añade `devolucionesPendientes`, `incidenciasAbiertas` y `salidasSinConciliar`.
 - `ReembolsoAdmin` añade `tomableDesde`. `conciliacion` y `OperacionBancaria.estado` añaden `devuelta`.
 - Los topes que exigen otra persona se miden por la suma de 24 horas: usa `confirmacion` y `estado`, no compares importes.
-- `Aprobacion.tipo` añade `parametro`, `transferencia_devuelta`, `levantar_espera` e `incidencia`. Alertas nuevas: `devolucion_sin_codigo` y `transferencia_devuelta`.
+- `Aprobacion.tipo` añade `parametro`, `transferencia_devuelta`, `levantar_espera` e `incidencia`. Alertas nuevas: `devolucion_sin_codigo`, `transferencia_devuelta`, `incidencia_sin_saldo` y `telefono_repetido`.
+- **Incidencias:** resolver a favor del remitente nunca falla por saldo. `pagos` dice quién paga, y `reclamacion`, si Send adelantó dinero.
+- **Master de baja:** lo que devuelve el banco queda en `/admin/fondos-por-devolver`. Se registra una cuenta bancaria nueva, se pide la salida, otra persona la confirma y quien la pidió la transfiere. `Tesoreria` añade `fondosPorDevolver`. Su alerta no se puede cerrar a mano.
+- Tipo nuevo `devolucion_fondos` en operaciones, banco y aprobaciones. El filtro de `GET /admin/banco/operaciones` admite `devuelta`.
 - **Masters:** `POST /yo/pin` exige `pinActual`. Durante una espera, pedir un reembolso o recargar un punto de venta responde `SALIDA_EN_ESPERA`.
 
 | Ruta nueva | Aplicación | Permiso | Clave | Segundo factor |
@@ -105,6 +110,13 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | `GET /admin/cambios-parametros` | Administración | `configuracion.cambiar` | No | No |
 | `POST /admin/cambios-parametros/{id}/confirmar` | Administración | `configuracion.cambiar` | Sí | Sí |
 | `POST /admin/cambios-parametros/{id}/rechazar` | Administración | `configuracion.cambiar` | Sí | No |
+| `GET /admin/informes/reclamaciones-masters` | Administración | `operaciones.ver` | No | No |
+| `GET /admin/fondos-por-devolver` | Administración | `masters.recargar` | No | No |
+| `GET /admin/fondos-por-devolver/salidas` | Administración | `masters.recargar` | No | No |
+| `POST /admin/fondos-por-devolver/salidas` | Administración | `masters.recargar` | Sí | Sí |
+| `POST /admin/fondos-por-devolver/salidas/{id}/confirmar` | Administración | `masters.recargar` | Sí | Sí |
+| `POST /admin/fondos-por-devolver/salidas/{id}/transferir` | Administración | `masters.recargar` | Sí | Sí |
+| `POST /admin/fondos-por-devolver/salidas/{id}/rechazar` | Administración | `masters.recargar` | Sí | No |
 
 ## 1.0.0-borrador.8
 Sustituido por `borrador.9`, que incluye la tabla completa respecto a `borrador.1`.

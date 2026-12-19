@@ -1,6 +1,6 @@
 # Fase 09 — Administración en la API
 
-**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20 y P21, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
+**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20 y P25, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
 **Depende de:** 08.
 
 ## Objetivo
@@ -12,7 +12,7 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 1. Masters y su red, con las rutas `/master/…`: recargar y retirar saldo, recoger comisión, pasarla a saldo, operaciones, movimientos e informe por punto de venta.
 2. Banco: justificantes en el volumen cifrado, recarga de master (solicitar, registrar, verificar, aceptar y anular), verificación, bandeja e informe de conciliación.
    Reembolsos y cobros de comisión: cuenta bancaria, pedir, tomar, confirmar desde el límite, revisar tras un cambio de cuenta, reasignar, aprobar con justificante, rechazar, anular y conciliar.
-   Tesorería: reinversión, aportación, devolución, retirada de ganancias, pago de IVA y recarga al master de la empresa. Completa en `libro:verificar` los invariantes 6 a 12. Transferencias devueltas.
+   Tesorería: reinversión, aportación, devolución, retirada de ganancias, pago de IVA y recarga al master de la empresa. Completa en `libro:verificar` los invariantes 6 a 12 y 15. Transferencias devueltas, fondos por devolver e informe de reclamaciones.
    Liquidación y baja de un master: empezar, concentrar, reembolsar y baja definitiva.
 3. Tarifas: borrador, simulación con `dominio`, propuesta, aprobación por otra persona, entrada en vigor programada, rechazo e historial con diferencias.
 4. Productos, parámetros y límites, con auditoría. Los protegidos, con dos personas.
@@ -27,6 +27,7 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 - Baja de un master: con un franco en cualquiera de sus cuentas, una recarga o un reembolso pendiente, se rechaza, también si aparece entre la petición y la confirmación. Concentrar dos veces a la vez mueve el dinero una. Un envío pendiente de su red se cobra en otra agencia e impide la baja.
 - Liquidación con una devolución pendiente en la red: se rechaza. Concentrar no toca `devoluciones_pendientes`. Con una cuenta bancaria de 29 días, el reembolso no se toma hasta las 72 horas.
 - La baja con una salida sin conciliar se rechaza. Transferencia devuelta antes y después de conciliar, y dos veces a la vez: un asiento.
+- Transferencia devuelta con el master de baja: sigue de baja y la alerta no se puede cerrar. La salida exige una cuenta nueva del mismo titular y otra persona. Dos salidas a la vez: una. Si el banco la devuelve, el dinero vuelve a `fondos_por_devolver`.
 - Diez reembolsos pequeños que juntos alcanzan el tope: el que lo alcanza necesita a otra persona, también si se toman a la vez. Saldo y comisión suman juntos.
 - Un superadmin solo no cambia un parámetro protegido, ni mezclándolo con otros.
 - Durante la espera de un master: ni pide ni se le toma un reembolso, y sus recargas a puntos de venta no se aceptan.

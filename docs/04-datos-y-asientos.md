@@ -16,11 +16,11 @@
 
 **Tarifas:** `tarifa_version` (estado, motivo, propuesta_por, aprobada_por, vigente_desde, porcentajes; el tipo interno no tiene porcentaje), `tarifa_tramo` (hasta, agencia, app).
 
-**Operaciones:** `operacion` (referencia única, tipo, estado, importe, comisión, tarifa_version, agencia_origen, tipo_master_origen, agencia_pago, tipo_master_pago, ciudad_cobro, remitente, destinatario, cliente, creada_por, pagada_por, fechas), `operacion_codigo` (huella HMAC única, código cifrado, intentos), `anulacion` (motivo, autor, prueba, documento comprobado), `devolucion_efectivo` (operación, origen: anulación, devolver comisión o incidencia; importe, agencia de entrega, estado, prueba, autorizada_por, entregada_por, entregada_en), `devolucion_asignacion` (devolución, agencia, asignada_por, motivo, fecha; solo se añade), `incidencia` (operación, devolución, agencia, importe, apartado, motivo, estado, abierta_por, resuelta_por, resolución), `recarga_agente` (operación, master, agencia, aceptada_en, anulada_en, anulada_por, motivo de anulación), `reembolso_master` (operación, master, origen: saldo o comisión, estado, tomado_por, tomado_en, cuenta_bancaria de destino, en_revision, requiere_confirmacion, confirmado_por, confirmado_en, transferencia, sin_transferencia, motivo de rechazo, resuelto_por, resuelto_en), `reembolso_toma` (reembolso, persona, asignado_por, motivo, fecha; solo se añade), `idempotencia` (usuario, clave, huella, estado `en_curso` o `completada`, intento, código HTTP, respuesta cifrada, reservada_en, caduca_en).
+**Operaciones:** `operacion` (referencia única, tipo, estado, importe, comisión, tarifa_version, agencia_origen, tipo_master_origen, agencia_pago, tipo_master_pago, ciudad_cobro, remitente, destinatario, cliente, creada_por, pagada_por, fechas), `operacion_codigo` (huella HMAC única, código cifrado, intentos), `anulacion` (motivo, autor, prueba, documento comprobado), `devolucion_efectivo` (operación, origen: anulación, devolver comisión o incidencia; importe, agencia de entrega, estado, prueba, autorizada_por, entregada_por, entregada_en), `devolucion_asignacion` (devolución, agencia, asignada_por, motivo, fecha; solo se añade), `incidencia` (operación, devolución, agencia, importe, lo apartado de cada cuenta, lo que adelantó Send, motivo, estado, abierta_por, resuelta_por, resolución), `reclamacion_master` (master, incidencia, importe, fecha; solo se añade), `recarga_agente` (operación, master, agencia, aceptada_en, anulada_en, anulada_por, motivo de anulación), `reembolso_master` (operación, master, origen: saldo o comisión, estado, tomado_por, tomado_en, cuenta_bancaria de destino, en_revision, requiere_confirmacion, confirmado_por, confirmado_en, transferencia, sin_transferencia, motivo de rechazo, resuelto_por, resuelto_en), `reembolso_toma` (reembolso, persona, asignado_por, motivo, fecha; solo se añade), `idempotencia` (usuario, clave, huella, estado `en_curso` o `completada`, intento, código HTTP, respuesta cifrada, reservada_en, caduca_en).
 
 **Devolver comisión:** `devolucion_comision` (operación, motivo, estado, solicitado_por, confirmado_por, rechazado_por, caducidad, lo tomado de cada cuenta y lo que cubrió Send).
 
-**Banco y tesorería:** `recarga_master` (operación, master, origen: banco o tesorería, estado, número de ingreso, creada_por, confirmada_por, aceptada_en, cierre), `movimiento_central` (tipo, importe, estado, motivo, solicitado_por, confirmado_por, rechazado_por, caducidad), `operacion_bancaria` (tipo, sentido, importe, número, estado, registrada_por, vence, operación de origen), `transferencia_devuelta` (operación bancaria, importe, número, fecha valor, motivo, estado, registrada_por, confirmada_por, rechazada_por, caducidad), `verificacion_bancaria` (operación bancaria, persona, encontrada, fecha valor, importe visto, nota, fecha; solo se añade), `justificante` (operación bancaria, ruta, tipo real, tamaño, SHA-256 del archivo recibido y del guardado, subido_por, subido_en, motivo; solo se añade).
+**Banco y tesorería:** `recarga_master` (operación, master, origen: banco o tesorería, estado, número de ingreso, creada_por, confirmada_por, aceptada_en, cierre), `movimiento_central` (tipo, importe, estado, motivo, solicitado_por, confirmado_por, rechazado_por, caducidad), `operacion_bancaria` (tipo, sentido, importe, número, estado, registrada_por, vence, operación de origen), `transferencia_devuelta` (operación bancaria, importe, número, fecha valor, motivo, estado, registrada_por, confirmada_por, rechazada_por, caducidad), `salida_fondos` (master, importe, cuenta_bancaria de destino, motivo, estado, solicitado_por, confirmado_por, rechazado_por, caducidad), `verificacion_bancaria` (operación bancaria, persona, encontrada, fecha valor, importe visto, nota, fecha; solo se añade), `justificante` (operación bancaria, ruta, tipo real, tamaño, SHA-256 del archivo recibido y del guardado, subido_por, subido_en, motivo; solo se añade).
 
 **Libro:** `cuenta` (tipo, titular, saldo, versión), `asiento` (operación, tipo, asiento_inverso_de), `movimiento` (asiento, cuenta, importe con signo).
 
@@ -41,9 +41,10 @@
 - `CHECK` en `reembolso_master`: quien lo toma es distinto de quien lo pidió.
 - `CHECK` en `levantamiento_espera`, `transferencia_devuelta` y `cambio_parametros`: quien confirma es distinto de quien pide. En `incidencia`, quien la resuelve a favor del remitente es distinto de quien la abrió.
 - `devolucion_comision`: una sola completada por operación. `transferencia_devuelta`: una sola completada por salida.
-- `incidencia`: una sola por anulación o por entrega.
+- `incidencia`: una sola por anulación o por entrega. `reclamacion_master`: una por incidencia.
+- `CHECK` en `salida_fondos`: quien confirma es distinto de quien pide. Una sola sin terminar por master.
 - `devolucion_efectivo`: una `entregada` tiene agencia, persona, fecha y prueba.
-- `UPDATE` y `DELETE` denegados en `asiento`, `movimiento`, `auditoria`, `justificante`, `verificacion_bancaria` para el usuario de la aplicación.
+- `UPDATE` y `DELETE` denegados en `asiento`, `movimiento`, `auditoria`, `reclamacion_master`, `justificante`, `verificacion_bancaria` para el usuario de la aplicación.
 - Índices únicos: `referencia`, huella del código pendiente, `(usuario, clave)` de idempotencia, un solo asiento de cada tipo por operación (el de entrega, uno por devolución), una sola caja abierta por usuario, una sola tarifa vigente.
 - Número de ingreso: índice único parcial en `operacion_bancaria`, solo entradas que no estén `no_encontrada` ni `anulada`. Una solicitud aún sin registrar lo comprueba también al crearse.
 - `CHECK` en `verificacion_bancaria` y `movimiento_central`: quien verifica o confirma es distinto de quien registró o pidió.
@@ -70,8 +71,9 @@
 | `agente` | Una por agencia: su saldo |
 | `comision_agencia` | Una por agencia: comisión por recoger. A cero con un master `interno` |
 | `reembolsos_reservados` | Una por master: apartado para reembolsos y cobros de comisión sin resolver |
-| `incidencias_reservadas` | Una por agencia: apartado por incidencias abiertas |
-| `salidas_reservadas` | Única: retiradas, pagos de IVA y devoluciones pedidas y sin transferir |
+| `incidencias_reservadas` | Una por agencia: apartado por incidencias abiertas, de ella y de su master |
+| `fondos_por_devolver` | Una por master de baja: dinero suyo que devolvió el banco. Nunca es de Send |
+| `salidas_reservadas` | Única: retiradas, pagos de IVA y devoluciones de capital o de fondos, pedidas y sin transferir |
 | `cliente` | Una por cliente |
 | `envios_pendientes` | Única |
 | `devoluciones_pendientes` | Única: efectivo que falta entregar a remitentes |
@@ -100,9 +102,9 @@
 | «Devolver comisión», en la app | ingresos_send −C · cliente +C | — |
 | Entregar una devolución de importe `D` | devoluciones_pendientes −D · agente que entrega +D | la que entrega −D |
 | Asignar una devolución a otra agencia | Ninguno | — |
-| Incidencia: al abrirla, y al completar lo apartado | agente −X · incidencias_reservadas +X | — |
-| Incidencia a favor del remitente | incidencias_reservadas −A · devoluciones_pendientes +A | — |
-| Incidencia a favor de la agencia | incidencias_reservadas −X · agente +X | — |
+| Incidencia: al abrirla, y al completar lo apartado | agente −x1 · comision_agencia −x2 · comision_master −x3 · master −x4 · incidencias_reservadas +X, con X = x1+x2+x3+x4 ≤ A | — |
+| Incidencia a favor del remitente | incidencias_reservadas −X · ingresos_send −(A−X) · devoluciones_pendientes +A | — |
+| Incidencia a favor de la agencia | incidencias_reservadas −X · agente +x1 · comision_agencia +x2 · comision_master +x3 · master +x4 | — |
 | Anular un retiro | Inverso exacto de la reserva | — |
 | Recarga de master: solicitar, registrar, verificar, anular o rechazar | Ninguno | — |
 | Recarga de master por ingreso, al aceptarla | banco_respaldo −A · master +A | — |
@@ -115,10 +117,11 @@
 | Reembolso: tomar, confirmar, revisar, reasignar o conciliar | Ninguno | — |
 | Reembolso: al aprobarlo | reembolsos_reservados −A · banco_respaldo +A | — |
 | Reembolso: al rechazarlo o anularlo | Inverso exacto de la petición: vuelve a su origen | — |
-| Transferencia devuelta, al confirmarla | banco_respaldo −A · cuenta de origen de la salida +A (master, comision_master, ingresos_send, iva_por_pagar o tesoreria_central) | — |
+| Transferencia devuelta, al confirmarla | banco_respaldo −A · cuenta de origen de la salida +A (master, comision_master, ingresos_send, iva_por_pagar, tesoreria_central o fondos_por_devolver) | — |
+| La misma, si el master ya está de baja | banco_respaldo −A · fondos_por_devolver +A | — |
 | Reinversión, al confirmarla | ingresos_send −A · tesoreria_central +A | — |
 | Aportación de capital, al verificarla | banco_respaldo −A · tesoreria_central +A | — |
-| Salida de la central: al pedirla | ingresos_send, iva_por_pagar o tesoreria_central −A · salidas_reservadas +A | — |
+| Salida de la central: al pedirla | ingresos_send, iva_por_pagar, tesoreria_central o fondos_por_devolver −A · salidas_reservadas +A | — |
 | Salida de la central: al registrar la transferencia | salidas_reservadas −A · banco_respaldo +A | — |
 | Salida de la central: al rechazarla o caducar | Inverso exacto de la petición | — |
 
@@ -133,6 +136,12 @@ En recargas y retiros, `C = floor(A × porcentaje del cliente)` y `g = floor(C �
 `e1`, `e2` y `e3` se toman de `comision_agencia` de la agencia de origen, `comision_master` y `master`, en ese orden, cada una hasta su saldo y sin pasar de `e` en total. Lo apartado en `reembolsos_reservados` no se toca. Si no llegan a `e`, la diferencia la pone `ingresos_send` y se crea una alerta: nunca falla por saldo. Las cuentas se bloquean antes de repartir, en orden de id. En un envío de la app `e` es 0. `ingresos_send` puede quedar en negativo.
 
 Ejemplo con 100.000: el cliente recibe 102.000; 700 salen de la red de quien envió y 1.300 de Send, que acababa de recibir 1.000. Send pierde los 300 del IVA. Si la red solo tuviera 200, Send pondría 1.800 y perdería 800.
+
+**Incidencias.** Las cuentas se toman en el orden de la tabla, cada una hasta su saldo, y se bloquean antes en orden de id. `reembolsos_reservados` no se toca. Se guarda cuánto salió de cada una, para poder devolverlo. Al resolver a favor del remitente nunca falla por saldo: la diferencia la pone `ingresos_send`, y en la misma transacción se crean la reclamación y la alerta.
+
+Ejemplo con 100.000: la agencia tiene 30.000, su comisión por recoger es 700, su master tiene 2.300 de comisión recogida y 40.000 de saldo. Se apartan 73.000 y Send adelanta 27.000.
+
+**Fondos por devolver.** Si el master está de baja se decide al confirmar la transferencia devuelta, con su fila bloqueada. La salida usa `salidas_reservadas`, como las demás de la central.
 
 **Ganancias.** Reinvertir o retirar solo se permite hasta el saldo de `ingresos_send`, aunque la cuenta admita negativos por otras causas. Se comprueba con la cuenta bloqueada.
 
@@ -159,12 +168,13 @@ Anular un envío y empezar la liquidación bloquean las dos la fila del master, 
 5. El efectivo de cada caja es su apertura más sus movimientos.
 6. `reembolsos_reservados` de cada master es la suma de sus reembolsos y cobros en `pendiente` y `en_proceso`.
 7. `salidas_reservadas` es la suma de las salidas de la central en `por_confirmar` y `por_transferir`.
-8. `comision_agencia` solo baja hacia `comision_master` de **su** master, o en el asiento de «devolver comisión» de una operación suya, y nunca recibe nada en operaciones de tipo `interno`.
+8. `comision_agencia` solo baja hacia `comision_master` de **su** master, en el asiento de «devolver comisión» de una operación suya, o hacia `incidencias_reservadas` de su agencia, y nunca recibe nada en operaciones de tipo `interno`.
 9. En cada operación, lo abonado a comisiones, IVA y Send no supera la comisión cobrada.
 10. Todo asiento que sale de `banco_respaldo` tiene una entrada verificada, o una transferencia devuelta confirmada, con el mismo importe. Todo el que llega tiene una salida con número y justificante.
 11. `tesoreria_central` solo sube desde `ingresos_send` o `banco_respaldo`, y solo baja hacia el master de la empresa, `salidas_reservadas` o su inverso.
-12. Un master `desactivada` tiene a cero todas sus cuentas y las de sus agencias, y ninguna devolución ni incidencia pendiente en su red.
+12. Un master `desactivada` tiene a cero todas sus cuentas y las de sus agencias, salvo `fondos_por_devolver`, y ninguna devolución que entregar en su red. Una incidencia abierta después de la baja tiene 0 apartado.
 13. `devoluciones_pendientes` es la suma de las devoluciones de efectivo `pendiente`, y solo baja hacia la agencia que confirma la entrega.
 14. `incidencias_reservadas` de cada agencia es la suma de lo apartado en sus incidencias abiertas.
+15. `fondos_por_devolver` solo sube desde `banco_respaldo` o al anular una salida suya, y solo baja hacia `salidas_reservadas` para una cuenta bancaria de ese master. Nunca pasa a `ingresos_send`.
 
-`pnpm libro:verificar` comprueba los catorce. Se ejecuta en las pruebas, cada noche y antes de cada despliegue.
+`pnpm libro:verificar` comprueba los quince. Se ejecuta en las pruebas, cada noche y antes de cada despliegue.

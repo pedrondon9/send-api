@@ -1131,7 +1131,7 @@
   "/admin/alertas/{id}/resolver": {
    "post": {
     "operationId": "resolverAlerta",
-    "summary": "Cierra una alerta",
+    "summary": "Cierra una alerta. ESTADO_NO_VALIDO si avisa de fondos por devolver: se cierra sola al devolverlos",
     "tags": [
      "admin"
     ],
@@ -1193,7 +1193,10 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO"
+    ]
    }
   },
   "/admin/operaciones": {
@@ -2152,7 +2155,7 @@
   "/admin/masters/{id}/cuenta-bancaria": {
    "post": {
     "operationId": "pedirCambioCuentaBancaria",
-    "summary": "Pide registrar o cambiar la cuenta bancaria. Sustituye a otra petición pendiente. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada",
+    "summary": "Pide registrar o cambiar la cuenta bancaria. Sustituye a otra petición pendiente. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada. Con un master de baja, solo si tiene fondos por devolver y ninguna salida de ellos sin terminar",
     "tags": [
      "admin"
     ],
@@ -6127,7 +6130,8 @@
         "parametro",
         "transferencia_devuelta",
         "levantar_espera",
-        "incidencia"
+        "incidencia",
+        "devolucion_fondos"
        ]
       }
      },
@@ -7550,7 +7554,8 @@
         "verificada",
         "conciliada",
         "no_encontrada",
-        "anulada"
+        "anulada",
+        "devuelta"
        ]
       }
      },
@@ -7567,7 +7572,8 @@
         "comision_efectivo",
         "retirada_ganancias",
         "pago_iva",
-        "devolucion_capital"
+        "devolucion_capital",
+        "devolucion_fondos"
        ]
       }
      },
@@ -13041,7 +13047,7 @@
    },
    "post": {
     "operationId": "abrirIncidencia",
-    "summary": "Aparta del saldo de la agencia el importe reclamado, hasta donde alcance. Requiere sesión reforzada",
+    "summary": "Aparta el importe reclamado del saldo de la agencia y, si no alcanza, de la comisión y el saldo de su master. También con el master en liquidación o de baja. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -13118,7 +13124,7 @@
   "/admin/incidencias/{id}/resolver": {
    "post": {
     "operationId": "resolverIncidencia",
-    "summary": "A favor del remitente: crea una devolución en otra agencia con lo apartado. SALDO_INSUFICIENTE si la agencia aún no cubre el importe. Ni quien la abrió ni alguien con relación reciente. Requiere sesión reforzada",
+    "summary": "A favor del remitente: crea una devolución en otra agencia por todo el importe. Si lo apartado no alcanza, Send adelanta el resto, con alerta y una reclamación contra el master. Ni quien la abrió ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -13193,7 +13199,6 @@
      "SIN_PERMISO",
      "VALIDACION",
      "ESTADO_NO_VALIDO",
-     "SALDO_INSUFICIENTE",
      "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
     ]
@@ -13202,7 +13207,7 @@
   "/admin/incidencias/{id}/rechazar": {
    "post": {
     "operationId": "rechazarIncidencia",
-    "summary": "A favor de la agencia: recupera lo apartado. Con motivo. Requiere sesión reforzada",
+    "summary": "A favor de la agencia: lo apartado vuelve a las cuentas de las que salió. Con motivo. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -13472,7 +13477,7 @@
   "/admin/transferencias-devueltas/{id}/confirmar": {
    "post": {
     "operationId": "confirmarTransferenciaDevuelta",
-    "summary": "Tras verla en el banco. El importe vuelve a la cuenta de la que salió, por ejemplo el saldo del master. Ni quien la registró ni alguien con relación reciente. Requiere sesión reforzada",
+    "summary": "Tras verla en el banco. El importe vuelve a la cuenta de la que salió, por ejemplo el saldo del master. Si el master ya está de baja, queda en fondos por devolver. Ni quien la registró ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -13821,6 +13826,588 @@
      "OPERACION_EN_CURSO"
     ]
    }
+  },
+  "/admin/informes/reclamaciones-masters": {
+   "get": {
+    "operationId": "informeReclamacionesMasters",
+    "summary": "Lo que Send adelantó en incidencias y debe cada master. JSON o CSV",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "desde",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "master",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ReclamacionMaster"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       },
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/fondos-por-devolver": {
+   "get": {
+    "operationId": "listarFondosPorDevolver",
+    "summary": "Masters de baja con dinero que devolvió el banco",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/FondosPorDevolver"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/fondos-por-devolver/salidas": {
+   "get": {
+    "operationId": "listarSalidasFondos",
+    "summary": "Transferencias de esos fondos a sus titulares",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "por_confirmar",
+        "por_transferir",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "master",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/SalidaFondos"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "pedirSalidaFondos",
+    "summary": "Pide transferir todo el saldo de un master a su cuenta bancaria nueva, y lo aparta. Siempre la confirma otra persona. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalidaFondos"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "master": {
+          "$ref": "#/components/schemas/Id"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "master",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_CUENTA_BANCARIA",
+     "SALDO_INSUFICIENTE",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/fondos-por-devolver/salidas/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarSalidaFondos",
+    "summary": "Segunda persona, siempre antes de transferir. Ni quien la pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalidaFondos"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/fondos-por-devolver/salidas/{id}/transferir": {
+   "post": {
+    "operationId": "transferirSalidaFondos",
+    "summary": "Registra la transferencia ya hecha. Solo quien la pidió, y después de confirmada. Queda pendiente de conciliar. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalidaFondos"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "transferencia": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+         },
+         "justificantes": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Archivos ya subidos. Al menos uno"
+         }
+        },
+        "required": [
+         "transferencia",
+         "justificantes"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/fondos-por-devolver/salidas/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarSalidaFondos",
+    "summary": "Con motivo. Lo apartado vuelve a fondos por devolver. Si está por_transferir, solo quien la pidió y con sinTransferencia en true",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalidaFondos"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         },
+         "sinTransferencia": {
+          "type": "boolean",
+          "description": "Confirma que el dinero no se transfirió"
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
   }
  },
  "components": {
@@ -14015,7 +14602,8 @@
      "aportacion_capital",
      "devolucion_capital",
      "retirada_ganancias",
-     "pago_iva"
+     "pago_iva",
+     "devolucion_fondos"
     ]
    },
    "Rol": {
@@ -14090,6 +14678,7 @@
      "CUENTA_BLOQUEADA",
      "CUENTA_SIN_VERIFICAR",
      "TELEFONO_EN_USO",
+     "TELEFONO_NO_VALIDO",
      "CODIGO_SMS",
      "PRUEBA_NO_VALIDA",
      "SALIDA_EN_ESPERA",
@@ -14352,7 +14941,9 @@
        "justificante_repetido",
        "devolucion_sin_saldo",
        "devolucion_sin_codigo",
-       "transferencia_devuelta"
+       "transferencia_devuelta",
+       "incidencia_sin_saldo",
+       "telefono_repetido"
       ]
      },
      "gravedad": {
@@ -14362,7 +14953,7 @@
        "media",
        "baja"
       ],
-      "description": "envio_sin_cobrar es alta si el master de origen está en liquidación"
+      "description": "envio_sin_cobrar es alta si el master de origen está en liquidación. transferencia_devuelta es siempre alta: un master de baja tiene fondos por devolver"
      },
      "texto": {
       "type": "string"
@@ -16263,7 +16854,8 @@
        "parametro",
        "transferencia_devuelta",
        "levantar_espera",
-       "incidencia"
+       "incidencia",
+       "devolucion_fondos"
       ]
      },
      "objeto": {
@@ -16747,7 +17339,8 @@
        "comision_efectivo",
        "retirada_ganancias",
        "pago_iva",
-       "devolucion_capital"
+       "devolucion_capital",
+       "devolucion_fondos"
       ]
      },
      "sentido": {
@@ -17099,13 +17692,18 @@
      "salidasReservadas": {
       "$ref": "#/components/schemas/Xaf",
       "description": "Retiradas, pagos de IVA y devoluciones pedidas y aún sin transferir"
+     },
+     "fondosPorDevolver": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Dinero de masters de baja, devuelto por el banco. No es de Send ni se puede usar"
      }
     },
     "required": [
      "tesoreriaCentral",
      "ingresosSend",
      "ivaPorPagar",
-     "salidasReservadas"
+     "salidasReservadas",
+     "fondosPorDevolver"
     ]
    },
    "MovimientoCentral": {
@@ -18276,7 +18874,7 @@
      },
      "apartado": {
       "$ref": "#/components/schemas/Xaf",
-      "description": "Retirado del saldo de la agencia mientras se resuelve. Puede ser menor si no tenía bastante"
+      "description": "Retirado de la agencia y de su master mientras se resuelve. Puede ser menor que el importe si no tenían bastante"
      },
      "motivo": {
       "type": "string",
@@ -18335,6 +18933,46 @@
        }
       ],
       "description": "La que entrega el dinero al remitente, si se resolvió a su favor"
+     },
+     "pagos": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "agencia": {
+        "$ref": "#/components/schemas/Xaf",
+        "description": "Del saldo de la agencia"
+       },
+       "comision": {
+        "$ref": "#/components/schemas/Xaf",
+        "description": "De la comisión del master, por recoger en esa agencia o ya recogida"
+       },
+       "saldoMaster": {
+        "$ref": "#/components/schemas/Xaf",
+        "description": "Del saldo del master"
+       },
+       "send": {
+        "$ref": "#/components/schemas/Xaf",
+        "description": "Adelantado por Send al resolverla a favor del remitente. 0 hasta entonces"
+       }
+      },
+      "required": [
+       "agencia",
+       "comision",
+       "saldoMaster",
+       "send"
+      ],
+      "description": "De dónde sale el dinero, en este orden. Los tres primeros suman apartado"
+     },
+     "reclamacion": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Reclamación contra el master por lo que adelantó Send. null si no adelantó nada"
      }
     },
     "required": [
@@ -18351,7 +18989,9 @@
      "resueltaPor",
      "resueltaEn",
      "resolucion",
-     "nuevaDevolucion"
+     "nuevaDevolucion",
+     "pagos",
+     "reclamacion"
     ]
    },
    "TransferenciaDevuelta": {
@@ -18372,7 +19012,8 @@
        "comision_efectivo",
        "retirada_ganancias",
        "pago_iva",
-       "devolucion_capital"
+       "devolucion_capital",
+       "devolucion_fondos"
       ]
      },
      "master": {
@@ -18461,6 +19102,10 @@
        }
       ],
       "description": "Plazo para confirmarlo. null si no está pendiente"
+     },
+     "aFondosPorDevolver": {
+      "type": "boolean",
+      "description": "true: el master está de baja y el importe queda apartado en fondos_por_devolver"
      }
     },
     "required": [
@@ -18479,7 +19124,8 @@
      "confirmadoPor",
      "rechazadoPor",
      "motivoRechazo",
-     "caducaEn"
+     "caducaEn",
+     "aFondosPorDevolver"
     ]
    },
    "CambioParametros": {
@@ -18581,6 +19227,225 @@
      "confirmadoPor",
      "rechazadoPor",
      "motivoRechazo",
+     "caducaEn"
+    ]
+   },
+   "ReclamacionMaster": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "master": {
+      "$ref": "#/components/schemas/MasterResumen"
+     },
+     "agencia": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "$ref": "#/components/schemas/Id"
+       },
+       "nombre": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+       }
+      },
+      "required": [
+       "id",
+       "nombre"
+      ]
+     },
+     "incidencia": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Lo que adelantó Send"
+     },
+     "fecha": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "id",
+     "master",
+     "agencia",
+     "incidencia",
+     "referencia",
+     "importe",
+     "fecha"
+    ]
+   },
+   "FondosPorDevolver": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "master": {
+      "$ref": "#/components/schemas/MasterResumen"
+     },
+     "titular": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "La cuenta bancaria nueva debe estar a su nombre"
+     },
+     "saldo": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Sin contar lo apartado en una salida"
+     },
+     "cuentaNueva": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CuentaBancaria"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Registrada después de la devolución del banco. null: hay que registrarla antes"
+     },
+     "salida": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "La que está sin terminar"
+     }
+    },
+    "required": [
+     "master",
+     "titular",
+     "saldo",
+     "cuentaNueva",
+     "salida"
+    ]
+   },
+   "SalidaFondos": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "master": {
+      "$ref": "#/components/schemas/MasterResumen"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "cuentaDestino": {
+      "$ref": "#/components/schemas/CuentaDestino",
+      "description": "Número completo solo para quien la pidió, cuando está por_transferir"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "por_confirmar",
+       "por_transferir",
+       "completado",
+       "rechazado",
+       "caducado"
+      ],
+      "description": "por_transferir: confirmada, ya se puede transferir. completado: transferida; su conciliación está en operacionBancaria"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "numero": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 3,
+      "maxLength": 60,
+      "description": "De la transferencia"
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "puedeTransferir": {
+      "type": "boolean",
+      "description": "true si está por_transferir y la pidió quien pregunta"
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "operacionBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null hasta transferirla"
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarla. null si no está por_confirmar"
+     }
+    },
+    "required": [
+     "id",
+     "master",
+     "importe",
+     "cuentaDestino",
+     "estado",
+     "motivo",
+     "numero",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "puedeTransferir",
+     "rechazadoPor",
+     "motivoRechazo",
+     "operacionBancaria",
      "caducaEn"
     ]
    }

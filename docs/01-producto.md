@@ -44,9 +44,9 @@ El quiosco lo maneja **el agente**, no el cliente.
 2. Transacciones: buscar, filtrar, ver detalle con sus asientos, anular con motivo, devoluciones de efectivo pendientes e incidencias. Un envío se anula sin devolver la comisión; si el error es de Send, se puede pedir «devolver comisión», que confirma otra persona.
 3. Masters: crear, editar, bloquear, recargar, cuenta bancaria, su red de puntos de venta, y liquidación y baja.
 4. Banco: bandeja «Por verificar» con los justificantes a la vista, reembolsos, recargas e informe de conciliación.
-5. Tesorería: saldos, reinversión, aportación y devolución de capital, retirada de ganancias y pago de IVA.
+5. Tesorería: saldos, reinversión, aportación y devolución de capital, retirada de ganancias y pago de IVA. Fondos por devolver a masters de baja.
 6. Clientes: buscar, ver estado, bloquear y desbloquear.
-7. Reportes: importes, comisiones reales por beneficiario, ciudades, exportación CSV.
+7. Reportes: importes, comisiones reales por beneficiario, ciudades, efectivo devuelto, reclamaciones contra masters, exportación CSV.
 8. Productos: activar o desactivar cada servicio.
 9. Configuración: tarifas y comisiones con simulador, límites, parámetros.
 10. Seguridad: usuarios, roles, sesiones, registro de auditoría.

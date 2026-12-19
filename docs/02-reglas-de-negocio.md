@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Ver operaciones e informes | Sí | Sí | Sí | Sí |
 | Anular operaciones, asignar y autorizar devoluciones de efectivo, y llevar incidencias | Sí | Sí | No | No |
-| Registrar, anular y rechazar recargas de masters, y tomar, confirmar, revisar, aprobar o rechazar reembolsos | Sí | No | Sí | No |
+| Registrar, anular y rechazar recargas de masters, y tomar, confirmar, revisar, aprobar o rechazar reembolsos. Devolver fondos a un master de baja | Sí | No | Sí | No |
 | Reasignar un reembolso en proceso | Sí | No | No | No |
 | Crear y editar masters: límite, bloqueo, teléfono y cuenta bancaria. Recoger su comisión. Liquidarlos y darlos de baja | Sí | Sí | No | No |
 | Puntos de venta: bloquear por encima del master, dar de baja y cambiar su teléfono de acceso | Sí | Sí | No | No |
@@ -40,6 +40,7 @@ Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces
 | Devolver la comisión de un envío | `operaciones.anular` | `operaciones.anular` |
 | Resolver una incidencia a favor del remitente (quien pide es quien la abrió) | `operaciones.anular` | `operaciones.anular` |
 | Registrar una transferencia devuelta por el banco | `banco.operar` | `banco.verificar` |
+| Devolver fondos a un master de baja | `masters.recargar` | `masters.recargar` |
 | Terminar antes de tiempo una espera tras recuperar el acceso | `esperas.levantar` | `esperas.levantar` |
 | Cambiar un parámetro protegido (ver «Límites iniciales») | `configuracion.cambiar` | `configuracion.cambiar` |
 | Empezar la liquidación de un master | `masters.gestionar` | `masters.gestionar` |
@@ -150,7 +151,7 @@ Un **master** tiene nombre, titular, teléfono de acceso, límite de puntos de v
 - Un punto de venta no tiene tipo propio: es el de su master.
 - El tipo se fija en la operación, con la versión de tarifa: el de quien envía, al crearla; el de quien paga, al pagarla.
 - **Master de la empresa.** Hay uno, de tipo `interno`, creado por el comando del servidor. De él cuelgan las agencias propias. Lo gestiona la central y funciona como los demás, salvo que es el único que recibe saldo de la tesorería y no se puede dar de baja.
-- Nadie recibe saldo adelantado: no hay deudas de masters con Send.
+- Nadie recibe saldo adelantado. Un master solo puede deber a Send lo que este adelantó en una incidencia, y queda como reclamación, fuera del libro.
 
 **Dinero del master**
 
@@ -172,7 +173,7 @@ activa o bloqueada ──> en_liquidacion ──> desactivada (definitiva)
 1. **Empezar.** Dos personas, con motivo y sesión reforzada. No es posible si alguna agencia de su red tiene devoluciones de efectivo pendientes: antes se entregan o se asignan a otra. El master deja de entrar y de operar, y toda su red queda bloqueada. Se anulan sus recargas a puntos de venta sin aceptar, que no habían movido dinero. Sus envíos pendientes se siguen cobrando en otras agencias.
 2. **Concentrar.** La central, con motivo, lleva todo al saldo del master: abona las recargas bancarias ya verificadas, que él ya no puede aceptar; retira el saldo de cada punto de venta; recoge las comisiones, y pasa la comisión del master a su saldo. Nunca toca las devoluciones pendientes ni lo apartado por incidencias. Se puede repetir si después entra algo más.
 3. **Devolver.** La central pide el reembolso de todo el saldo a su cuenta bancaria registrada. Sigue el proceso normal, con justificante y verificación bancaria, y no lo puede tomar quien lo pidió. Sin cuenta registrada, antes hay que registrarla. Si la cuenta se registró o cambió hace menos de 30 días (`liquidacion_cuenta_reciente_dias`), no se puede tomar hasta 72 horas después de pedirlo (`liquidacion_espera_horas`). Se vuelve a calcular si la cuenta cambia.
-4. **Baja definitiva.** Dos personas. Solo con todas sus cuentas y las de sus agencias a cero, sin envíos de su red, devoluciones, incidencias, recargas ni reembolsos pendientes, y con **todas las transferencias que se le hicieron conciliadas**. Una devuelta por el banco cuenta como resuelta cuando su importe ya volvió al master y se transfirió de nuevo. Se comprueba al pedirla y otra vez al confirmarla.
+4. **Baja definitiva.** Dos personas. Solo con todas sus cuentas y las de sus agencias a cero, sin envíos de su red, devoluciones, incidencias, recargas ni reembolsos pendientes, y con **todas las transferencias que se le hicieron conciliadas**. Una devuelta por el banco cuenta como resuelta cuando su importe ya volvió al master y se transfirió de nuevo. Se comprueba al pedirla y otra vez al confirmarla. Después aún puede abrirse una incidencia o llegar una transferencia devuelta: no reactivan al master. Ver «Incidencia» y «Transferencia devuelta».
 
 **Avisos al master por SMS:** al pedir la liquidación, al confirmarla y al pedir el reembolso.
 
@@ -181,7 +182,7 @@ activa o bloqueada ──> en_liquidacion ──> desactivada (definitiva)
 ## Operaciones
 Con clientes: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`.
 De la red: `recarga_master`, `recarga_interna`, `recarga_agente`, `retirada_agente`, `recogida_comision`, `comision_a_saldo`, `reembolso_master`, `comision_efectivo`.
-De la central: `reinversion`, `aportacion_capital`, `devolucion_capital`, `retirada_ganancias`, `pago_iva`.
+De la central: `reinversion`, `aportacion_capital`, `devolucion_capital`, `retirada_ganancias`, `pago_iva`, `devolucion_fondos`.
 
 Estados de un envío, recarga o retiro. Una recarga a un punto de venta usa los mismos, y `pagada` se muestra como `aceptada`. Los demás se describen en su apartado:
 
@@ -195,6 +196,7 @@ Un estado final no cambia nunca. Las transiciones se hacen con una condición so
 
 ### Envío en agencia
 1. El agente registra remitente (teléfono, nombre, documento), destinatario (teléfono, nombre, ciudad) e importe.
+   - **El teléfono del remitente no puede ser el de acceso de ningún punto de venta, master ni miembro de la central**, en cualquier estado de su cuenta. Se responde `TELEFONO_NO_VALIDO`, sin decir de quién es. Así, el código SMS para anular no llega a quien trabaja en Send. Vale también cuando esa persona envía dinero propio: debe dar otro número.
 2. Paga el cliente en efectivo: importe + comisión.
 3. Requisitos: agencia activa, producto activo, caja abierta, saldo del agente ≥ importe + comisión, PIN correcto.
 4. Se genera una **referencia** pública y un **código de cobro** secreto.
@@ -277,15 +279,22 @@ Toda operación con el banco la comprueba **otra persona**, con `banco.verificar
 La segunda persona que confirmó una aportación o una salida puede ser quien la verifique. Quien la pidió, no.
 
 ### Transferencia devuelta
-Cuando el banco devuelve una salida ya transferida, sea cual sea: reembolso, cobro de comisión, retirada de ganancias, pago de IVA o devolución de capital.
+Cuando el banco devuelve una salida ya transferida, sea cual sea: reembolso, cobro de comisión, retirada de ganancias, pago de IVA, devolución de capital o devolución de fondos.
 
 1. Una persona la registra, con el número y la fecha del abono, motivo y justificante. El importe debe ser el mismo de la salida. No mueve dinero.
 2. Otra lo ve en el banco y lo confirma, o lo rechaza con motivo. Sin confirmar, caduca a las 72 horas.
-3. Al confirmarlo, el importe vuelve a la cuenta de la que salió: el saldo o la comisión del master, las ganancias, el IVA o la tesorería.
+3. Al confirmarlo, el importe vuelve a la cuenta de la que salió: el saldo o la comisión del master, las ganancias, el IVA, la tesorería o los fondos por devolver.
 
 - Vale para una salida `por_verificar`, `conciliada` o `no_encontrada`, una sola vez. La salida queda `devuelta` y no cambia más. El reembolso sigue `aprobado`: para pagarlo hace falta otro.
 - Si el master está en liquidación, sigue en ese estado: se concentra si hace falta y se pide otro reembolso.
-- Si el master ya está de baja definitiva, no se puede registrar: se responde `ESTADO_NO_VALIDO` y se crea una alerta grave. Pendiente en P21.
+- Si el master ya está de baja definitiva, sigue de baja y el importe va a `fondos_por_devolver`.
+
+**Fondos por devolver.** Es dinero del titular, no de Send: nunca pasa a ganancias, tesorería, otro master ni otra cuenta, y no compensa una reclamación.
+1. Se registra una cuenta bancaria nueva, posterior a la devolución, distinta de la que falló y a nombre del mismo titular. Con dos personas, como cualquier otra.
+2. Una persona pide la salida, siempre de todo el saldo, que queda apartado. Es una «Salida bancaria»: otra la confirma antes de transferir, sea cual sea el importe; quien la pidió transfiere con su justificante, y otra persona la concilia.
+3. Con una salida sin terminar no se puede cambiar la cuenta bancaria ni pedir otra.
+
+Mientras quede saldo, o una salida sin transferir, hay una alerta grave que no se puede cerrar a mano. Si el banco devuelve también esa salida, el importe vuelve a `fondos_por_devolver`.
 
 ### Reembolso de un master
 El master cambia saldo o comisión recogida por una **transferencia bancaria**. Es también la forma de «cobrar la comisión en efectivo». Los puntos de venta no piden reembolsos. No se paga en efectivo ni por otro medio.
@@ -361,15 +370,26 @@ Vale para los envíos en agencia. En la app el dinero vuelve al monedero al mome
 - El error no dice si falló el código de cobro o el documento. Cada intento cuenta: tras 5 fallos en la misma operación, solo la central.
 - **Tope sin SMS, por agencia:** 3 al día y 300.000 XAF (provisionales, `sin_sms_por_dia` y `sin_sms_importe_dia`). Anulaciones y entregas cuentan juntas, por día civil. Por encima, `LIMITE_SUPERADO`: la anulación la hace la central, y la entrega la autoriza la central una a una.
 - Cada una aparece en el informe de efectivo devuelto. Desde la segunda en 7 días en la misma agencia, crea una alerta (provisional).
+- Si un mismo teléfono de remitente aparece en 3 o más anulaciones de la misma agencia en 30 días (`alerta_telefono_anulaciones`, `alerta_telefono_dias`), se crea una alerta. Cuentan los envíos creados en esa agencia, los anule quien los anule y con cualquier prueba.
 
 **Aviso.** Tras toda anulación o entrega, el remitente recibe un SMS con el importe devuelto y el teléfono de soporte. Si no se puede enviar, se reintenta, y el informe lo muestra como `fallido`.
 
 **Incidencia.** Si el remitente reclama que no recibió el dinero:
-1. La central la abre, con motivo y sesión reforzada, en los 30 días siguientes (provisional). El importe sale del saldo de la agencia y queda apartado. Si no alcanza, se aparta lo que haya.
-2. **A favor del remitente:** lo decide otra persona. Lo apartado pasa a una devolución pendiente en una agencia del master de la empresa, distinta de la reclamada. Si aún falta dinero, se vuelve a intentar apartarlo del saldo de la agencia; si no alcanza, `SALDO_INSUFICIENTE` y sigue abierta.
-3. **A favor de la agencia:** recupera lo apartado. Lo puede decidir quien la abrió.
+1. La central la abre, con motivo y sesión reforzada, en los 30 días siguientes. También si el master está bloqueado, en liquidación o de baja. El importe reclamado queda apartado.
+2. **A favor del remitente:** lo decide otra persona. Se crea una devolución pendiente por **todo el importe** en una agencia del master de la empresa, distinta de la reclamada. El cliente no espera por falta de saldo.
+3. **A favor de la agencia:** lo apartado vuelve a las cuentas de las que salió. Lo puede decidir quien la abrió.
 
-Una sola incidencia por anulación o entrega. Si el master de la agencia ya está de baja, no se puede abrir, porque sus cuentas están a cero: `ESTADO_NO_VALIDO`. Pendiente en P22.
+**Quién paga,** en este orden y hasta donde alcance cada uno:
+1. El saldo de la agencia.
+2. La comisión de su master: primero la que está por recoger en esa agencia y después la recogida.
+3. El saldo de su master.
+4. Send, desde sus ganancias, que pueden quedar en negativo.
+
+Los tres primeros se apartan al abrirla, para que no se retiren mientras se decide, y se vuelve a intentar completar al resolverla. Send solo pone dinero al resolverla a favor del remitente. Si el master está de baja, sus cuentas están a cero y paga Send.
+
+**Reclamación.** Lo que adelanta Send crea una alerta y queda como reclamación contra ese master en un informe. No mueve dinero ni se cobra sola. Cómo se cobra está pendiente en P25.
+
+Una sola incidencia por anulación o entrega. Una abierta impide la baja definitiva del master.
 
 ## Comisiones
 Valores iniciales: `config/comisiones-iniciales.json`. Casos de prueba: `config/casos-comisiones.json`.
@@ -430,6 +450,7 @@ Al pagar se usan los porcentajes de la versión guardada en la operación.
 | Cuenta bancaria reciente en una liquidación, y su espera | 30 días y 72 horas · protegido |
 | Pedir «devolver comisión» o abrir una incidencia | 30 días · protegido |
 | Plazo para conciliar una salida bancaria | 3 días |
+| Anulaciones con el mismo teléfono de remitente en una agencia, para avisar | 3 en 30 días |
 
 **Protegido:** cambiarlo, en cualquier sentido, es una acción de dos personas. Son los topes y plazos que deciden cuándo interviene otra persona o la central.
 
@@ -449,4 +470,4 @@ Son configurables. Los topes legales están pendientes de confirmar.
 - Nunca se envían contraseñas ni PIN.
 
 ## Alertas
-Saldo bajo de un punto de venta o de un master, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso o bloqueado por un cambio de cuenta bancaria, uso del comando del servidor, operación que no aparece en el banco, salida sin conciliar en plazo, justificante repetido, devolución de comisión que Send tuvo que completar, anulaciones o entregas sin SMS repetidas en una agencia, transferencia devuelta a un master de baja, y acción de dos personas aprobada o intentada con una relación reciente.
+Saldo bajo de un punto de venta o de un master, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso o bloqueado por un cambio de cuenta bancaria, uso del comando del servidor, operación que no aparece en el banco, salida sin conciliar en plazo, justificante repetido, devolución de comisión que Send tuvo que completar, anulaciones o entregas sin SMS repetidas en una agencia, un mismo teléfono de remitente en 3 o más anulaciones de la misma agencia en 30 días, incidencia que Send tuvo que cubrir, fondos por devolver a un master de baja (grave mientras queden), y acción de dos personas aprobada o intentada con una relación reciente.

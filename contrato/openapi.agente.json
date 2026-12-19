@@ -1164,7 +1164,7 @@
   "/agencia/envios": {
    "post": {
     "operationId": "crearEnvioAgencia",
-    "summary": "Envío en efectivo. Durante una espera, hasta el tope de Yo.espera",
+    "summary": "Envío en efectivo. Durante una espera, hasta el tope de Yo.espera. TELEFONO_NO_VALIDO si el teléfono del remitente no se admite: hay que usar otro suyo",
     "tags": [
      "agencia"
     ],
@@ -1269,6 +1269,7 @@
      "PRODUCTO_INACTIVO",
      "ESTADO_NO_VALIDO",
      "SALIDA_EN_ESPERA",
+     "TELEFONO_NO_VALIDO",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -2456,7 +2457,8 @@
      "aportacion_capital",
      "devolucion_capital",
      "retirada_ganancias",
-     "pago_iva"
+     "pago_iva",
+     "devolucion_fondos"
     ]
    },
    "Rol": {
@@ -2554,6 +2556,7 @@
      "CUENTA_BLOQUEADA",
      "CUENTA_SIN_VERIFICAR",
      "TELEFONO_EN_USO",
+     "TELEFONO_NO_VALIDO",
      "CODIGO_SMS",
      "PRUEBA_NO_VALIDA",
      "SALIDA_EN_ESPERA",

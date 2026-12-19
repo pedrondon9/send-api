@@ -118,7 +118,9 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 ## Efectivo devuelto por una agencia
 El agente conoce el código de cobro, porque lo imprime. Por eso solo vale para anular si el SMS no llega, con el documento del remitente, un comprobante firmado y un tope diario. Las entregas de devoluciones sin SMS siguen la misma regla.
 
-**Riesgo que queda.** Dentro de ese tope, un agente que espere un minuto puede anular o entregar sin el remitente. También puede haber escrito su propio teléfono al crear el envío. Se detecta con el informe, la alerta por repetición, el comprobante que falta y la reclamación del remitente. La pérdida la cubre el saldo de la agencia.
+**Riesgo que queda.** Dentro de ese tope, un agente que espere un minuto puede anular o entregar sin el remitente. No puede escribir como teléfono del remitente el de acceso de nadie de Send, pero sí otro número suyo o de un conocido. Se detecta con la alerta por teléfono repetido, el informe, la alerta por anulaciones sin SMS, el comprobante que falta y la reclamación del remitente. La pérdida la cubren la agencia y su master, y Send solo si no alcanza.
+
+`TELEFONO_NO_VALIDO` permite a un agente saber que un número es de alguien de Send, pero no de quién. Solo se responde después de comprobar el PIN, y cada caso se audita.
 
 ## Abuso del registro
 - Solo prefijos de Guinea Ecuatorial.
@@ -143,4 +145,4 @@ El agente conoce el código de cobro, porque lo imprime. Por eso solo vale para 
 - **Todas las claves del sistema anterior (Twilio, MongoDB, proveedor internacional, token) se dan por comprometidas y se revocan.**
 
 ## Auditoría
-Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, comando del servidor, masters, recogidas de comisión, recargas y retiradas en una red, tesorería, justificantes (subir, añadir y descargar), verificaciones bancarias, transferencias devueltas, liquidaciones y bajas, esperas, devoluciones de efectivo y su prueba, incidencias, parámetros, bloqueos, tarifas, productos, roles y exportaciones.
+Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, comando del servidor, masters, recogidas de comisión, recargas y retiradas en una red, tesorería, justificantes (subir, añadir y descargar), verificaciones bancarias, transferencias devueltas, liquidaciones y bajas, esperas, devoluciones de efectivo y su prueba, incidencias y reclamaciones, fondos por devolver, parámetros, bloqueos, tarifas, productos, roles y exportaciones.
