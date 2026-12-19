@@ -18,6 +18,7 @@ Acceso del personal de la central, de los masters y de los agentes, con permisos
 9. Gestión de usuarios y roles según `docs/02`, con bloqueo, desbloqueo y baja. Alta de masters por la central y de puntos de venta por su master, con límite, y bloqueo en cascada.
 10. Peticiones con dos personas: cambio de teléfono de acceso, alta y ascenso de superadmin, y restablecimiento de un superadmin. Con rechazo, caducidad, la regla de los 30 días en una sola función, una entrada de auditoría con ambas personas, alertas y el informe de aprobaciones. La fase 09 usa la misma función para las tarifas, las cuentas bancarias y los reembolsos grandes.
 11. Interfaz `ProveedorSms` con la implementación **simulada**, que guarda mensajes consultables **solo** en local y ensayo. `mensaje_salida` se escribe en la misma transacción que el hecho y la envía el trabajador.
+    `pg-boss` crea sus propias tablas, y el usuario de la aplicación no puede: créalas en el paso de migración, dale solo los permisos que necesite y arranca `pg-boss` sin que migre.
 12. Plantillas de SMS de esta fase: activación, segundo factor del agente, recuperación, cambio de teléfono, cuenta bloqueada por fallos y código de recuperación usado.
 13. Códigos de verificación y límites de envío por teléfono, IP y día.
 

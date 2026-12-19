@@ -107,4 +107,5 @@ Están en `contrato/openapi.json`, con 237 operaciones. Extensiones propias:
 - **Código de cobro en espera:** `OperacionClienteDetalle.codigo` es `null` en los envíos pendientes mientras `Yo.espera` no sea `null`.
 - **Cliente bloqueado:** `CUENTA_BLOQUEADA` al buscar o confirmar un retiro o una recarga suyos. Rutas para retener un envío y quitar la retención, con `operaciones.anular`.
 - **Importes mínimos** en recargas, retiros y reembolsos, y ningún importe de 0 en una entrada de dinero.
+- **Códigos de error nuevos:** `NO_DISPONIBLE` 503 y `CUERPO_DEMASIADO_GRANDE` 413, en `CodigoError` (decisión 60). El código ya los usa.
 - **Errores que faltan en `x-errores`:** `PRODUCTO_INACTIVO` al pagar un cobro y al confirmar en el monedero, y código equivocado en `acceso/totp/confirmar` y `yo/telefono/confirmar`.

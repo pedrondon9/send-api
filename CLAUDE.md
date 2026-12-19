@@ -47,10 +47,15 @@ No añadas código de las aplicaciones aquí, ni supongas cómo son sus pantalla
 - Textos de SMS y errores en archivos de idioma.
 
 ## Comprobaciones antes de dar algo por terminado
-Los comandos exactos se fijan en la fase 01 y se anotan aquí:
 - `pnpm comprobar` — formato, tipos, lint y pruebas unitarias
-- `pnpm prueba:integracion` — pruebas con PostgreSQL real
-- `pnpm contrato:comprobar` — lo exportado coincide y no rompe la versión publicada
-- `pnpm libro:verificar` — suma cero y saldos contra asientos
+- `pnpm prueba:integracion` — pruebas con PostgreSQL real. Necesita Docker; crea sus propias bases
+- `pnpm contrato:comprobar` — **desde la fase 03**: lo exportado coincide y no rompe la versión publicada
+- `pnpm libro:verificar` — **desde la fase 04**: suma cero y saldos contra asientos
+
+Otros comandos: `pnpm formato`, `pnpm compilar`, `pnpm base:local`, `pnpm migrar`, `pnpm migracion:nueva --name <nombre>`, `pnpm dev` y `pnpm dev:trabajador`. Node está en `.node-version`.
+
+- Pruebas unitarias: `*.prueba.ts` junto al código o en `pruebas/unitarias`. Con base: `pruebas/integracion`.
+- En los constructores de NestJS, usa siempre `@Inject(...)`: no se generan metadatos de tipos.
+- Para mover dinero, `BaseDeDatos.transaccion`, nunca `db.transaction` de Drizzle (`docs/03`).
 
 Las pruebas de dinero y concurrencia usan PostgreSQL real, nunca una base simulada.

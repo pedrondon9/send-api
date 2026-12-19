@@ -9,6 +9,7 @@ La fase 00 no admite más preguntas. Una duda nueva se añade aquí con la fase 
 
 | Duda | Fase | Mientras tanto |
 |---|---|---|
+| ¿Qué código de error llevan las rutas aún sin negocio? Deben responder 501 con el formato común, pero `CodigoError` no tiene ninguno para ese estado | 03 | Ninguno: aún no hay rutas así |
 | ¿Son correctos 60 segundos para recuperar una clave de idempotencia abandonada? (M15) | 04 | 60 segundos |
 | ¿Son correctas 72 horas para confirmar una petición de dos personas? (M15) | 05 | 72 horas |
 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | 06 | Sí |

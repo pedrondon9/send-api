@@ -60,6 +60,9 @@
 56. Mientras un cliente está bloqueado no se confirma ninguna de sus recargas, tampoco las pedidas antes: siguen pendientes y caducan como siempre. Amplía la 53 (Pedro, 2026-12-19).
 57. Confirmadas todas las interpretaciones de `docs/revision-inicial.md`. La fase 00 queda cerrada definitivamente: las dudas nuevas se anotan allí con su fase y se preguntan al llegar a ella (Pedro, 2026-12-19).
 58. La base de datos de ensayo y producción es un PostgreSQL externo, con TLS verificado y acceso solo desde la IP del servidor de la API. El local y el de las pruebas siguen en Docker (Pedro, 2026-12-19).
+59. La base debe ser PostgreSQL 17 o posterior, por `transaction_timeout`; la 18 en local y pruebas. Una transacción dura como mucho `BD_ESPERA_TRANSACCION_MS`, 30 segundos, y la API no arranca si llega a 60, el plazo para recuperar una clave de idempotencia (Pedro, 2026-12-19).
+60. Dos códigos de error nuevos: `NO_DISPONIBLE` 503, si la base no responde a tiempo, y `CUERPO_DEMASIADO_GRANDE` 413. La fase 03 los añade al contrato (Pedro, 2026-12-19).
+61. `/listo` usa una conexión propia y no falla si la base tiene migraciones más nuevas. La API arranca aunque la base esté caída. Las URL de base solo admiten el parámetro `sslmode` (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
@@ -86,6 +89,6 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P19 | ¿Desde qué importe confirma otra persona una recarga de la tesorería? | 5.000.000 XAF | Fase 09 |
 | P20 | ¿Plazo para conciliar una salida bancaria? | 3 días | Fase 09 |
 | P24 | ¿Son correctos los valores de anulaciones y entregas sin SMS? | 3 al día y 300.000 XAF, contando ambas juntas; alerta desde la segunda en 7 días | Fase 07 |
-| P27 | ¿Qué proveedor y en qué ubicación para la base de datos? Antes hay que comprobar, con asesoría legal, si la normativa BEAC/COBAC exige que los datos estén en la región | Ninguno elegido. Cualquier PostgreSQL que cumpla `docs/03` | Fase 11, antes de guardar datos reales |
+| P27 | ¿Qué proveedor y en qué ubicación para la base de datos? Antes hay que comprobar, con asesoría legal, si la normativa BEAC/COBAC exige que los datos estén en la región | Ninguno elegido. Requisitos: PostgreSQL 17 o posterior (decisión 59), TLS con `verify-full` y lo demás de `docs/03`. Si pone un intermediario de conexiones, como PgBouncer, comprobar que respeta los tiempos de espera | Fase 11, antes de guardar datos reales |
 
 Al cerrar una, muévela arriba con fecha y autor, y actualiza el documento afectado en el mismo commit.
