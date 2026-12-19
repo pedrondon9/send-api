@@ -150,6 +150,16 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 - Conservación de operaciones e identificación: 10 años como valor provisional, pendiente de asesoría legal.
 - Datos reales nunca en local ni en ensayo.
 
+## Base de datos externa
+Los datos viajan por la red y los guarda un servidor que no es el de la API.
+- **Requisito de despliegue:** la base solo acepta conexiones desde la IP del servidor de la API. Las migraciones salen de ese mismo servidor. Se comprueba desde otra IP antes de abrir.
+- TLS con `sslmode=verify-full`. Sin él, en ensayo y producción no arranca nada.
+- Usuario de la aplicación sin permisos de esquema. Las credenciales de migración no llegan a `api` ni a `trabajador`.
+- Las URL de conexión llevan contraseña: nunca en registros ni errores.
+- El disco y las copias de la base van cifrados. Las claves de cifrado de datos nunca se guardan en ella.
+
+**Riesgo que queda.** Quien administra la base, también el proveedor, puede leer lo que no va cifrado por la API, como nombres, teléfonos e importes, y saltarse las restricciones. `libro:verificar` detecta descuadres, no toda manipulación. Dónde pueden estar los datos está pendiente en P27.
+
 ## Secretos
 - Variables de entorno o gestor de secretos. `.env` fuera de git y fuera del alcance de Claude Code.
 - Ninguna respuesta de la API contiene secretos ni configuración interna.

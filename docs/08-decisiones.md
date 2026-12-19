@@ -59,6 +59,7 @@
 55. Los fondos por devolver siguen la regla de las salidas de Send: transfiere quien confirma y concilia una tercera persona. Amplía la 37 y la 48 (Pedro, 2026-12-19).
 56. Mientras un cliente está bloqueado no se confirma ninguna de sus recargas, tampoco las pedidas antes: siguen pendientes y caducan como siempre. Amplía la 53 (Pedro, 2026-12-19).
 57. Confirmadas todas las interpretaciones de `docs/revision-inicial.md`. La fase 00 queda cerrada definitivamente: las dudas nuevas se anotan allí con su fase y se preguntan al llegar a ella (Pedro, 2026-12-19).
+58. La base de datos de ensayo y producción es un PostgreSQL externo, con TLS verificado y acceso solo desde la IP del servidor de la API. El local y el de las pruebas siguen en Docker (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
@@ -77,7 +78,7 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P11 | ¿Recibo o factura fiscal? | Recibo | Contable |
 | P12 | ¿Se conservan datos del sistema anterior? | No | Fase 11 |
 | P13 | ¿Proveedor de SMS y precio real? | Twilio tras una interfaz; simulado fuera de producción | Fase 06 |
-| P14 | ¿Dónde se aloja? | VPS con Docker Compose | Fase 11 |
+| P14 | ¿Dónde se aloja? | VPS con Docker Compose para `api` y `trabajador`. La base, en P27 | Fase 11 |
 | P15 | ¿Impresoras de las agencias? | Impresión del navegador a 80 mm | Apps |
 | P16 | ¿Segundo idioma? | Francés | Apps |
 | P17 | ¿Límites por IP, duración de un dispositivo reconocido y cuándo vuelve el bloqueo a 15 minutos? | Los de `docs/06`: 30 fallos por IP, 90 días y 24 horas sin fallos | Fase 05 |
@@ -85,5 +86,6 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P19 | ¿Desde qué importe confirma otra persona una recarga de la tesorería? | 5.000.000 XAF | Fase 09 |
 | P20 | ¿Plazo para conciliar una salida bancaria? | 3 días | Fase 09 |
 | P24 | ¿Son correctos los valores de anulaciones y entregas sin SMS? | 3 al día y 300.000 XAF, contando ambas juntas; alerta desde la segunda en 7 días | Fase 07 |
+| P27 | ¿Qué proveedor y en qué ubicación para la base de datos? Antes hay que comprobar, con asesoría legal, si la normativa BEAC/COBAC exige que los datos estén en la región | Ninguno elegido. Cualquier PostgreSQL que cumpla `docs/03` | Fase 11, antes de guardar datos reales |
 
 Al cerrar una, muévela arriba con fecha y autor, y actualiza el documento afectado en el mismo commit.

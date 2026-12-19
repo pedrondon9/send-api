@@ -6,7 +6,7 @@
 |---|---|---|
 | Lenguaje | TypeScript estricto | Tipos en todo el recorrido |
 | API | NestJS | Módulos, guardas de permisos y validación |
-| Base de datos | PostgreSQL | Transacciones, bloqueos y restricciones |
+| Base de datos | PostgreSQL. En ensayo y producción, externo al servidor de la API | Transacciones, bloqueos y restricciones |
 | Acceso a datos | Drizzle, con SQL directo donde convenga | Control de `FOR UPDATE` y de las migraciones |
 | Trabajos | Tabla de salida + `pg-boss` | Sin otro servicio que mantener |
 | Validación y contrato | Zod, exportado a OpenAPI 3.1 | Una sola fuente |
@@ -76,13 +76,29 @@ Para saber qué master o agencia bloquear se lee antes la operación sin bloqueo
 La huella incluye método, ruta y cuerpo (de un archivo, su SHA-256), y excluye PIN, contraseñas y códigos. Las claves se recuerdan 24 horas desde que se completan. Una fila caducada se trata como inexistente aunque la limpieza aún no la haya borrado.
 
 ## Despliegue
-- Servicios de este repositorio: `api`, `trabajador` y `postgres`. PostgreSQL nunca se publica a internet.
+- Servicios de este repositorio: `api` y `trabajador`. El Compose de producción no incluye PostgreSQL. Ver «Base de datos externa».
 - Cada aplicación tiene su imagen y su dominio, y pasa `/api` a esta API. Las cookies son de ese dominio.
 - La API confía en la IP que envían esos servidores, y solo en ellos.
 - Entornos: local, ensayo y producción, con bases y claves distintas.
-- Migraciones como paso explícito, antes de arrancar la versión nueva, y compatibles con la versión anterior.
+- Migraciones como paso explícito contra la base externa, con el usuario de migración, antes de arrancar la versión nueva, y compatibles con la versión anterior.
 - Justificantes en un volumen privado y cifrado de este servidor, accesible solo para `api`. Nunca en un servicio externo ni en una carpeta pública. Forman parte de las copias y del ensayo de restauración.
-- Copia diaria cifrada fuera del servidor y archivado continuo (WAL). Restauración ensayada.
+- Base de datos: copia diaria cifrada y recuperación a un momento concreto (WAL), guardadas fuera del servidor de la base. Quién las hace depende del proveedor (P27) y se documenta en la fase 11. Los justificantes se copian aparte, porque están en el servidor de la API. Restauración ensayada de ambos.
+
+### Base de datos externa
+La API y el trabajador se conectan a un PostgreSQL externo: un servicio gestionado o un servidor aparte.
+
+| | Local y pruebas | Ensayo y producción |
+|---|---|---|
+| PostgreSQL | Docker Compose y Testcontainers | Externo |
+| TLS | No hace falta | Obligatorio, `sslmode=verify-full` |
+
+- **Dos usuarios:** `BD_URL_MIGRACION` migra; `BD_URL_APLICACION` no tiene permisos de esquema. La de migración solo se entrega al paso de migración, nunca a `api` ni a `trabajador`.
+- **TLS:** se verifican el certificado y el nombre del servidor. La CA se indica en `BD_CA_ARCHIVO`; si falta, se usan las del sistema. Con `ENTORNO` `ensayo` o `produccion`, si la URL no lleva `sslmode=verify-full`, ni la API, ni el trabajador, ni las migraciones arrancan, y el error lo dice sin mostrar la URL.
+- **Pool:** máximo por proceso configurable. La suma de todos los procesos debe caber en el límite de conexiones del proveedor.
+- **Tiempos de espera** configurables: para conectar, por consulta, para obtener un bloqueo y para una transacción abierta sin actividad. Una transacción de dinero termina siempre antes del plazo para recuperar una clave de idempotencia abandonada.
+- **Si se corta la conexión al confirmar,** la API no sabe si la transacción se guardó. Responde 5xx y no la repite por su cuenta: el cliente reenvía con la misma clave. Por eso, la clave solo se libera si la base confirma que sigue `en_curso` con ese intento.
+- `/listo` consulta la base con un tiempo de espera corto y falla si no responde o faltan migraciones. `/salud` no depende de la base.
+- **Las pruebas automáticas nunca usan la base externa:** crean la suya e ignoran `BD_URL_APLICACION` y `BD_URL_MIGRACION`.
 
 ## Observabilidad
 Registros JSON con id de petición y sin datos sensibles. `/salud` (proceso) y `/listo` (base y migraciones). Métricas de errores, latencia, cola de SMS y diferencia del libro.
