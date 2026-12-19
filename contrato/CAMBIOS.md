@@ -1,6 +1,6 @@
 # Cambios del contrato
 
-## 1.0.0-borrador.8
+## 1.0.0-borrador.9
 Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 
 **Qué archivo copiar, sin editarlo**
@@ -22,7 +22,10 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | Agente | Desaparecen `POST /agencia/comisiones/cobrar` y `POST /agencia/reembolsos` | Quitar las pantallas: la comisión es de su master |
 | Agente | En `ResumenAgencia`, `comisionDisponible` pasa a `comisionPorRecoger` | Mostrarla solo como información |
 | Agente | `Yo.agencia.tipo` desaparece. El tipo está en `ResumenAgencia.master` | Leerlo de ahí |
-| Agente | Anular un envío devuelve al cliente solo el importe | Mostrar `devolucion` como efectivo a entregar |
+| Cliente y Agente | `POST /yo/pin` exige `pinActual` si ya hay un PIN | Pedirlo. Si se olvidó: el cliente usa `/yo/pin/recuperar`; el agente, su master |
+| Cliente y Agente | `Yo` añade `espera`. Errores nuevos: `SALIDA_EN_ESPERA` y, en Agente, `PRUEBA_NO_VALIDA` | Mostrar hasta cuándo y cuánto queda |
+| Agente | Anular un envío devuelve al cliente solo el importe, exige `prueba` y responde `AnulacionAgente` | Pedir antes el SMS con `POST /agencia/operaciones/{ref}/anular/codigo`. Mostrar `devolucion` como efectivo a entregar |
+| Agente | `POST /agencia/devoluciones/{id}/confirmar` exige `documento`, `prueba` y `efectivoEntregado`, y responde `EntregaAgente` | Pedir antes el SMS con `POST /agencia/devoluciones/{id}/codigo` |
 | Agente | `TipoOperacion` cambia: salen `reembolso_agente` y `cobro_comision`, y entran los de la red y la central | Tratar `recarga_agente`, `retirada_agente` y `recogida_comision` en los movimientos |
 | Agente | `POST /agencia/recargas/{id}/aceptar` puede responder `SALDO_INSUFICIENTE` | Explicar que su master ya no tiene ese saldo |
 | Agente | `POST /acceso/invitacion/completar` exige `codigo` | Pedir antes el SMS con `POST /acceso/invitacion/codigo` |
@@ -42,6 +45,8 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | Administración | Un reembolso grande necesita la confirmación de otra persona antes de transferir | Usar `POST /admin/reembolsos/{id}/confirmar` |
 | Administración | `POST /admin/reembolsos/{id}/rechazar` exige `sinTransferencia: true` si está `en_proceso` | Pedir una confirmación expresa |
 | Administración | `POST /admin/operaciones/{ref}/anular` devuelve solo el importe, y rechaza recargas, reembolsos y movimientos de la central | Para un error de Send, `POST /admin/operaciones/{ref}/devolver-comision`, que confirma otra persona |
+| Administración | `PATCH /admin/parametros` exige `Idempotency-Key` y responde `parametros` y `cambio` | Si `cambio` no es `null`, mostrar que espera confirmación |
+| Administración | `POST /admin/agencias/{id}/pin/desbloquear` y cambiar `activa` en `PATCH /admin/agencias/{id}` piden segundo factor | Reforzar la sesión |
 | Administración | `POST /acceso/invitacion/completar` exige `codigo` | Igual que en Agente |
 | Administración | Exigen `Idempotency-Key`: `POST /admin/usuarios`, `POST /admin/agencias/{id}/pin/desbloquear`, `POST /admin/reembolsos/{id}/rechazar`, `POST /admin/tarifas` y `proponer`, `aprobar` y `rechazar` de una tarifa | Enviar la clave |
 | Administración | `POST /admin/usuarios` exige `telefonoAcceso`, y `motivo` si el rol es superadmin. Puede devolver `usuario` e `invitacion` en `null`, con un `nombramiento` pendiente | Añadir los campos y mostrar que espera confirmación |
@@ -50,6 +55,59 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | Administración | En `UsuarioCentral`, `segundoFactor` pasa a `segundoFactorActivo`, y `rol` usa `RolCentral` | Cambiar los nombres |
 | Administración | `Invitacion.enlace` puede ser `null`; nuevo `enlaceVisible` | Si es `false`, ofrecer generar otro enlace |
 | Administración | Aprobar una tarifa puede responder `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"` | Explicar que debe hacerlo otra persona |
+
+### Novedades respecto a borrador.8
+
+**Cliente. Rompe si ya usabas borrador.8:**
+- `POST /yo/pin` exige `pinActual` si `Yo.pinCreado` es `true`. Para un PIN olvidado, `/yo/pin/recuperar/codigo` y `/yo/pin/recuperar`.
+- `Yo.espera`: tras recuperar la contraseña, cambiar el PIN olvidado o cambiar el teléfono, no se puede enviar ni retirar durante 24 horas. Esas rutas responden `SALIDA_EN_ESPERA`.
+
+**Punto de venta. Rompe si ya usabas borrador.8:**
+- **PIN:** igual que el cliente, pero si se olvida lo desbloquea su master. Durante la espera se pueden crear envíos hasta `Yo.espera.disponible`; pagar no tiene límite.
+- **Anular, en orden:** `anular/codigo`, que envía un SMS al remitente, y `anular` con `prueba: { "metodo": "sms", "codigo": "…" }`. Desde `alternativaDesde` se acepta también `codigo_cobro` con el documento del remitente. En ese caso llega `comprobante`: imprímelo para que lo firme. El resultado de antes está ahora en `resultado`.
+- **Entregar una devolución:** el mismo orden con `devoluciones/{id}/codigo` y `confirmar`, siempre con el documento. Sin SMS, `prueba: { "metodo": "documento" }`.
+- Sin SMS hay un tope diario por agencia: `LIMITE_SUPERADO`. Indica que contacte con la central.
+- El saldo de una anulación de la central ya no sube al anular, sino al entregar el efectivo.
+
+**Administración. Rompe si ya usabas borrador.8:**
+- `PATCH /admin/parametros` exige clave y responde `{ parametros, cambio }`. `Parametro` añade `dosPersonas`.
+- `POST /admin/operaciones/{ref}/anular` y `devolver-comision` admiten `agenciaDevolucion`, obligatoria si la agencia de origen no está operativa.
+- Devolver la comisión ya no responde `SALDO_INSUFICIENTE` y vale también para envíos anulados en los últimos 30 días. `DevolucionComision` añade `yaAnulado`, `faltaCubierta` y `agenciaDevolucion`.
+- Desbloquear el PIN de una agencia y cambiar `activa` piden segundo factor.
+- **Corrección:** los envíos pendientes **sí impiden** la baja de un master. `Liquidacion` añade `devolucionesPendientes`, `incidenciasAbiertas` y `salidasSinConciliar`.
+- `ReembolsoAdmin` añade `tomableDesde`. `conciliacion` y `OperacionBancaria.estado` añaden `devuelta`.
+- Los topes que exigen otra persona se miden por la suma de 24 horas: usa `confirmacion` y `estado`, no compares importes.
+- `Aprobacion.tipo` añade `parametro`, `transferencia_devuelta`, `levantar_espera` e `incidencia`. Alertas nuevas: `devolucion_sin_codigo` y `transferencia_devuelta`.
+- **Masters:** `POST /yo/pin` exige `pinActual`. Durante una espera, pedir un reembolso o recargar un punto de venta responde `SALIDA_EN_ESPERA`.
+
+| Ruta nueva | Aplicación | Permiso | Clave | Segundo factor |
+|---|---|---|---|---|
+| `POST /yo/pin/recuperar/codigo` | Cliente | `cliente` | No | No |
+| `POST /yo/pin/recuperar` | Cliente | `cliente` | No | No |
+| `GET /admin/esperas` | Administración | `esperas.levantar` | No | No |
+| `POST /admin/esperas/{id}/levantar` | Administración | `esperas.levantar` | Sí | Sí |
+| `POST /admin/esperas/{id}/confirmar` | Administración | `esperas.levantar` | Sí | Sí |
+| `POST /admin/esperas/{id}/rechazar` | Administración | `esperas.levantar` | Sí | No |
+| `POST /agencia/operaciones/{ref}/anular/codigo` | Agente | `agencia` | No | No |
+| `POST /agencia/devoluciones/{id}/codigo` | Agente | `agencia` | No | No |
+| `GET /admin/devoluciones` | Administración | `operaciones.ver` | No | No |
+| `POST /admin/devoluciones/{id}/asignar` | Administración | `operaciones.anular` | Sí | Sí |
+| `POST /admin/devoluciones/{id}/autorizar` | Administración | `operaciones.anular` | Sí | Sí |
+| `GET /admin/informes/efectivo-devuelto` | Administración | `operaciones.ver` | No | No |
+| `GET /admin/incidencias` | Administración | `operaciones.anular` | No | No |
+| `POST /admin/incidencias` | Administración | `operaciones.anular` | Sí | Sí |
+| `POST /admin/incidencias/{id}/resolver` | Administración | `operaciones.anular` | Sí | Sí |
+| `POST /admin/incidencias/{id}/rechazar` | Administración | `operaciones.anular` | Sí | Sí |
+| `GET /admin/transferencias-devueltas` | Administración | `banco.operar` | No | No |
+| `POST /admin/banco/operaciones/{id}/devuelta` | Administración | `banco.operar` | Sí | Sí |
+| `POST /admin/transferencias-devueltas/{id}/confirmar` | Administración | `banco.verificar` | Sí | Sí |
+| `POST /admin/transferencias-devueltas/{id}/rechazar` | Administración | `banco.verificar` | Sí | No |
+| `GET /admin/cambios-parametros` | Administración | `configuracion.cambiar` | No | No |
+| `POST /admin/cambios-parametros/{id}/confirmar` | Administración | `configuracion.cambiar` | Sí | Sí |
+| `POST /admin/cambios-parametros/{id}/rechazar` | Administración | `configuracion.cambiar` | Sí | No |
+
+## 1.0.0-borrador.8
+Sustituido por `borrador.9`, que incluye la tabla completa respecto a `borrador.1`.
 
 ### Novedades respecto a borrador.7
 **Cliente y punto de venta:** no cambia ninguna ruta, campo ni valor de los que usan; solo descripciones.
@@ -80,7 +138,7 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | `POST /admin/bajas-master/{id}/rechazar` | `masters.gestionar` | Sí | No |
 
 ## 1.0.0-borrador.7
-Sustituido por `borrador.8`, que incluye la tabla completa respecto a `borrador.1`.
+Sustituido por `borrador.9`, que incluye la tabla completa respecto a `borrador.1`.
 
 ### Novedades respecto a borrador.6
 

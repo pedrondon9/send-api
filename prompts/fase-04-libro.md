@@ -12,14 +12,16 @@ El único lugar por donde se mueve dinero. **Es la fase más delicada: presenta 
 3. `libro.invertir(tx, asientoId)`: crea el inverso una sola vez. Anular un envío **no** es un inverso: tiene su propio asiento, y otro «devolver comisión».
 4. Funciones con nombre para cada asiento de la tabla de `docs/04`. Nadie compone movimientos a mano fuera de aquí.
 5. Tabla y servicio de idempotencia.
-6. `pnpm libro:verificar` con los doce invariantes de `docs/04`. Los que dependan de tablas futuras se añaden en su fase y quedan anotados en `docs/ESTADO.md`.
+6. `pnpm libro:verificar` con los catorce invariantes de `docs/04`. Los que dependan de tablas futuras se añaden en su fase y quedan anotados en `docs/ESTADO.md`.
 
 ## Pruebas obligatorias, con PostgreSQL real
 - Cada asiento de la tabla, con números, y su inverso.
 - F26 y F27.
 - Cambiar el master de una agencia falla también con SQL directo.
 - Anular un envío después de recoger y cobrar su comisión: cuadra y no falla.
-- Devolver comisión tomando la parte de quien envía de una, dos y las tres cuentas, y sin saldo suficiente: no cambia nada.
+- Devolver comisión tomando la parte de quien envía de una, dos y las tres cuentas, y sin saldo suficiente: Send pone lo que falta.
+- `devoluciones_pendientes` solo llega a la agencia que entrega. Una incidencia, en sus dos finales.
+- Transferencia devuelta a cada cuenta de origen, una sola vez.
 - Cambiar `es_empresa` falla también con SQL directo.
 - F02: una prueba recorre el código y falla si otro módulo escribe en esas tablas.
 - Insertar directamente un asiento descuadrado falla al confirmar.

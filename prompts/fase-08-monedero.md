@@ -21,7 +21,8 @@ Saldo del cliente: recargar, enviar, retirar y anular.
 - Envío y retiro simultáneos con saldo para uno.
 - Anular un envío devuelve solo el importe; anular un retiro, todo.
 - Recarga caducada. Anular mientras la agencia paga.
-- Recarga y retiro con comisión configurada distinta de 0.
+- Recarga y retiro con comisión configurada distinta de 0: la parte del agente sale de la comisión.
+- Durante la espera, ni enviar ni retirar, tampoco pagar un retiro pedido antes. Anular sí.
 - Un cliente no puede ver ni anular lo de otro.
 
 ## Contrato

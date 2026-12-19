@@ -16,7 +16,7 @@ Error:
 { "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo insuficiente", "detalle": {}, "peticion": "id" }
 ```
 
-Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `CODIGO_SMS` 422, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
+Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `CODIGO_SMS` 422, `PRUEBA_NO_VALIDA` 422, `SALIDA_EN_ESPERA` 409, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
 
 ## Idempotencia y respuesta perdida
 No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente reenvía **la misma petición con la misma `Idempotency-Key`**:
@@ -39,22 +39,28 @@ El funcionamiento interno está en `docs/03-arquitectura.md`.
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 201 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 224 operaciones. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
 | `x-apps` | Aplicaciones que la usan: `cliente`, `agente`, `admin` |
-| `x-permiso` | `publica`, `sesion`, `agencia`, `red.…` (solo el rol master, siempre sobre su red) o una clave de permiso de `docs/02` |
+| `x-permiso` | `publica`, `sesion` (cualquier usuario), `cliente` (solo clientes), `agencia`, `red.…` (solo el rol master, siempre sobre su red) o una clave de permiso de `docs/02` |
 | `x-errores` | Errores de negocio que puede devolver |
 
 ## Notas
+- **PIN.** `yo/pin` exige `pinActual` si `Yo.pinCreado` es `true`. Tras un desbloqueo es `false` y se crea uno nuevo. El cliente que lo olvidó usa `yo/pin/recuperar`. `yo/telefono/…` y `yo/pin/recuperar…` son solo del cliente: cualquier otro recibe `SIN_PERMISO`.
+- **Espera.** `Yo.espera` dice hasta cuándo y, en un punto de venta, cuánto puede enviar. `SALIDA_EN_ESPERA` lleva `detalle.hasta` y `detalle.disponible`. La central la termina en `admin/esperas/{id}/levantar`, y otra persona lo confirma.
+- **Prueba del remitente.** `anular/codigo` y `devoluciones/{id}/codigo` son siempre el primer paso. `alternativaDesde` dice desde cuándo se acepta la prueba sin SMS; antes, `ESTADO_NO_VALIDO` con `detalle.motivo = "pedir_sms"`. Si el SMS falla, se adelanta: la app lo ve al consultar la operación o la lista de devoluciones. Un código SMS equivocado responde `CODIGO_SMS`; un documento o código de cobro que no coincide, `PRUEBA_NO_VALIDA`, sin decir cuál. `comprobante` llega solo si hay que imprimirlo y firmarlo.
+- **Devoluciones de efectivo.** Una anulación de la central crea una. `agenciaDevolucion` es obligatoria si la agencia de origen no está operativa: si falta, `VALIDACION` con `detalle.motivo = "agencia_devolucion"`. `admin/devoluciones` las lista, `asignar` cambia la agencia y `autorizar` permite una entrega sin SMS por encima del tope.
+- **Parámetros.** Si algún cambio toca uno con `dosPersonas`, no se aplica ninguno hasta confirmarlo en `admin/cambios-parametros`.
+- **Transferencia devuelta.** Se registra en `admin/banco/operaciones/{id}/devuelta` y se confirma en `admin/transferencias-devueltas`.
 - **Masters.** Sus rutas empiezan por `/master` y van en la app de administración. El master sale de la sesión; un id de otra red responde `NO_ENCONTRADO`. Entra con teléfono, contraseña y SMS, sin TOTP ni sesión reforzada: confirma con su PIN.
 - El tipo de un master no se envía nunca: la API lo deduce. Un punto de venta no tiene tipo: se lee en `master.tipo`. `operativa` es `false` si está de baja o bloqueado, o si lo está su master. Un punto de una red detenida recibe `CUENTA_BLOQUEADA`.
 - `origen` de un bloqueo es `automatico`, `master` o `central`. Si lo puso la central, el master ve `motivo: null` y no puede quitarlo.
 - **Justificantes.** Primero se sube el archivo (`multipart/form-data`) y después se usa su id al registrar la operación. Un archivo no usado en 24 horas se descarta; uno usado no se borra. Registrar sin ninguno responde `VALIDACION`.
 - **Bandeja «Por verificar»:** `admin/banco/operaciones?estado=por_verificar`. `puedeVerificar` indica si le toca a quien pregunta, y `repetidoEn` avisa de un archivo ya usado.
 - `admin/tesoreria/movimientos` y `admin/iva/pagos` siguen el mismo orden: pedir, confirmar, transferir y conciliar. `puedeTransferir` indica cuándo.
-- **Anular un envío no devuelve la comisión.** `devolucion` dice cuánto recibe el cliente, antes y después de anular. Para devolver también la comisión, la central lo pide en `admin/operaciones/{ref}/devolver-comision` y otra persona lo confirma en `admin/devoluciones-comision/{id}/confirmar`.
+- **Anular un envío no devuelve la comisión.** `devolucion` dice cuánto recibe el cliente, antes y después de anular. Para devolver también la comisión, con el envío pendiente o ya anulado, la central lo pide en `admin/operaciones/{ref}/devolver-comision` y otra persona lo confirma en `admin/devoluciones-comision/{id}/confirmar`.
 - **Baja de un master:** `admin/masters/{id}/liquidacion` (pedir), `admin/bajas-master/{id}/confirmar`, `liquidacion/concentrar`, `liquidacion/reembolsar` y, cuando `puedeDarDeBaja` es `true`, `admin/masters/{id}/baja`, que se confirma en la misma bandeja.
 - `cobros/buscar` devuelve un permiso de pago de 5 minutos, ligado a agencia y usuario. `pagar` lo exige.
 - `comisionVista` es la comisión que vio la persona. Si no coincide con la vigente, responde `ESTADO_NO_VALIDO` con la nueva en `detalle.comision` y no mueve dinero.

@@ -1,6 +1,6 @@
 # Fase 05 — Personal, sesiones y permisos
 
-**Lee:** `docs/06-seguridad.md`, `docs/02-reglas-de-negocio.md` (Roles, Teléfonos, Estado de una cuenta, Masters y SMS), `docs/05-api.md` (Acceso), decisión P4, fallos F01, F12, F13, F14, F15, F16, F16b, F16c, F18 y F28.
+**Lee:** `docs/06-seguridad.md`, `docs/02-reglas-de-negocio.md` (Roles, Teléfonos, PIN y espera, Estado de una cuenta, Masters y SMS), `docs/05-api.md` (Acceso), decisión P4, fallos F01, F12, F13, F14, F15, F16, F16b, F16c, F18 y F28.
 **Depende de:** 04.
 
 ## Objetivo
@@ -11,7 +11,7 @@ Acceso del personal de la central, de los masters y de los agentes, con permisos
 2. Comando de servidor para crear los primeros superadministradores y para el último recurso descrito en `docs/06`. Deja registro y alerta, y marca las cuentas que crea. Crea también el master de la empresa.
 3. Alta por enlace de un solo uso con código SMS, entrada, salida, cambio y recuperación de contraseña, y lista de sesiones.
 4. TOTP obligatorio para la central, con códigos de recuperación y sesión limitada hasta activarlo.
-5. PIN del agente y del master: crear, comprobar, bloquear y desbloquear. El contador de fallos sobrevive a la transacción revertida.
+5. PIN del agente y del master: crear, cambiar con el actual, comprobar, bloquear y desbloquear. Espera de salidas de dinero, con su aviso y su final anticipado entre dos personas; cada fase posterior la aplica a sus operaciones. El contador de fallos sobrevive a la transacción revertida.
 6. Guarda global: cada ruta declara `@Publica()` o su permiso. Sin declaración, la API no arranca.
 7. Contexto de sesión (`usuario`, `rol`, `agencia`, `master`) como única fuente de identidad.
 8. Intentos fallidos según `docs/06`: límites por IP y por cuenta e IP, dispositivos reconocidos y bloqueo automático temporal. Con la IP real detrás de Caddy.
@@ -35,6 +35,8 @@ Acceso del personal de la central, de los masters y de los agentes, con permisos
 - Bloquear y desbloquear un master devuelve a cada punto de venta su estado anterior. El master no quita un bloqueo de la central.
 - Un master en liquidación no entra, ni su red. No se puede reactivar.
 - Dos altas a la vez con un solo hueco en el límite: entra una.
+- Con la contraseña recuperada por SMS no se puede cambiar el PIN. Recuperar, desbloquear y cambiar el teléfono empiezan la espera. Terminarla antes exige dos personas.
+- `yo/telefono` y `yo/pin/recuperar` con una sesión de agente, master o central: `SIN_PERMISO`.
 - El bloqueo manual no caduca y cierra las sesiones. Nadie se desbloquea a sí mismo.
 - Fijación de sesión, petición con `Origin` ajeno y cookie manipulada.
 - Mismo mensaje y tiempo parecido exista o no el usuario.

@@ -10,7 +10,7 @@ Registro público con verificación del teléfono y envío real de SMS que nunca
 1. Implementación de `ProveedorSms` con Twilio, sin cambiar la interfaz de la fase 05.
 2. Completa el envío del trabajador: reintenta con espera creciente y se rinde con una alerta. Un mensaje no se envía dos veces por un reintento del trabajador; si el proveedor no permite garantizarlo, explica el caso restante.
 3. Las demás plantillas, y todas en español y francés con variables tipadas. Longitud medida en segmentos.
-4. Registro en tres pasos, entrada, segundo factor en dispositivo nuevo, recuperación, cambio de teléfono, PIN del cliente.
+4. Registro en tres pasos, entrada, segundo factor en dispositivo nuevo, recuperación, cambio de teléfono, PIN del cliente y su recuperación con contraseña y SMS.
 5. Cuenta del libro del cliente, creada al completar el registro.
 6. Amplía los límites de envío de la fase 05 al dispositivo y al total diario, con corte y alerta.
 

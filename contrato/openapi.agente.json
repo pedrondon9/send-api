@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · agente",
-  "version": "1.0.0-borrador.8",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días (salvo las creadas con el comando del servidor). Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir.\n\n**Masters.** Usan la app de administración con el rol `master` y las rutas `/master/…`. La API los limita siempre a su red. No usan TOTP: entran con contraseña y SMS, y confirman con su PIN de 6 cifras."
+  "version": "1.0.0-borrador.9",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días (salvo las creadas con el comando del servidor). Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir.\n\n**Masters.** Usan la app de administración con el rol `master` y las rutas `/master/…`. La API los limita siempre a su red. No usan TOTP: entran con contraseña y SMS, y confirman con su PIN de 6 cifras.\n\n**Espera tras recuperar el acceso.** Después de recuperar la contraseña, desbloquear el PIN o cambiar el teléfono de acceso, las salidas de dinero esperan 24 horas. `SALIDA_EN_ESPERA` lleva en `detalle.hasta` cuándo termina y, en un punto de venta, en `detalle.disponible` cuánto puede enviar todavía. `Yo.espera` lo dice por adelantado.\n\n**Suma en 24 horas.** Los límites que exigen una segunda persona se comparan con la suma de las operaciones del mismo tipo hacia el mismo destino en las últimas 24 horas, no con cada una."
  },
  "servers": [
   {
@@ -625,7 +625,7 @@
   "/yo/pin": {
    "post": {
     "operationId": "cambiarPin",
-    "summary": "Crea o cambia el PIN. 4 cifras el cliente, 6 el agente y el master",
+    "summary": "Crea el PIN, o lo cambia con el actual. 4 cifras el cliente, 6 el agente y el master. Si se olvidó o está bloqueado: el punto de venta lo pide a su master o a la central; el master, a la central; el cliente usa /yo/pin/recuperar",
     "tags": [
      "yo"
     ],
@@ -662,6 +662,11 @@
          "contrasena": {
           "type": "string"
          },
+         "pinActual": {
+          "type": "string",
+          "pattern": "^(\\d{4}|\\d{6})$",
+          "description": "Obligatorio si Yo.pinCreado es true. Tras un desbloqueo no hay PIN y no se envía"
+         },
          "pin": {
           "type": "string",
           "pattern": "^(\\d{4}|\\d{6})$"
@@ -674,7 +679,13 @@
        }
       }
      }
-    }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "NO_AUTENTICADO",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO"
+    ]
    }
   },
   "/yo/desbloquear": {
@@ -1153,7 +1164,7 @@
   "/agencia/envios": {
    "post": {
     "operationId": "crearEnvioAgencia",
-    "summary": "Envío en efectivo",
+    "summary": "Envío en efectivo. Durante una espera, hasta el tope de Yo.espera",
     "tags": [
      "agencia"
     ],
@@ -1257,6 +1268,7 @@
      "LIMITE_SUPERADO",
      "PRODUCTO_INACTIVO",
      "ESTADO_NO_VALIDO",
+     "SALIDA_EN_ESPERA",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -1488,7 +1500,7 @@
   "/agencia/monedero/{ref}/confirmar": {
    "post": {
     "operationId": "confirmarOperacionMonedero",
-    "summary": "Confirma la recarga o el retiro",
+    "summary": "Confirma la recarga o el retiro. SALIDA_EN_ESPERA en un retiro, si el cliente está en espera",
     "tags": [
      "agencia"
     ],
@@ -1577,6 +1589,7 @@
      "CAJA_CERRADA",
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
+     "SALIDA_EN_ESPERA",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -1631,7 +1644,7 @@
   "/agencia/operaciones/{ref}/anular": {
    "post": {
     "operationId": "anularEnvioAgencia",
-    "summary": "Dentro del plazo. La agencia devuelve en efectivo solo el importe: la comisión no se devuelve",
+    "summary": "Dentro del plazo y con una prueba del remitente. La agencia devuelve en efectivo solo el importe: la comisión no se devuelve. Avisa por SMS al remitente",
     "tags": [
      "agencia"
     ],
@@ -1655,7 +1668,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/ResultadoAgente"
+         "$ref": "#/components/schemas/AnulacionAgente"
         }
        }
       }
@@ -1689,6 +1702,9 @@
           "minLength": 4,
           "maxLength": 300
          },
+         "prueba": {
+          "$ref": "#/components/schemas/PruebaAnulacion"
+         },
          "efectivoDevuelto": {
           "const": true
          },
@@ -1699,6 +1715,7 @@
         },
         "required": [
          "motivo",
+         "prueba",
          "efectivoDevuelto",
          "pin"
         ]
@@ -1711,6 +1728,11 @@
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
      "EFECTIVO_INSUFICIENTE",
+     "CODIGO_SMS",
+     "PRUEBA_NO_VALIDA",
+     "LIMITE_SUPERADO",
+     "CAJA_CERRADA",
+     "DEMASIADOS_INTENTOS",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -1970,7 +1992,7 @@
   "/agencia/devoluciones": {
    "get": {
     "operationId": "listarDevoluciones",
-    "summary": "Efectivo por devolver tras anular la central",
+    "summary": "Efectivo por entregar a remitentes, de envíos propios o asignados por la central",
     "tags": [
      "agencia"
     ],
@@ -2011,7 +2033,7 @@
   "/agencia/devoluciones/{id}/confirmar": {
    "post": {
     "operationId": "confirmarDevolucion",
-    "summary": "Efectivo devuelto",
+    "summary": "Efectivo entregado al remitente. El importe pasa al saldo de esta agencia y sale de su caja. Avisa por SMS al remitente",
     "tags": [
      "agencia"
     ],
@@ -2035,7 +2057,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Caja"
+         "$ref": "#/components/schemas/EntregaAgente"
         }
        }
       }
@@ -2064,12 +2086,25 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+         "documento": {
+          "$ref": "#/components/schemas/DocumentoEntrada",
+          "description": "Del remitente. Debe coincidir con el del envío"
+         },
+         "prueba": {
+          "$ref": "#/components/schemas/PruebaEntrega"
+         },
+         "efectivoEntregado": {
+          "const": true
+         },
          "pin": {
           "type": "string",
           "pattern": "^\\d{6}$"
          }
         },
         "required": [
+         "documento",
+         "prueba",
+         "efectivoEntregado",
          "pin"
         ]
        }
@@ -2079,6 +2114,13 @@
     "x-errores": [
      "EFECTIVO_INSUFICIENTE",
      "CAJA_CERRADA",
+     "ESTADO_NO_VALIDO",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "CODIGO_SMS",
+     "PRUEBA_NO_VALIDA",
+     "LIMITE_SUPERADO",
+     "DEMASIADOS_INTENTOS",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -2127,7 +2169,7 @@
   "/agencia/recargas/{id}/aceptar": {
    "post": {
     "operationId": "aceptarRecarga",
-    "summary": "Suma el saldo una sola vez. SALDO_INSUFICIENTE si su master ya no lo tiene",
+    "summary": "Suma el saldo una sola vez. SALDO_INSUFICIENTE si su master ya no lo tiene, y SALIDA_EN_ESPERA si su master está en espera",
     "tags": [
      "agencia"
     ],
@@ -2197,7 +2239,112 @@
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
      "SALDO_INSUFICIENTE",
+     "SALIDA_EN_ESPERA",
      "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/agencia/operaciones/{ref}/anular/codigo": {
+   "post": {
+    "operationId": "pedirCodigoAnulacion",
+    "summary": "Envía al teléfono del remitente el código SMS para anular. Es siempre el primer paso",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CodigoRemitente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "NO_ENCONTRADO",
+     "ESTADO_NO_VALIDO",
+     "DEMASIADOS_INTENTOS"
+    ]
+   }
+  },
+  "/agencia/devoluciones/{id}/codigo": {
+   "post": {
+    "operationId": "pedirCodigoDevolucion",
+    "summary": "Envía al teléfono del remitente el código SMS para recibir su dinero. Es siempre el primer paso",
+    "tags": [
+     "agencia"
+    ],
+    "x-permiso": "agencia",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CodigoRemitente"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "NO_ENCONTRADO",
+     "ESTADO_NO_VALIDO",
+     "DEMASIADOS_INTENTOS"
     ]
    }
   }
@@ -2408,6 +2555,8 @@
      "CUENTA_SIN_VERIFICAR",
      "TELEFONO_EN_USO",
      "CODIGO_SMS",
+     "PRUEBA_NO_VALIDA",
+     "SALIDA_EN_ESPERA",
      "DEMASIADOS_INTENTOS",
      "ERROR_INTERNO"
     ]
@@ -2518,6 +2667,17 @@
      },
      "pinBloqueado": {
       "type": "boolean"
+     },
+     "espera": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Espera"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no hay ninguna. Muestra cuánto queda y hasta cuándo"
      }
     },
     "required": [
@@ -2529,7 +2689,8 @@
      "agencia",
      "master",
      "pinCreado",
-     "pinBloqueado"
+     "pinBloqueado",
+     "espera"
     ]
    },
    "Sesion": {
@@ -3074,6 +3235,17 @@
        }
       ],
       "description": "Lo que recibe el cliente si se anula ahora, o lo que recibió al anular. En un envío no incluye la comisión; en un retiro, sí. null si no procede"
+     },
+     "alternativaDesde": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Desde cuándo se puede usar la prueba sin SMS. null si aún no se pidió el código"
      }
     },
     "required": [
@@ -3085,7 +3257,8 @@
      "creada",
      "propia",
      "anulableHasta",
-     "devolucion"
+     "devolucion",
+     "alternativaDesde"
     ]
    },
    "RecargaAgente": {
@@ -3154,6 +3327,21 @@
      },
      "creada": {
       "$ref": "#/components/schemas/FechaHora"
+     },
+     "alternativaDesde": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Desde cuándo se puede usar la prueba sin SMS. null si aún no se pidió el código"
+     },
+     "autorizada": {
+      "type": "boolean",
+      "description": "La central permite entregarla sin código SMS por encima del tope"
      }
     },
     "required": [
@@ -3162,7 +3350,9 @@
      "persona",
      "importe",
      "motivo",
-     "creada"
+     "creada",
+     "alternativaDesde",
+     "autorizada"
     ]
    },
    "TipoMaster": {
@@ -3193,6 +3383,254 @@
      "id",
      "nombre",
      "tipo"
+    ]
+   },
+   "Espera": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "causa": {
+      "type": "string",
+      "enum": [
+       "contrasena",
+       "pin",
+       "telefono"
+      ]
+     },
+     "hasta": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "topeEnvios": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Solo en un punto de venta: suma de importes que puede enviar durante la espera. null en los demás: no pueden sacar nada"
+     },
+     "disponible": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Lo que queda del tope. null si no hay tope"
+     }
+    },
+    "required": [
+     "causa",
+     "hasta",
+     "topeEnvios",
+     "disponible"
+    ],
+    "description": "Salidas de dinero en espera tras recuperar la contraseña, desbloquear el PIN o cambiar el teléfono"
+   },
+   "CodigoRemitente": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "caduca": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "reenviarDesde": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "alternativaDesde": {
+      "$ref": "#/components/schemas/FechaHora",
+      "description": "Desde cuándo se acepta la prueba sin SMS: un minuto después del primer envío, o antes si el envío falló"
+     }
+    },
+    "required": [
+     "caduca",
+     "reenviarDesde",
+     "alternativaDesde"
+    ]
+   },
+   "Comprobante": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "anulacion",
+       "entrega"
+      ]
+     },
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "fecha": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "agencia": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "remitente": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "documentoFinal": {
+      "type": "string",
+      "maxLength": 4
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Efectivo devuelto"
+     },
+     "telefonoSoporte": {
+      "$ref": "#/components/schemas/Telefono"
+     }
+    },
+    "required": [
+     "tipo",
+     "referencia",
+     "fecha",
+     "agencia",
+     "remitente",
+     "documentoFinal",
+     "importe",
+     "telefonoSoporte"
+    ],
+    "description": "Para imprimir y que lo firme el remitente"
+   },
+   "PruebaAnulacion": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "metodo": {
+        "const": "sms"
+       },
+       "codigo": {
+        "type": "string",
+        "pattern": "^\\d{6}$"
+       }
+      },
+      "required": [
+       "metodo",
+       "codigo"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "metodo": {
+        "const": "codigo_cobro"
+       },
+       "codigo": {
+        "type": "string",
+        "pattern": "^\\d{10}$"
+       },
+       "documento": {
+        "$ref": "#/components/schemas/DocumentoEntrada",
+        "description": "Del remitente. Debe coincidir con el del envío"
+       }
+      },
+      "required": [
+       "metodo",
+       "codigo",
+       "documento"
+      ]
+     }
+    ],
+    "description": "codigo_cobro solo se acepta después de pedir el SMS y desde alternativaDesde, con un tope diario por agencia. Por encima, LIMITE_SUPERADO: solo puede anular la central"
+   },
+   "PruebaEntrega": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "metodo": {
+        "const": "sms"
+       },
+       "codigo": {
+        "type": "string",
+        "pattern": "^\\d{6}$"
+       }
+      },
+      "required": [
+       "metodo",
+       "codigo"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "metodo": {
+        "const": "documento"
+       }
+      },
+      "required": [
+       "metodo"
+      ]
+     }
+    ],
+    "description": "documento: sin código SMS. Solo se acepta después de pedir el SMS y desde alternativaDesde, y comparte el tope diario de las anulaciones con código de cobro. Por encima, LIMITE_SUPERADO, salvo que la central la autorice"
+   },
+   "AnulacionAgente": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "resultado": {
+      "$ref": "#/components/schemas/ResultadoAgente"
+     },
+     "comprobante": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Comprobante"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Solo si se anuló con el código de cobro: imprímelo para que lo firme el remitente"
+     }
+    },
+    "required": [
+     "resultado",
+     "comprobante"
+    ]
+   },
+   "EntregaAgente": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "caja": {
+      "$ref": "#/components/schemas/Caja"
+     },
+     "saldo": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comprobante": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Comprobante"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Solo si se entregó sin código SMS: imprímelo para que lo firme el remitente"
+     }
+    },
+    "required": [
+     "caja",
+     "saldo",
+     "comprobante"
     ]
    }
   }

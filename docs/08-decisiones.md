@@ -23,12 +23,20 @@
 19. **Los masters entran en la versión 1.** Anula P6. Cada punto de venta pertenece a un único master para siempre. Los masters no fijan comisiones (Pedro, 2026-12-19).
 20. Solo hay dos tipos de master: `interno` y `capital_propio`. Desaparece `financiado`. El tipo se deduce de la marca del servidor y no se edita: solo el master de la empresa es `interno`. Como nadie recibe saldo adelantado, no hay deudas de masters con Send (Pedro, 2026-12-19).
 21. La comisión de un punto de venta es de su master, que la recoge cuando quiere. Los puntos de venta no la cobran ni piden reembolsos (Pedro, 2026-12-19).
-22. **Al anular un envío, la comisión no se devuelve.** La parte de quien iba a pagar queda para Send. Si el error es de Send, la central puede devolverla entera, entre dos personas: la parte de quien envía se revierte y el resto lo pone Send. Un retiro anulado devuelve todo. Es lo que hacía el sistema anterior (`cancellTransfer.js`), salvo el destino de la parte de quien paga (Pedro, 2026-12-19).
+22. **Al anular un envío, la comisión no se devuelve.** La parte de quien iba a pagar queda para Send. Si el error es de Send, la central puede devolverla entera, entre dos personas: la parte de quien envía se revierte hasta donde alcance y el resto lo pone Send. También sirve para envíos anulados en los últimos 30 días. Un retiro anulado devuelve todo. Es lo que hacía el sistema anterior (`cancellTransfer.js`), salvo el destino de la parte de quien paga (Pedro, 2026-12-19).
 23. Las ganancias de Send nunca van a un master: se retiran al banco o se reinvierten en la tesorería central. Esta solo recarga al master de la empresa (Pedro, 2026-12-19).
 24. Toda operación con el banco lleva justificante, guardado en el servidor propio, y la verifica otra persona (Pedro, 2026-12-19).
 25. Un master se da de baja en dos pasos, liquidación y baja definitiva, cada uno con dos personas. La baja exige todas sus cuentas a cero y ningún envío pendiente de su red (Pedro, 2026-12-19).
 26. La fase 09 se entrega en dos partes (Pedro, 2026-12-19).
-27. Si un envío de un master en liquidación sigue sin cobrar, la central puede anularlo y asignar la devolución del efectivo a una agencia del master de la empresa, con el documento del remitente. La alerta de 30 días es grave en ese caso. Se lleva al contrato en la fase 03 (Pedro, 2026-12-19).
+27. Si un envío de un master en liquidación sigue sin cobrar, la central puede anularlo y asignar la devolución del efectivo a una agencia del master de la empresa, con el documento del remitente. La alerta de 30 días es grave en ese caso. En el contrato desde `borrador.9` (Pedro, 2026-12-19).
+
+28. Al anular la central un envío en agencia, el importe queda en `devoluciones_pendientes` hasta que una agencia entrega el efectivo, y va a su saldo. No se liquida ni se da de baja a un master con devoluciones pendientes en su red (Pedro, 2026-12-19).
+29. Cambiar el PIN exige el actual. Tras recuperar la contraseña, desbloquear el PIN o cambiar el teléfono de acceso, las salidas de dinero esperan 24 horas; un punto de venta puede enviar hasta 200.000 XAF (Pedro, 2026-12-19).
+30. Para anular o entregar una devolución, la agencia necesita un código SMS del remitente. Si no llega, vale otra prueba con documento, comprobante firmado y tope diario. Si el remitente reclama, la agencia responde con su saldo (Pedro, 2026-12-19).
+31. En recargas y retiros, la comisión es un porcentaje del importe, y la parte del agente, un porcentaje de esa comisión (Pedro, 2026-12-19).
+32. La liquidación avisa al master en cada paso, y su reembolso espera 72 horas si la cuenta bancaria tiene menos de 30 días. La baja exige las transferencias conciliadas (Pedro, 2026-12-19).
+33. Una transferencia devuelta por el banco se registra entre dos personas y vuelve a su cuenta de origen (Pedro, 2026-12-19).
+34. Los topes de dos personas se miden por la suma de 24 horas, y cambiar cualquiera de esos topes o plazos necesita también a dos personas (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
@@ -54,5 +62,9 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P18 | ¿Desde qué importe confirma otra persona un reembolso? | 1.000.000 XAF | Fase 09 |
 | P19 | ¿Desde qué importe confirma otra persona una recarga de la tesorería? | 5.000.000 XAF | Fase 09 |
 | P20 | ¿Plazo para conciliar una salida bancaria? | 3 días | Fase 09 |
+| P21 | ¿Qué se hace si el banco devuelve una transferencia a un master ya de baja? | No se registra; alerta grave | Fase 09 |
+| P22 | En una incidencia, ¿quién paga si la agencia no tiene saldo, o su master ya está de baja? | Nadie: sigue abierta hasta que lo tenga. Con el master de baja, no se puede abrir | Fase 07 |
+| P23 | El agente escribe el teléfono del remitente. ¿Cómo se evita que ponga el suyo? | Sin control añadido | **Antes del piloto** |
+| P24 | ¿Son correctos los valores de anulaciones y entregas sin SMS? | 3 al día y 300.000 XAF, contando ambas juntas; alerta desde la segunda en 7 días | Fase 07 |
 
 Al cerrar una, muévela arriba con fecha y autor, y actualiza el documento afectado en el mismo commit.

@@ -8,16 +8,21 @@ Crear, buscar, pagar, consultar y anular envíos en agencia, con la caja del age
 
 ## Haz
 1. Carga de la tarifa inicial desde `config/comisiones-iniciales.json` como versión vigente.
-2. Tablas `operacion`, `operacion_codigo`, `anulacion`, `persona_ocasional`, `documento`, `caja_sesion` y `caja_movimiento`.
+2. Tablas `operacion`, `operacion_codigo`, `anulacion`, `devolucion_efectivo`, `devolucion_asignacion`, `devolucion_comision`, `incidencia`, `persona_ocasional`, `documento`, `caja_sesion` y `caja_movimiento`.
 3. Abrir y cerrar caja, con efectivo contado y diferencia.
-4. Crear envío, buscar cobro (permiso de 5 minutos), pagar, consultar por referencia, anular por el agente dentro de plazo y por la central, y confirmar la devolución de efectivo.
+4. Crear envío, buscar cobro (permiso de 5 minutos), pagar, consultar por referencia, anular por el agente dentro de plazo con la prueba del remitente, y por la central. Devoluciones de efectivo: asignar, autorizar y entregar. Incidencias e informe de efectivo devuelto.
 5. Resumen y movimientos de la agencia, con su comisión en cada operación.
 6. Recibo como datos (sin comisión del agente) y reenvío por SMS a quien envió.
-7. Añade a `libro:verificar` los invariantes 3, 4 y 5.
+7. Añade a `libro:verificar` los invariantes 3, 4, 5, 13 y 14.
 
 ## Pruebas obligatorias
 - F05, F06, F07, F08, F09, F10, F11, F15, F21 y F23.
-- Anular un envío no devuelve la comisión; con «devolver comisión», sí, entre dos personas. También con la comisión ya recogida. Sin saldo del master no se anula y la alerta queda creada.
+- Anular un envío no devuelve la comisión; con «devolver comisión», sí, entre dos personas. También con la comisión ya recogida, sin saldo del master (lo completa Send, con alerta) y con un envío anulado hace 29 días; a los 31, no.
+- Anular sin prueba, con la prueba sin SMS antes de un minuto, con otro documento o por encima del tope: no mueve nada. 20 anulaciones sin SMS a la vez no superan el tope.
+- Anular desde la central no sube el saldo de ninguna agencia. Entregar dos veces a la vez: una. Asignar y entregar a la vez: gana una.
+- Con la agencia de origen no operativa, anular sin asignar otra se rechaza.
+- Incidencia con saldo, con saldo parcial y sin saldo. Quien la abrió no la resuelve a favor del remitente.
+- Durante la espera, 20 envíos a la vez no superan el tope. Pagar sigue funcionando.
 - El tipo del master se guarda en la operación al crear y al pagar.
 - Pagar un envío y confirmar a la vez su devolución con comisión: gana una.
 - Pagar y anular a la vez la misma operación: gana una.

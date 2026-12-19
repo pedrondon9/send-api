@@ -25,14 +25,14 @@ El quiosco lo maneja **el agente**, no el cliente.
 5. Detalle de operación: código si está pendiente, estado y anulación. Antes de enviar y antes de anular un envío, avisa de que **la comisión no se devuelve**. En un retiro sí.
 6. Actividad: gráfico de 7 días, filtros, lista.
 7. Agencias: ciudad, dirección y horario.
-8. Cuenta: datos, verificación, límites, avisos, cambio de PIN y contraseña, sesiones abiertas, cerrar sesión.
+8. Cuenta: datos, verificación, límites, avisos, cambio de PIN y contraseña, PIN olvidado, sesiones abiertas, cerrar sesión. Si hay una espera tras recuperar el acceso, dice hasta cuándo.
 
 ### Agente
 1. Bienvenida y entrada.
 2. Menú: Enviar dinero, Recibir dinero, Consultar transacción, Otros servicios. Muestra saldo, caja y comisión del día.
 3. Enviar, en cuatro pasos: quién envía, quién recibe, cuánto, confirmar (total cobrado, PIN). Pantalla de proceso y de éxito.
 4. Recibir: código e importe, comprobar documento, entregar efectivo, PIN.
-5. Consultar: por **referencia**, nunca por código de cobro. Al anular un envío, muestra cuánto efectivo entregar: solo el importe, sin la comisión.
+5. Consultar: por **referencia**, nunca por código de cobro. Al anular un envío, pide el código SMS del remitente y muestra cuánto efectivo entregar: solo el importe, sin la comisión. Imprime el comprobante si se anuló con el código de cobro.
 6. Otros servicios: monedero del cliente, movimientos, caja (abrir y cerrar), comisión acumulada (solo verla: es de su master), ayuda.
 7. Aceptar recarga enviada por su master.
 8. Recibo de 80 mm para envío y pago, y alternativa por SMS.
@@ -41,7 +41,7 @@ El quiosco lo maneja **el agente**, no el cliente.
 
 ### Administración, para la central
 1. Inicio: totales del día, gráfico de 7, 30 y 90 días, agentes, últimas operaciones, alertas.
-2. Transacciones: buscar, filtrar, ver detalle con sus asientos, anular con motivo. Un envío se anula sin devolver la comisión; si el error es de Send, se puede pedir «devolver comisión», que confirma otra persona.
+2. Transacciones: buscar, filtrar, ver detalle con sus asientos, anular con motivo, devoluciones de efectivo pendientes e incidencias. Un envío se anula sin devolver la comisión; si el error es de Send, se puede pedir «devolver comisión», que confirma otra persona.
 3. Masters: crear, editar, bloquear, recargar, cuenta bancaria, su red de puntos de venta, y liquidación y baja.
 4. Banco: bandeja «Por verificar» con los justificantes a la vista, reembolsos, recargas e informe de conciliación.
 5. Tesorería: saldos, reinversión, aportación y devolución de capital, retirada de ganancias y pago de IVA.

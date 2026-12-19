@@ -4,7 +4,7 @@ Referencia: OWASP ASVS, nivel 2 como mínimo. La fase 10 comprueba requisito a r
 
 ## Acceso
 - Contraseñas con argon2id. Mínimo 12 caracteres para central, masters y agentes, 10 para clientes, y rechazo de contraseñas comunes.
-- PIN de 4 cifras para el cliente y 6 para el agente y el master, con argon2id y un secreto del servidor. Bloqueo tras 3 fallos. El cliente lo recupera con SMS y contraseña; el del agente lo desbloquea su master o la central; el del master, la central.
+- PIN de 4 cifras para el cliente y 6 para el agente y el master, con argon2id y un secreto del servidor. Bloqueo tras 3 fallos. Cambiarlo exige el actual. El cliente lo recupera con SMS y contraseña; el del agente lo desbloquea su master o la central; el del master, la central. La central, siempre con segundo factor.
 - El PIN no sustituye a la contraseña: confirma operaciones con la sesión abierta.
 - Sesiones opacas guardadas como hash. Cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`.
 - Caducidad por inactividad: central y master 30 minutos, agente 12 horas con bloqueo de pantalla a los 5 minutos, cliente 30 días con PIN al volver.
@@ -12,6 +12,13 @@ Referencia: OWASP ASVS, nivel 2 como mínimo. La fase 10 comprueba requisito a r
 - Segundo factor: aplicación TOTP obligatoria para la central; SMS para clientes, agentes y masters en un dispositivo nuevo. El master confirma con su PIN toda acción con dinero.
 - Alta de masters, agentes y personal con enlace de un solo uso que caduca en 72 horas. No se generan ni muestran contraseñas. El enlace se muestra una vez, se guarda solo su hash y cada enlace nuevo anula el anterior.
 - Los primeros superadministradores se crean con un comando en el servidor, que pide también su teléfono. **No existe ninguna ruta pública que cree personal.**
+
+## Si alguien se hace con el teléfono
+Un duplicado de la SIM permite recuperar la contraseña y pasar el segundo factor por SMS. Para que no baste para mover dinero:
+- El PIN no se puede cambiar sin el actual. Solo lo desbloquea otra persona, salvo el del cliente.
+- Tras recuperar la contraseña, desbloquear el PIN o cambiar el teléfono, las salidas de dinero esperan 24 horas y se avisa por SMS. Reglas en `docs/02-reglas-de-negocio.md`.
+
+**Riesgo que queda.** El aviso llega al mismo número, que quizá ya controla otro. Un punto de venta puede perder hasta el tope de envíos de la espera. Al cliente solo lo protege la espera, porque él mismo recupera su PIN con SMS.
 
 ## Intentos fallidos
 Valores iniciales, configurables. Los límites se aplican en este orden:
@@ -43,6 +50,7 @@ Se mitiga con la auditoría, que no se puede editar y guarda a ambas personas; c
 ## Masters
 - Los permisos `red.…` son solo del rol `master` y no existen para la central. Cada consulta filtra por el master de la sesión, en la base de datos, no solo en la ruta.
 - El teléfono, el límite y la cuenta bancaria de un master solo los cambia la central.
+- En una liquidación, la central mueve todo el dinero del master sin su PIN. Por eso se le avisa en cada paso y, si su cuenta bancaria es reciente, el reembolso espera 72 horas.
 - La tesorería solo recarga al master de la empresa. La marca la pone el comando del servidor y no se puede cambiar. De ella sale también el tipo, así que ninguna ruta puede convertir a un master en otro.
 - Un master ve la actividad de su red sin datos personales de los clientes.
 
@@ -103,8 +111,14 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 ## Códigos
 - Aleatorios con el generador criptográfico. Nunca `Math.random`.
 - Verificación por SMS: 6 cifras, 5 minutos, 5 intentos, un solo uso, ligados a propósito y teléfono.
+- Códigos al remitente, para anular o recibir una devolución: las mismas reglas, ligados a la operación y a la agencia.
 - Código de cobro: 10 cifras. Se guarda su HMAC para buscar y el valor cifrado para que quien envía pueda volver a verlo.
 - Intentos de cobro limitados por agencia, por usuario y por código. Cada fallo se audita.
+
+## Efectivo devuelto por una agencia
+El agente conoce el código de cobro, porque lo imprime. Por eso solo vale para anular si el SMS no llega, con el documento del remitente, un comprobante firmado y un tope diario. Las entregas de devoluciones sin SMS siguen la misma regla.
+
+**Riesgo que queda.** Dentro de ese tope, un agente que espere un minuto puede anular o entregar sin el remitente. También puede haber escrito su propio teléfono al crear el envío. Se detecta con el informe, la alerta por repetición, el comprobante que falta y la reclamación del remitente. La pérdida la cubre el saldo de la agencia.
 
 ## Abuso del registro
 - Solo prefijos de Guinea Ecuatorial.
@@ -129,4 +143,4 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 - **Todas las claves del sistema anterior (Twilio, MongoDB, proveedor internacional, token) se dan por comprometidas y se revocan.**
 
 ## Auditoría
-Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, comando del servidor, masters, recogidas de comisión, recargas y retiradas en una red, tesorería, justificantes (subir, añadir y descargar), verificaciones bancarias, bloqueos, tarifas, productos, roles y exportaciones.
+Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, comando del servidor, masters, recogidas de comisión, recargas y retiradas en una red, tesorería, justificantes (subir, añadir y descargar), verificaciones bancarias, transferencias devueltas, liquidaciones y bajas, esperas, devoluciones de efectivo y su prueba, incidencias, parámetros, bloqueos, tarifas, productos, roles y exportaciones.
