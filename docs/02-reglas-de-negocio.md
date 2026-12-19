@@ -392,9 +392,13 @@ Los tres primeros se apartan al abrirla, para que no se retiren mientras se deci
 
 **Reclamación.** Lo que adelanta Send crea una alerta y queda como reclamación contra ese master en un informe. Crearla no mueve dinero. Ver «Reclamaciones contra un master».
 
+**Agencias del master de la empresa.** No se crea reclamación: sería de Send contra sí mismo. Lo que no cubran el saldo de la agencia y el del master lo paga Send desde sus ganancias, con la misma alerta, y queda como pérdida en el informe de incidencias. No hay bloqueo de reembolsos ni tope de recargas.
+
 Una sola incidencia por anulación o entrega. Una abierta impide la baja definitiva del master.
 
 ### Reclamaciones contra un master
+Nunca contra el de la empresa.
+
 ```
 abierta ──> saldada       (compensada por completo)
    └──────> incobrable    (dos personas, con motivo)

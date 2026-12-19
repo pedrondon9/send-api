@@ -41,7 +41,7 @@
 - `CHECK` en `reembolso_master`: quien lo toma es distinto de quien lo pidió.
 - `CHECK` en `levantamiento_espera`, `transferencia_devuelta` y `cambio_parametros`: quien confirma es distinto de quien pide. En `incidencia`, quien la resuelve a favor del remitente es distinto de quien la abrió.
 - `devolucion_comision`: una sola completada por operación. `transferencia_devuelta`: una sola completada por salida.
-- `incidencia`: una sola por anulación o por entrega. `reclamacion_master`: una por incidencia; su importe, su master y un estado cerrado no cambian.
+- `incidencia`: una sola por anulación o por entrega. `reclamacion_master`: una por incidencia, y nunca contra `es_empresa` (lo impone un disparador); su importe, su master y un estado cerrado no cambian.
 - `CHECK` en `peticion_reclamacion`: quien confirma es distinto de quien pide. Una sola pendiente por reclamación. Una compensación tiene origen e importe mayor que 0, y agencia solo si sale de un punto de venta. Un disparador comprueba que esa agencia es de la red del master reclamado.
 - `CHECK` en `salida_fondos`: quien confirma es distinto de quien pide. Una sola sin terminar por master.
 - `devolucion_efectivo`: una `entregada` tiene agencia, persona, fecha y prueba.
@@ -140,7 +140,7 @@ En recargas y retiros, `C = floor(A × porcentaje del cliente)` y `g = floor(C �
 
 Ejemplo con 100.000: el cliente recibe 102.000; 700 salen de la red de quien envió y 1.300 de Send, que acababa de recibir 1.000. Send pierde los 300 del IVA. Si la red solo tuviera 200, Send pondría 1.800 y perdería 800.
 
-**Incidencias.** Las cuentas se toman en el orden de la tabla, cada una hasta su saldo, y se bloquean antes en orden de id. `reembolsos_reservados` no se toca. Se guarda cuánto salió de cada una, para poder devolverlo. Al resolver a favor del remitente nunca falla por saldo: la diferencia la pone `ingresos_send`, y en la misma transacción se crean la reclamación y la alerta.
+**Incidencias.** Las cuentas se toman en el orden de la tabla, cada una hasta su saldo, y se bloquean antes en orden de id. `reembolsos_reservados` no se toca. Se guarda cuánto salió de cada una, para poder devolverlo. Al resolver a favor del remitente nunca falla por saldo: la diferencia la pone `ingresos_send`, y en la misma transacción se crean la reclamación y la alerta. Con el master de la empresa el asiento es el mismo, pero no hay reclamación: lo que pone Send es una pérdida, guardada en la incidencia.
 
 Ejemplo con 100.000: la agencia tiene 30.000, su comisión por recoger es 700, su master tiene 2.300 de comisión recogida y 40.000 de saldo. Se apartan 73.000 y Send adelanta 27.000.
 

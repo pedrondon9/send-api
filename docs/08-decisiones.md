@@ -42,6 +42,7 @@
 38. Confirmadas las interpretaciones de `borrador.9`: reasignar devoluciones, autorizar entregas una a una, segunda persona y 30 días en las incidencias, sumar juntos reembolsos y cobros de comisión, detener lo ya pedido durante la espera, y recuperar el PIN del cliente con contraseña y SMS. También las de incidencias, teléfonos y fondos por devolver (Pedro, 2026-12-19).
 39. Con una reclamación abierta, un master no puede pedir reembolsos ni cobros de comisión, pero sigue operando. Se cobra por compensación desde su saldo, su comisión recogida o sus fondos por devolver, o se declara incobrable; siempre con dos personas. Cierra P25 (Pedro, 2026-12-19).
 40. La compensación puede tomar también el saldo y la comisión por recoger de los puntos de venta de ese master. Mientras haya una reclamación abierta, sus recargas a puntos tienen un tope diario de 500.000 XAF, provisional y configurable con dos personas (Pedro, 2026-12-19).
+41. Contra el master de la empresa no se crean reclamaciones, ni hay bloqueo ni tope: lo que falte en una incidencia de sus agencias es una pérdida de Send. Cierra P26 (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
@@ -67,7 +68,6 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P18 | ¿Desde qué importe confirma otra persona un reembolso? | 1.000.000 XAF | Fase 09 |
 | P19 | ¿Desde qué importe confirma otra persona una recarga de la tesorería? | 5.000.000 XAF | Fase 09 |
 | P20 | ¿Plazo para conciliar una salida bancaria? | 3 días | Fase 09 |
-| P26 | Una reclamación contra el master de la empresa es de Send contra sí mismo. ¿Se le aplican el bloqueo y el tope de recargas? Frenarían a las agencias propias | Sí, como a los demás, hasta cerrarla | Fase 09 |
 | P24 | ¿Son correctos los valores de anulaciones y entregas sin SMS? | 3 al día y 300.000 XAF, contando ambas juntas; alerta desde la segunda en 7 días | Fase 07 |
 
 Al cerrar una, muévela arriba con fecha y autor, y actualiza el documento afectado en el mismo commit.

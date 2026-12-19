@@ -2,7 +2,7 @@
 
 Resultado de la fase 00, hecho sobre el contrato `1.0.0-borrador.9`. Todavía no hay código: se ha comprobado el diseño, no un programa.
 
-**Conclusión.** No queda ninguna contradicción grave sin decisión. Pedro cerró la fase 00 el 2026-12-19. Quedan seis preguntas, y ninguna impide empezar la fase 01.
+**Conclusión.** No queda ninguna contradicción grave sin decisión. Pedro cerró la fase 00 el 2026-12-19. Quedan cinco preguntas, y ninguna impide empezar la fase 01.
 
 ## Preguntas para Pedro, por importancia
 
@@ -13,12 +13,11 @@ Resultado de la fase 00, hecho sobre el contrato `1.0.0-borrador.9`. Todavía no
 | 3 | ¿Qué se hace con un envío que nadie cobra (P9) y con un retiro que nadie recoge (M1)? | Alerta a los 30 días; el retiro no caduca |
 | 4 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | Sí |
 | 5 | Plazos elegidos sin confirmar: M15 | Los de `docs/02` |
-| 6 | ¿Se aplican el bloqueo y el tope de recargas a una reclamación contra el master de la empresa? Frenarían a las agencias propias (P26) | Sí, como a los demás |
 
 Antes de abrir al público siguen pendientes P2, P3, P10 y P11, que no dependen del código.
 
 ## Interpretaciones de las decisiones de `borrador.9`
-Cosas que las decisiones no decían y hubo que concretar. Pedro confirmó el 2026-12-19 las de reasignar, entregas, incidencias, espera, suma, PIN del cliente, teléfono del remitente, fondos por devolver y reclamaciones. Siguen sin confirmar la del tope de recargas, la de «devoluciones de su red», la de parámetros protegidos y la del redondeo.
+Cosas que las decisiones no decían y hubo que concretar. Pedro confirmó el 2026-12-19 las de reasignar, entregas, incidencias, espera, suma, PIN del cliente, teléfono del remitente, fondos por devolver y reclamaciones. Siguen sin confirmar la de «devoluciones de su red», la de parámetros protegidos y la del redondeo.
 - **Tope de recargas con una reclamación.** Suma las de todos los puntos del master y se comprueba también al aceptarlas, incluidas las creadas antes.
 - **Reclamación y salidas de la central.** El bloqueo vale también para el reembolso de la liquidación y la salida de fondos por devolver. Si no, el dinero saldría antes de cobrar.
 - **Reembolsos pedidos antes de la reclamación.** Siguen su curso.

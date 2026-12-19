@@ -13129,7 +13129,7 @@
   "/admin/incidencias/{id}/resolver": {
    "post": {
     "operationId": "resolverIncidencia",
-    "summary": "A favor del remitente: crea una devolución en otra agencia por todo el importe. Si lo apartado no alcanza, Send adelanta el resto, con alerta y una reclamación contra el master. Ni quien la abrió ni alguien con relación reciente. Requiere sesión reforzada",
+    "summary": "A favor del remitente: crea una devolución en otra agencia por todo el importe. Si lo apartado no alcanza, Send adelanta el resto, con alerta y una reclamación contra el master, salvo el de la empresa. Ni quien la abrió ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -19525,7 +19525,7 @@
         "type": "null"
        }
       ],
-      "description": "Reclamación contra el master por lo que adelantó Send. null si no adelantó nada"
+      "description": "Reclamación contra el master por lo que adelantó Send. null si no adelantó nada, o si el master es el de la empresa: entonces pagos.send es una pérdida"
      }
     },
     "required": [

@@ -1,6 +1,6 @@
 # Fase 09 — Administración en la API
 
-**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Reclamaciones contra un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20, P26, 39 y 40, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
+**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Reclamaciones contra un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20, 39, 40 y 41, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
 **Depende de:** 08.
 
 ## Objetivo
@@ -33,6 +33,7 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 - Compensar desde cada origen, en varias veces, por más de lo pendiente y sin saldo al confirmar. Dos confirmaciones a la vez: un asiento. Quien la pidió no la confirma. El SMS sale una vez.
 - Compensar desde un punto de venta: avisa por SMS a los dos, no cambia su caja, y con un punto de otra red se rechaza.
 - Tope de recargas a puntos: 20 recargas creadas o aceptadas a la vez no lo superan, tampoco las creadas antes de la reclamación. Se reinicia a medianoche de `Africa/Malabo` y desaparece al cerrarla. Un superadmin solo no lo cambia.
+- Incidencia sin cubrir en una agencia del master de la empresa: paga Send, figura como pérdida en el informe de incidencias, y no hay reclamación, bloqueo ni tope.
 - Compensar y declarar incobrable a la vez: una sola petición pendiente. Incobrable no crea asiento, y el informe cuadra: importe = compensado + pendiente + pérdida.
 - Diez reembolsos pequeños que juntos alcanzan el tope: el que lo alcanza necesita a otra persona, también si se toman a la vez. Saldo y comisión suman juntos.
 - Un superadmin solo no cambia un parámetro protegido, ni mezclándolo con otros.

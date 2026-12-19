@@ -21,7 +21,7 @@ Crear, buscar, pagar, consultar y anular envíos en agencia, con la caja del age
 - Anular sin prueba, con la prueba sin SMS antes de un minuto, con otro documento o por encima del tope: no mueve nada. 20 anulaciones sin SMS a la vez no superan el tope.
 - Anular desde la central no sube el saldo de ninguna agencia. Entregar dos veces a la vez: una. Asignar y entregar a la vez: gana una.
 - Con la agencia de origen no operativa, anular sin asignar otra se rechaza.
-- Incidencia con saldo, con saldo parcial y sin saldo, y con el master en liquidación o de baja: el remitente siempre cobra todo. Lo que pone Send coincide con la reclamación y la alerta. Quien la abrió no la resuelve a favor del remitente.
+- Incidencia con saldo, con saldo parcial y sin saldo, y con el master en liquidación o de baja: el remitente siempre cobra todo. Lo que pone Send coincide con la reclamación y la alerta; con el master de la empresa hay alerta y pérdida, pero no reclamación. Quien la abrió no la resuelve a favor del remitente.
 - Crear un envío con el teléfono de acceso de un agente, un master o alguien de la central, también de baja o con otro formato del mismo número: `TELEFONO_NO_VALIDO`, con la misma respuesta en todos los casos y sin mover nada.
 - La tercera anulación con el mismo teléfono en 30 días crea una alerta; en otra agencia, o a los 31 días, no.
 - Durante la espera, 20 envíos a la vez no superan el tope. Pagar sigue funcionando.
