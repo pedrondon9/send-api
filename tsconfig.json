@@ -19,7 +19,8 @@
     "experimentalDecorators": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowJs": true
   },
-  "include": ["src", "pruebas", "*.config.ts"]
+  "include": ["src", "pruebas", "*.config.ts", ".dependency-cruiser.js"]
 }

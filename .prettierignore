@@ -7,3 +7,4 @@ migraciones/meta/
 dist/
 coverage/
 pnpm-lock.yaml
+pruebas/casos-lint/

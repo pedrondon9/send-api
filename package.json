@@ -14,7 +14,11 @@
     "formato": "prettier --write .",
     "formato:comprobar": "prettier --check .",
     "tipos": "tsc --noEmit",
-    "comprobar": "pnpm formato:comprobar && pnpm tipos"
+    "comprobar": "pnpm formato:comprobar && pnpm tipos && pnpm lint && pnpm prueba",
+    "lint": "eslint . --max-warnings 0 && pnpm lint:dependencias",
+    "lint:dependencias": "depcruise --config .dependency-cruiser.js src",
+    "prueba": "vitest run --project unitarias",
+    "prueba:integracion": "pnpm compilar && vitest run --project integracion"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",
@@ -35,6 +39,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@typescript-eslint/utils": "^8.76.0",
     "dependency-cruiser": "^18.9.1",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
