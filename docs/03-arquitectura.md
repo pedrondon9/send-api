@@ -59,10 +59,13 @@ Si algo falla antes de confirmar, se revierte la transacción principal y se lib
 **Orden de bloqueo.** Es único para toda la API y evita interbloqueos. Cada operación bloquea solo lo que necesita, siempre en este orden, y dentro de cada grupo por id:
 1. `master`
 2. `agencia`
-3. `operacion`
-4. `devolucion_efectivo`, `incidencia` y `reclamacion_master`, en ese orden
-5. La petición de dos personas
-6. `cuenta`
+3. `cliente`
+4. `operacion`
+5. `devolucion_efectivo`, `incidencia` y `reclamacion_master`, en ese orden
+6. La petición de dos personas
+7. `caja_sesion`
+8. `operacion_bancaria` y `numero_bancario`, en ese orden
+9. `cuenta`
 
 Para saber qué master o agencia bloquear se lee antes la operación sin bloqueo, y tras bloquearla se comprueba que no ha cambiado. Nunca se bloquea una fila de un grupo anterior. Si aun así PostgreSQL detecta un interbloqueo, la transacción se revierte entera y se reintenta.
 

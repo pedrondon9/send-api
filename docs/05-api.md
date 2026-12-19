@@ -97,3 +97,13 @@ Están en `contrato/openapi.json`, con 237 operaciones. Extensiones propias:
 - El master no ve nombres, teléfonos ni documentos de los clientes de su red.
 - El número de documento completo solo viaja hacia el servidor. Las respuestas llevan los últimos 4.
 - En CSV, las celdas que empiezan por `=`, `+`, `-` o `@` se neutralizan.
+
+## Decidido y pendiente de entrar en el contrato
+`1.0.0-borrador.9` **todavía no incluye** lo siguiente. Lo añade la fase 03. Reglas en `docs/02-reglas-de-negocio.md`; los nombres son una propuesta.
+- **Cuentas de destino de Send:** rutas para pedir, listar, confirmar y rechazar su registro. `POST admin/tesoreria/movimientos` (salidas) y `admin/iva/pagos` eligen una. `MovimientoCentral` añade `cuentaDestino`, con el número completo solo para quien puede confirmar, transferir o conciliar. `transferir`, y `rechazar` una ya confirmada, pasan de quien la pidió a quien la confirmó. `verificar` exige declarar que fue a la cuenta de destino.
+- **Confirmar una cuenta bancaria,** de un master o de Send, exige `numero` completo. Si no coincide, `VALIDACION` con `detalle.motivo = "numero_no_coincide"`.
+- **Incidencias:** `rechazar` responde `SIN_PERMISO` a quien la abrió. Ruta para reabrir. Abrir una de `anulacion` si no anuló un agente, o de una entrega sin hacer, responde `ESTADO_NO_VALIDO`.
+- **Código de cobro en espera:** `OperacionClienteDetalle.codigo` es `null` en los envíos pendientes mientras `Yo.espera` no sea `null`.
+- **Cliente bloqueado:** `CUENTA_BLOQUEADA` al buscar o confirmar un retiro suyo. Rutas para retener un envío y quitar la retención, con `operaciones.anular`.
+- **Importes mínimos** en recargas, retiros y reembolsos, y ningún importe de 0 en una entrada de dinero.
+- **Errores que faltan en `x-errores`:** `PRODUCTO_INACTIVO` al pagar un cobro y al confirmar en el monedero, y código equivocado en `acceso/totp/confirmar` y `yo/telefono/confirmar`.

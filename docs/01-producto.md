@@ -22,7 +22,7 @@ El quiosco lo maneja **el agente**, no el cliente.
 2. Inicio: saldo con opción de ocultar, Enviar, Recargar, Retirar, últimas operaciones, avisos.
 3. Enviar: importe, comisión y ahorro visibles, destinatarios recientes, confirmar con PIN, recibo con código y QR.
 4. Recargar y Retirar: genera código y QR para la agencia. Retirar pide PIN.
-5. Detalle de operación: código si está pendiente, estado y anulación. Antes de enviar y antes de anular un envío, avisa de que **la comisión no se devuelve**. En un retiro sí.
+5. Detalle de operación: código si está pendiente (durante una espera, solo la referencia), estado y anulación. Antes de enviar y antes de anular un envío, avisa de que **la comisión no se devuelve**. En un retiro sí.
 6. Actividad: gráfico de 7 días, filtros, lista.
 7. Agencias: ciudad, dirección y horario.
 8. Cuenta: datos, verificación, límites, avisos, cambio de PIN y contraseña, PIN olvidado, sesiones abiertas, cerrar sesión. Si hay una espera tras recuperar el acceso, dice hasta cuándo.

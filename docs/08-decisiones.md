@@ -49,6 +49,13 @@
 45. El bloqueo de reembolsos y el tope de recargas de un master empiezan al abrirse una incidencia sin cubrir, no solo con la reclamación. Amplía la 39 y la 40 (Pedro, 2026-12-19).
 46. Si la única agencia operativa de la empresa es la reclamada en una incidencia, entrega otra agencia operativa de otra red, con dos personas. El piloto exige al menos dos agencias propias (Pedro, 2026-12-19).
 47. La espera de 24 horas de un master no afecta al reembolso que la central pide en su liquidación (Pedro, 2026-12-19).
+48. Las salidas de Send (ganancias, IVA y capital) van a cuentas de destino registradas entre dos personas, visibles completas para quien confirma y comprobadas al conciliar. Quien pide la salida no la transfiere (Pedro, 2026-12-19).
+49. Una incidencia de `anulacion` solo existe si anuló un agente. Si anuló la central, se reclama la entrega, ya hecha. Matiza la 36 (Pedro, 2026-12-19).
+50. Resolver una incidencia necesita a otra persona también a favor de la agencia. Quien reclama puede pedir que se reabra una vez, en 30 días, y la gestiona otra persona. Amplía la 38 (Pedro, 2026-12-19).
+51. Durante la espera de un cliente, la app no muestra el código de cobro de sus envíos pendientes. Amplía la 29 (Pedro, 2026-12-19).
+52. Quien confirma una cuenta bancaria escribe el número completo. Amplía la 17 (Pedro, 2026-12-19).
+53. Al bloquear a un cliente se detienen sus retiros pendientes hasta que la central lo revise. Sus envíos se siguen cobrando, salvo que la central retenga uno concreto con motivo (Pedro, 2026-12-19).
+54. Importe mínimo de 1.000 XAF, configurable, en recargas, retiros y reembolsos. Una anulación puede superar el saldo máximo del cliente (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.

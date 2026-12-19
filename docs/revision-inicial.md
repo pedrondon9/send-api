@@ -2,7 +2,7 @@
 
 Resultado de la fase 00, hecho sobre el contrato `1.0.0-borrador.9`. Todavía no hay código: se ha comprobado el diseño, no un programa.
 
-**Conclusión.** No queda ninguna contradicción grave sin decisión. Pedro cerró la fase 00 el 2026-12-19. Quedan cinco preguntas, y ninguna impide empezar la fase 01.
+**Conclusión.** Pedro cerró la fase 00 el 2026-12-19. Una revisión posterior, sobre el commit `a163f56`, encontró tres problemas graves y tres medios que este documento no recogía o daba por menores. Todos están decididos, pero **`1.0.0-borrador.9` todavía no los incluye**: los aplica la fase 03 antes de publicar `1.0.0`. Quedan seis preguntas, y ninguna impide empezar la fase 01.
 
 ## Preguntas para Pedro, por importancia
 
@@ -13,6 +13,7 @@ Resultado de la fase 00, hecho sobre el contrato `1.0.0-borrador.9`. Todavía no
 | 3 | ¿Qué se hace con un envío que nadie cobra (P9) y con un retiro que nadie recoge (M1)? | Alerta a los 30 días; el retiro no caduca |
 | 4 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | Sí |
 | 5 | Plazos elegidos sin confirmar: M15 | Los de `docs/02` |
+| 6 | ¿Son correctas las interpretaciones sin confirmar? Tres de `borrador.9`, seis de los cambios posteriores y las de la última revisión, todas en este documento | Se aplican como están escritas |
 
 Antes de abrir al público siguen pendientes P2, P3, P10 y P11, que no dependen del código.
 
@@ -79,7 +80,7 @@ Además:
 
 ## Estado del repositorio y secretos
 - **Sin código anterior, no se crea `v0-anterior`** ni la rama `reescritura`: este repositorio empezó vacío de código.
-- **Búsqueda de secretos** en todo el historial, hasta el commit `8050a0e`, por patrones habituales: claves de AWS, identificadores y claves de Twilio, cadenas de conexión de MongoDB, claves privadas y tokens JWT. **Ninguna coincidencia.** `.env.example` no lleva valores secretos y ningún `.env` se ha subido nunca. No sustituye a la herramienta que añade la fase 01.
+- **Búsqueda de secretos** en todo el historial, hasta el commit `a163f56`, por patrones habituales: claves de AWS, identificadores y claves de Twilio, cadenas de conexión de MongoDB, claves privadas y tokens JWT. **Ninguna coincidencia.** `.env.example` no lleva valores secretos y ningún `.env` se ha subido nunca. No sustituye a la herramienta que añade la fase 01.
 - Esto no cubre el repositorio del sistema anterior: sus claves se dan por comprometidas (`docs/06-seguridad.md`).
 
 ## Cruce de rutas, tablas y permisos
@@ -115,7 +116,7 @@ Comprobado sobre el contrato completo:
 - Toda ruta que pide sesión reforzada declara `SEGUNDO_FACTOR`, y toda la que confirma con el PIN, `PIN_INCORRECTO`.
 - Todos los tipos de operación están descritos en `docs/02`.
 
-**Acciones sin ruta:** crear y editar ciudades (M3), gestionar varios empleados por agencia (M4), reasignar una salida de la central (M30) y registrar las cuentas bancarias de Send (M31). **Tablas sin ruta propia, a propósito:** `rol`, que es fija, y `vinculo_cuentas`, `intento_acceso` e `idempotencia`, que son internas.
+**Acciones sin ruta:** crear y editar ciudades (M3), gestionar varios empleados por agencia (M4), reasignar una salida de la central (M30), registrar las cuentas bancarias de Send (G21), reabrir una incidencia (G23) y retener un envío (D3). **Tablas sin ruta propia, a propósito:** `rol`, que es fija, y `vinculo_cuentas`, `intento_acceso` e `idempotencia`, que son internas.
 
 ## Fallos del sistema anterior
 Qué los impide en el diseño. La prueba llega en la fase que indica `docs/09`.
@@ -161,7 +162,7 @@ Ninguno queda sin cubrir.
 
 ## Graves
 
-Ninguna abierta. Resueltas en `1.0.0-borrador.5` (Pedro, 2026-12-19):
+Ninguna sin decidir. G21 a G23 están pendientes de aplicar en el contrato. Resueltas en `1.0.0-borrador.5` (Pedro, 2026-12-19):
 
 | N.º | Problema | Solución |
 |---|---|---|
@@ -209,6 +210,34 @@ Resueltas después, sin cambiar de versión, tras la revisión del commit `8050a
 - El pago entre agencias de la misma red avisa, pero no se impide. Vale también para la red de la empresa.
 - Los números de las transferencias devueltas cuentan como entradas.
 
+Decididas tras la revisión del commit `a163f56` (Pedro, 2026-12-19). **Pendientes de aplicar en el contrato, en la fase 03:**
+
+| N.º | Problema | Solución |
+|---|---|---|
+| G21 | Antes M31. Quien pedía una salida de Send la transfería, y nadie veía a qué cuenta: podía enviarla a la suya | Cuentas de destino registradas entre dos personas, visibles al confirmar y comprobadas al conciliar. Quien pide no transfiere |
+| G22 | Una incidencia de `anulacion` sobre un envío anulado por la central o desde la app podía pagar dos veces | Solo si anuló un agente. Si no, se reclama la entrega ya hecha. Lo impone la base |
+| G23 | Una sola persona podía abrir una incidencia y rechazarla, y el cliente no podía volver a reclamar | Resolverla necesita siempre a otra persona, y se puede reabrir una vez |
+
+## Medias
+De la misma revisión, también decididas y pendientes de la fase 03.
+
+| N.º | Problema | Solución |
+|---|---|---|
+| D1 | Quien recuperaba la cuenta de un cliente con su SIM veía el código de cobro de sus envíos pendientes | Durante la espera no se muestra, solo la referencia |
+| D2 | Antes M26. Quien confirmaba una cuenta bancaria veía solo los últimos 4 | Escribe el número completo, que debe coincidir |
+| D3 | Un retiro pedido antes de bloquear a un cliente se podía cobrar | Queda detenido. Un envío concreto se puede retener |
+
+**Interpretaciones sin confirmar de esta revisión:**
+- Transfiere una salida quien la confirmó. Si pudiera hacerlo cualquiera, dos personas podrían transferirla a la vez. Ya no puede conciliarla: hacen falta tres personas.
+- Los fondos por devolver no cambian: los sigue transfiriendo quien los pidió, porque la decisión no los nombra. Su cuenta ya se registra entre dos personas.
+- Hay una cuenta de destino vigente por uso: ganancias, IVA y capital.
+- En una incidencia de cobro, quien puede pedir que se reabra es el destinatario. Los 30 días cuentan desde que se resolvió.
+- La reabre quien no participó en la primera, y no la resuelve ni quien la reabre ni quien resolvió la primera.
+- «Que la central lo revise» significa desbloquear al cliente o anular el retiro.
+- Retener un envío lo hace una sola persona, con `operaciones.anular`.
+- El mínimo de recarga vale para las tres clases de recarga. El de reembolso no se aplica a una liquidación ni a los fondos por devolver, para no impedir una baja.
+- Sin decidir: si se puede confirmar una recarga pedida antes de bloquear al cliente. Se resuelve antes de la fase 08.
+
 ## Menores
 
 Se resuelven en la fase 03.
@@ -220,7 +249,7 @@ Se resuelven en la fase 03.
 | M3 | No hay rutas para crear ni editar ciudades | Cargarlas con una migración en la versión 1 |
 | M4 | `agencia_usuario` admite varios empleados por agencia, pero ninguna ruta los gestiona. Estado, teléfono e invitación son los del titular | Un usuario por agencia en la versión 1 |
 | M5 | `POST /yo/contrasena` y `recuperar/completar` aceptan 10 caracteres; agentes y central necesitan 12 | Validarlo según el tipo de cuenta y decirlo en el contrato |
-| M6 | Faltan `PRODUCTO_INACTIVO`, `CUENTA_SIN_VERIFICAR` y `LIMITE_SUPERADO` en crear retiro. El resto, resuelto en `borrador.9` | Completarlos en la fase 03 |
+| M6 | Faltan `PRODUCTO_INACTIVO`, `CUENTA_SIN_VERIFICAR` y `LIMITE_SUPERADO` en crear retiro; `PRODUCTO_INACTIVO` al pagar un cobro y al confirmar en el monedero; y el error de código equivocado en `acceso/totp/confirmar` y `yo/telefono/confirmar` | Completarlos en la fase 03 |
 | M7 | `POST /monedero/retiros` no lleva `comisionVista`, aunque el retiro puede tener comisión | Añadirla antes de `1.0.0` |
 | M8 | Un código TOTP equivocado responde `CODIGO_SMS` | Renombrar el error a uno neutro antes de `1.0.0` |
 | M9 | Bloquear o desbloquear a un cliente no lleva `Idempotency-Key` ni segundo factor; a un agente, sí | Igualarlos |
@@ -240,12 +269,12 @@ Se resuelven en la fase 03.
 | M23 | El master ve que su reembolso se rechazó, pero no el motivo | Decidir si se le muestra |
 | M24 | Al reasignar un reembolso, la comprobación en el banco de quien lo recibe es una norma, no un control | Pedir una confirmación expresa, como al rechazar |
 | M25 | Resuelto en `borrador.9`: los topes y plazos protegidos se cambian con dos personas | — |
-| M26 | Quien confirma una cuenta bancaria ve solo los últimos 4, así que no puede detectar un error en el resto | Que escriba el número completo y deba coincidir |
+| M26 | Sube a media: D2 | — |
 | M27 | El formato del número de cuenta es provisional: de 8 a 34 letras y cifras | Confirmarlo con los bancos |
 | M28 | Resuelto en `borrador.8`: el tipo se deduce y no se edita | — |
 | M29 | Resuelto en `borrador.8` y ampliado en `borrador.9`: dos personas, y Send completa lo que falte | — |
-| M30 | Si quien pidió una salida de la central ya confirmada no está disponible, nadie puede transferirla ni rechazarla | Añadir una reasignación, como en los reembolsos |
-| M31 | Una retirada de ganancias, un pago de IVA o una devolución de capital no guardan la cuenta bancaria de destino | Registrar las cuentas de destino de Send con dos personas |
+| M30 | Si quien confirmó una salida de la central no está disponible, nadie puede transferirla ni rechazarla | Añadir una reasignación, como en los reembolsos |
+| M31 | Sube a grave: G21 | — |
 | M32 | Resuelto en `borrador.8`: liquidación y baja definitiva | — |
 | M33 | Anular una recarga de master ya verificada deja en el banco un dinero sin registrar hasta que se registre de nuevo | Crear una alerta, o no permitir anularla ya verificada |
 | M34 | Resuelto en `borrador.9`: los envíos pendientes impiden la baja, y la devolución se asigna a una agencia del master de la empresa | — |
@@ -257,3 +286,6 @@ Se resuelven en la fase 03.
 | M40 | Bloquear a un cliente, dar de baja a alguien de la central o cambiar un producto no llevan `Idempotency-Key`. Repetirlos no duplica nada | Igualarlos con M9 |
 | M41 | Si ninguna agencia de la empresa está operativa, y la reclamada es de otra red, no hay quién entregue el dinero de una incidencia | Permitir también entonces otra red, o mantener siempre dos propias |
 | M42 | Nada exige comprobar que el ordenante de un ingreso sea el master que lo reclama | Comprobarlo al verificar y declararlo en la petición |
+| M43 | Anular puede dejar a un cliente por encima de su saldo máximo | Decidido: se permite |
+| M44 | Recargas, retiros y reembolsos no tenían importe mínimo, y el contrato admite 0 | Decidido: 1.000 XAF, configurable |
+| M45 | El orden de bloqueo no incluía `caja_sesion`, `operacion_bancaria`, `numero_bancario` ni `cliente` | Resuelto en `docs/03` |

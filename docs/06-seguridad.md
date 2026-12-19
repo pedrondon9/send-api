@@ -20,6 +20,8 @@ Un duplicado de la SIM permite recuperar la contraseña y pasar el segundo facto
 
 **Riesgo que queda.** El aviso llega al mismo número, que quizá ya controla otro. Un punto de venta puede perder hasta el tope de la espera, que suma envíos y recargas de monedero. Al cliente solo lo protege la espera, porque él mismo recupera su PIN con SMS.
 
+**Envíos pendientes del cliente.** Quien entra con una SIM duplicada vería el código de cobro y el importe, y podría cobrarlos en una agencia con un documento falso. Por eso, durante la espera la app no muestra el código, solo la referencia. Queda el riesgo de que el titular no se entere en 24 horas: después, el código vuelve a verse.
+
 ## Intentos fallidos
 Valores iniciales, configurables. Los límites se aplican en este orden:
 
@@ -124,7 +126,7 @@ El agente conoce el código de cobro, porque lo imprime. Por eso solo vale para 
 La agencia de origen conoce el código de cobro y el importe. Con otra agencia de la ciudad de cobro podría marcar el envío como pagado sin entregarlo. Se limita así:
 - La agencia que creó el envío no puede pagarlo, y el pago registra un documento.
 - Alerta si ambas son de la misma red, y si una agencia acumula 2 o más incidencias de cobro en 30 días.
-- El destinatario puede reclamar durante 30 días. Responden la agencia que pagó, su master y, si no alcanza, Send.
+- El destinatario puede reclamar durante 30 días, y pedir que se reabra una vez. Responden la agencia que pagó, su master y, si no alcanza, Send.
 
 **Riesgo que queda.** El documento registrado al pagar lo escribe el agente y puede ser inventado. Dos agencias de redes distintas de acuerdo no crean la primera alerta. También puede reclamar de mala fe quien sí cobró: por eso decide otra persona, con los documentos a la vista.
 
@@ -143,7 +145,7 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 
 ## Datos
 - Número de documento, número de cuenta bancaria, código de cobro y respuestas guardadas de idempotencia cifrados (AES-256-GCM), con claves fuera de la base e identificador de clave para poder rotarlas.
-- El número de cuenta bancaria no aparece en registros, errores, auditoría, informes ni SMS: solo los últimos 4. Completo, únicamente para quien tiene tomado un reembolso de ese master. Cada vez que se muestra queda en la auditoría.
+- El número de cuenta bancaria no aparece en registros, errores, auditoría, informes ni SMS: solo los últimos 4. Completo, únicamente para quien tiene tomado un reembolso de ese master. El de una cuenta de destino de Send, para quien puede confirmar la salida, la transfiere o la concilia. Quien confirma una cuenta nueva no lo ve: lo escribe. Cada vez que se muestra queda en la auditoría.
 - Las respuestas de idempotencia pueden contener códigos de cobro y números de cuenta: se borran a las 24 horas y solo se devuelven al mismo usuario, con su sesión.
 - Conservación de operaciones e identificación: 10 años como valor provisional, pendiente de asesoría legal.
 - Datos reales nunca en local ni en ensayo.
@@ -154,4 +156,4 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 - **Todas las claves del sistema anterior (Twilio, MongoDB, proveedor internacional, token) se dan por comprometidas y se revocan.**
 
 ## Auditoría
-Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, comando del servidor, masters, recogidas de comisión, recargas y retiradas en una red, tesorería, justificantes (subir, añadir y descargar), verificaciones bancarias, transferencias devueltas, liquidaciones y bajas, esperas, devoluciones de efectivo y su prueba, incidencias, reclamaciones, sus compensaciones y cierres, fondos por devolver, parámetros, bloqueos, tarifas, productos, roles y exportaciones.
+Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, cuentas de destino de Send, retenciones de envíos, comando del servidor, masters, recogidas de comisión, recargas y retiradas en una red, tesorería, justificantes (subir, añadir y descargar), verificaciones bancarias, transferencias devueltas, liquidaciones y bajas, esperas, devoluciones de efectivo y su prueba, incidencias, reclamaciones, sus compensaciones y cierres, fondos por devolver, parámetros, bloqueos, tarifas, productos, roles y exportaciones.
