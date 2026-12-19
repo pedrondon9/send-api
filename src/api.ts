@@ -1,6 +1,8 @@
-import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import { ApiModule } from './api.module.js';
+import { crearApi } from './crear-api.js';
+import { arrancar } from './infra/arrancar.js';
 
-const api = await NestFactory.create(ApiModule);
-await api.listen(3000);
+await arrancar('api', async (configuracion, registro) => {
+  const api = await crearApi(configuracion, registro);
+  await api.listen(configuracion.puerto);
+  registro.info({ entorno: configuracion.entorno, puerto: configuracion.puerto }, 'API en marcha');
+});
