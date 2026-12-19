@@ -2,12 +2,12 @@
 
 Claude Code actualiza este archivo al terminar cada fase.
 
-**Fase en curso:** 01, cuando Pedro apruebe la 00
+**Fase en curso:** 01, sin empezar
 **Versión del contrato:** 1.0.0-borrador.9
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
-| 00 Revisar y preparar el repositorio | Entregada, por aprobar | 2026-12-19 | Resultado en `docs/revision-inicial.md`. Solo diseño: aún no hay código ni comandos `pnpm` |
+| 00 Revisar y preparar el repositorio | Terminada | 2026-12-19 | Cerrada por Pedro. Resultado en `docs/revision-inicial.md`. Solo diseño: aún no hay código ni comandos `pnpm` |
 | 01 Base | Pendiente | | |
 | 02 Dinero y comisiones | Pendiente | | |
 | 03 Contrato publicado | Pendiente | | |
@@ -24,4 +24,4 @@ Claude Code actualiza este archivo al terminar cada fase.
 Último borrador: `1.0.0-borrador.9`, con las decisiones de la revisión de la fase 00. La fase 03 resuelve los asuntos menores de `docs/revision-inicial.md` y publica `1.0.0`.
 
 ## Deuda conocida
-- Sin código, ninguna. Hay seis preguntas abiertas en `docs/revision-inicial.md`. P24 se necesita en la fase 07 y P25, en la 09.
+- Sin código, ninguna. Hay cinco preguntas abiertas en `docs/revision-inicial.md`. P24 se necesita en la fase 07.

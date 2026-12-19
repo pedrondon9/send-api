@@ -42,7 +42,7 @@ El quiosco lo maneja **el agente**, no el cliente.
 ### Administración, para la central
 1. Inicio: totales del día, gráfico de 7, 30 y 90 días, agentes, últimas operaciones, alertas.
 2. Transacciones: buscar, filtrar, ver detalle con sus asientos, anular con motivo, devoluciones de efectivo pendientes e incidencias. Un envío se anula sin devolver la comisión; si el error es de Send, se puede pedir «devolver comisión», que confirma otra persona.
-3. Masters: crear, editar, bloquear, recargar, cuenta bancaria, su red de puntos de venta, y liquidación y baja.
+3. Masters: crear, editar, bloquear, recargar, cuenta bancaria, su red de puntos de venta, reclamaciones, y liquidación y baja.
 4. Banco: bandeja «Por verificar» con los justificantes a la vista, reembolsos, recargas e informe de conciliación.
 5. Tesorería: saldos, reinversión, aportación y devolución de capital, retirada de ganancias y pago de IVA. Fondos por devolver a masters de baja.
 6. Clientes: buscar, ver estado, bloquear y desbloquear.

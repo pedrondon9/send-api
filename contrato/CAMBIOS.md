@@ -1,7 +1,7 @@
 # Cambios del contrato
 
 ## 1.0.0-borrador.9
-Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con teléfonos no válidos, incidencias que cubre Send y fondos por devolver: solo añade rutas, campos de respuesta y valores. Si copiaste el archivo antes, vuelve a copiarlo. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
+Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con teléfonos no válidos, incidencias que cubre Send, reclamaciones y fondos por devolver: solo añade rutas, campos de respuesta y valores. Si copiaste el archivo antes, vuelve a copiarlo. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 
 **Qué archivo copiar, sin editarlo**
 
@@ -81,8 +81,10 @@ Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con tel�
 - Los topes que exigen otra persona se miden por la suma de 24 horas: usa `confirmacion` y `estado`, no compares importes.
 - `Aprobacion.tipo` añade `parametro`, `transferencia_devuelta`, `levantar_espera` e `incidencia`. Alertas nuevas: `devolucion_sin_codigo`, `transferencia_devuelta`, `incidencia_sin_saldo` y `telefono_repetido`.
 - **Incidencias:** resolver a favor del remitente nunca falla por saldo. `pagos` dice quién paga, y `reclamacion`, si Send adelantó dinero.
+- **Reclamaciones:** en `/admin/reclamaciones` se compensan o se declaran incobrables, y otra persona lo confirma en `/admin/peticiones-reclamacion`. `Liquidacion` añade `reclamacionPendiente`.
+- **Masters:** con una reclamación abierta, `POST /master/reembolsos` responde `RECLAMACION_ABIERTA`. `ResumenMaster.reclamacionPendiente` dice cuánto debe: muéstralo y desactiva el botón.
 - **Master de baja:** lo que devuelve el banco queda en `/admin/fondos-por-devolver`. Se registra una cuenta bancaria nueva, se pide la salida, otra persona la confirma y quien la pidió la transfiere. `Tesoreria` añade `fondosPorDevolver`. Su alerta no se puede cerrar a mano.
-- Tipo nuevo `devolucion_fondos` en operaciones, banco y aprobaciones. El filtro de `GET /admin/banco/operaciones` admite `devuelta`.
+- Tipo nuevo `devolucion_fondos` en operaciones, banco y aprobaciones; `compensacion_reclamacion` en operaciones y aprobaciones, y `reclamacion_incobrable` en aprobaciones. El filtro de `GET /admin/banco/operaciones` admite `devuelta`.
 - **Masters:** `POST /yo/pin` exige `pinActual`. Durante una espera, pedir un reembolso o recargar un punto de venta responde `SALIDA_EN_ESPERA`.
 
 | Ruta nueva | Aplicación | Permiso | Clave | Segundo factor |
@@ -111,6 +113,12 @@ Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con tel�
 | `POST /admin/cambios-parametros/{id}/confirmar` | Administración | `configuracion.cambiar` | Sí | Sí |
 | `POST /admin/cambios-parametros/{id}/rechazar` | Administración | `configuracion.cambiar` | Sí | No |
 | `GET /admin/informes/reclamaciones-masters` | Administración | `operaciones.ver` | No | No |
+| `GET /admin/reclamaciones` | Administración | `operaciones.ver` | No | No |
+| `POST /admin/reclamaciones/{id}/compensar` | Administración | `masters.gestionar` | Sí | Sí |
+| `POST /admin/reclamaciones/{id}/incobrable` | Administración | `masters.gestionar` | Sí | Sí |
+| `GET /admin/peticiones-reclamacion` | Administración | `masters.gestionar` | No | No |
+| `POST /admin/peticiones-reclamacion/{id}/confirmar` | Administración | `masters.gestionar` | Sí | Sí |
+| `POST /admin/peticiones-reclamacion/{id}/rechazar` | Administración | `masters.gestionar` | Sí | No |
 | `GET /admin/fondos-por-devolver` | Administración | `masters.recargar` | No | No |
 | `GET /admin/fondos-por-devolver/salidas` | Administración | `masters.recargar` | No | No |
 | `POST /admin/fondos-por-devolver/salidas` | Administración | `masters.recargar` | Sí | Sí |

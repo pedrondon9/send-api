@@ -2458,7 +2458,8 @@
      "devolucion_capital",
      "retirada_ganancias",
      "pago_iva",
-     "devolucion_fondos"
+     "devolucion_fondos",
+     "compensacion_reclamacion"
     ]
    },
    "Rol": {
@@ -2544,6 +2545,7 @@
      "OPERACION_EN_CURSO",
      "SALDO_INSUFICIENTE",
      "SIN_CUENTA_BANCARIA",
+     "RECLAMACION_ABIERTA",
      "CAJA_CERRADA",
      "EFECTIVO_INSUFICIENTE",
      "CODIGO_O_IMPORTE",

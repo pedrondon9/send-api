@@ -2,27 +2,30 @@
 
 Resultado de la fase 00, hecho sobre el contrato `1.0.0-borrador.9`. Todavía no hay código: se ha comprobado el diseño, no un programa.
 
-**Conclusión.** No queda ninguna contradicción grave sin decisión. Quedan seis preguntas para Pedro. Ninguna impide empezar la fase 01.
+**Conclusión.** No queda ninguna contradicción grave sin decisión. Pedro cerró la fase 00 el 2026-12-19. Quedan cinco preguntas, y ninguna impide empezar la fase 01.
 
 ## Preguntas para Pedro, por importancia
 
 | N.º | Pregunta | Mientras tanto |
 |---|---|---|
-| 1 | **¿Cómo se cobra una reclamación de Send contra un master, y cuándo se cierra?** ¿Se descuenta de su saldo, de un reembolso o de sus fondos por devolver? (P25) | Solo queda en el informe; no se descuenta nada |
-| 2 | ¿El banco cobra comisión al devolver una transferencia? Entonces llegaría menos importe del que salió | Solo se admite el importe exacto |
-| 3 | ¿Son correctos los valores de las anulaciones y entregas sin SMS? (P24) | 3 al día y 300.000 XAF contando ambas juntas; alerta desde la segunda en 7 días |
-| 4 | ¿Qué se hace con un envío que nadie cobra (P9) y con un retiro que nadie recoge (M1)? | Alerta a los 30 días; el retiro no caduca |
-| 5 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | Sí |
-| 6 | Plazos elegidos sin confirmar: M15 | Los de `docs/02` |
+| 1 | ¿El banco cobra comisión al devolver una transferencia? Entonces llegaría menos importe del que salió | Solo se admite el importe exacto |
+| 2 | ¿Son correctos los valores de las anulaciones y entregas sin SMS? (P24) | 3 al día y 300.000 XAF contando ambas juntas; alerta desde la segunda en 7 días |
+| 3 | ¿Qué se hace con un envío que nadie cobra (P9) y con un retiro que nadie recoge (M1)? | Alerta a los 30 días; el retiro no caduca |
+| 4 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | Sí |
+| 5 | Plazos elegidos sin confirmar: M15 | Los de `docs/02` |
 
 Antes de abrir al público siguen pendientes P2, P3, P10 y P11, que no dependen del código.
 
 ## Interpretaciones de las decisiones de `borrador.9`
-Cosas que las decisiones no decían y hubo que concretar. Pedro confirmó el 2026-12-19 las de reasignar, entregas, incidencias, espera, suma y PIN del cliente. Las demás siguen a la espera.
-- **Comisión del master en una incidencia.** Incluye la que está por recoger en la agencia reclamada, porque ya es suya. No la de sus otras agencias. *Sin confirmar.*
-- **Apartar al abrir.** También se aparta el dinero del master, para que no lo retire mientras se decide. Send solo paga al resolver. *Sin confirmar.*
-- **Teléfono del remitente.** Se rechaza también el de una cuenta de baja, mientras siga ocupado (M11). *Sin confirmar.*
-- **Fondos por devolver.** Los gestiona quien tiene `masters.recargar`. La cuenta nueva debe ser distinta de la que falló. *Sin confirmar.*
+Cosas que las decisiones no decían y hubo que concretar. Pedro confirmó el 2026-12-19 las de reasignar, entregas, incidencias, espera, suma, PIN del cliente, teléfono del remitente y fondos por devolver. Siguen sin confirmar las cuatro de reclamaciones que siguen, la de «devoluciones de su red», la de parámetros protegidos y la del redondeo.
+- **Reclamación y salidas de la central.** El bloqueo vale también para el reembolso de la liquidación y la salida de fondos por devolver. Si no, el dinero saldría antes de cobrar.
+- **Reembolsos pedidos antes de la reclamación.** Siguen su curso.
+- **Quién compensa.** Quien tiene `masters.gestionar`, que ya mueve el dinero del master en una liquidación.
+- **Reclamación y baja.** Una abierta no impide la baja definitiva.
+- **Comisión del master en una incidencia.** Incluye la que está por recoger en la agencia reclamada, porque ya es suya. No la de sus otras agencias.
+- **Apartar al abrir.** También se aparta el dinero del master, para que no lo retire mientras se decide. Send solo paga al resolver.
+- **Teléfono del remitente.** Se rechaza también el de una cuenta de baja, mientras siga ocupado (M11).
+- **Fondos por devolver.** Los gestiona quien tiene `masters.recargar`. La cuenta nueva debe ser distinta de la que falló.
 - **Reasignar una devolución.** Se añadió una ruta para pasarla a otra agencia. Sin ella, una red bloqueada con devoluciones pendientes no se podría liquidar nunca.
 - **«Devoluciones de su red»** son las que debe entregar una agencia de ese master. Las ya asignadas a la empresa no impiden liquidarlo.
 - **Entrega por encima del tope.** «Solo la central» se aplica como una autorización de la central para esa entrega, porque la central no maneja efectivo.
@@ -60,6 +63,8 @@ Con la tarifa inicial y masters `capital_propio`. Cada asiento suma cero, y ning
 | La misma, con el master de baja | ingresos_send −100.000 · devoluciones_pendientes +100.000 | — |
 | Transferencia devuelta de 300.000 | banco_respaldo −300.000 · master +300.000 | — |
 | La misma, con el master de baja | banco_respaldo −300.000 · fondos_por_devolver +300.000 | — |
+| Compensar 20.000 de los 27.000 que adelantó Send | master −20.000 · ingresos_send +20.000 | — |
+| Declarar incobrable el resto | Ninguno: 7.000 de pérdida en el informe | — |
 | Se devuelve a su titular | fondos_por_devolver −300.000 · salidas_reservadas +300.000, y al transferir salidas_reservadas −300.000 · banco_respaldo +300.000 | — |
 
 Además:
@@ -67,7 +72,7 @@ Además:
 - En 300.000 repartos al azar, con porcentajes válidos, la parte de los agentes más el IVA nunca supera la comisión.
 
 ## Cruce de rutas, tablas y permisos
-231 operaciones. Todas declaran permiso y aplicación, y todas tienen tablas en `docs/04`. «Libro» son `cuenta`, `asiento` y `movimiento`.
+237 operaciones. Todas declaran permiso y aplicación, y todas tienen tablas en `docs/04`. «Libro» son `cuenta`, `asiento` y `movimiento`.
 
 | Grupo | Rutas | Permisos | Tablas principales |
 |---|---|---|---|
@@ -84,6 +89,7 @@ Además:
 | Central: masters, liquidación y baja | 20 | `masters.gestionar`, `masters.recargar`, `operaciones.ver` | `master`, `baja_master`, `recarga_master`, `reembolso_master`, `cambio_telefono`, `cambio_cuenta_bancaria`, libro |
 | Central: recargas y reembolsos | 12 | `masters.recargar`, `operaciones.ver`, `reembolsos.reasignar` | `recarga_master`, `reembolso_master`, `reembolso_toma`, `operacion_bancaria`, libro |
 | Central: banco | 11 | `banco.operar`, `banco.verificar` | `operacion_bancaria`, `justificante`, `verificacion_bancaria`, `transferencia_devuelta`, libro |
+| Central: reclamaciones | 6 | `masters.gestionar`, `operaciones.ver` | `reclamacion_master`, `peticion_reclamacion`, libro |
 | Central: fondos por devolver | 6 | `masters.recargar` | `salida_fondos`, `cuenta_bancaria`, `operacion_bancaria`, libro |
 | Central: tesorería e IVA | 12 | `ganancias.retirar`, `iva.pagar`, `masters.recargar`, `tesoreria.ver` | `movimiento_central`, `recarga_master`, `operacion_bancaria`, libro |
 | Central: clientes | 3 | `clientes.bloquear`, `operaciones.ver` | `cliente`, `sesion` |
@@ -193,7 +199,7 @@ Se resuelven en la fase 03.
 | M12 | El titular de dos puntos de venta, o un master o agente que quiera ser cliente, necesita dos números | Confirmarlo con el negocio |
 | M13 | Un solo superadmin puede bloquear, dar de baja o bajar de rol a todos los demás | Exigir también dos personas |
 | M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — |
-| M15 | Plazos provisionales elegidos sin confirmar: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Confirmarlos (pregunta 6) |
+| M15 | Plazos provisionales elegidos sin confirmar: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Confirmarlos (pregunta 5) |
 | M16 | El número de transferencia de un reembolso no es único: podría registrarse el mismo en dos | Índice único, como en el número de ingreso |
 | M17 | Resuelto en `borrador.6`: una sola cuenta bancaria, registrada con dos personas. Desde `borrador.7` es del master | — |
 | M18 | Resuelto en `borrador.6`: segunda persona desde un importe, e informe de conciliación diaria | — |

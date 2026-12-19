@@ -6131,7 +6131,9 @@
         "transferencia_devuelta",
         "levantar_espera",
         "incidencia",
-        "devolucion_fondos"
+        "devolucion_fondos",
+        "compensacion_reclamacion",
+        "reclamacion_incobrable"
        ]
       }
      },
@@ -11065,7 +11067,7 @@
    },
    "post": {
     "operationId": "pedirReembolso",
-    "summary": "Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado",
+    "summary": "Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación",
     "tags": [
      "master"
     ],
@@ -11141,6 +11143,7 @@
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
      "SALIDA_EN_ESPERA",
+     "RECLAMACION_ABIERTA",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -11881,7 +11884,7 @@
   "/admin/masters/{id}/liquidacion/reembolsar": {
    "post": {
     "operationId": "pedirReembolsoLiquidacion",
-    "summary": "Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. Requiere sesión reforzada",
+    "summary": "Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -11952,6 +11955,7 @@
      "SIN_CUENTA_BANCARIA",
      "SALDO_INSUFICIENTE",
      "SEGUNDO_FACTOR",
+     "RECLAMACION_ABIERTA",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -13830,7 +13834,7 @@
   "/admin/informes/reclamaciones-masters": {
    "get": {
     "operationId": "informeReclamacionesMasters",
-    "summary": "Lo que Send adelantó en incidencias y debe cada master. JSON o CSV",
+    "summary": "Lo que Send adelantó en incidencias, lo compensado, lo que debe cada master y las pérdidas. JSON o CSV",
     "tags": [
      "admin"
     ],
@@ -13860,6 +13864,19 @@
       "required": false,
       "schema": {
        "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "abierta",
+        "saldada",
+        "incobrable"
+       ]
       }
      },
      {
@@ -14113,7 +14130,7 @@
    },
    "post": {
     "operationId": "pedirSalidaFondos",
-    "summary": "Pide transferir todo el saldo de un master a su cuenta bancaria nueva, y lo aparta. Siempre la confirma otra persona. Requiere sesión reforzada",
+    "summary": "Pide transferir todo el saldo de un master a su cuenta bancaria nueva, y lo aparta. Siempre la confirma otra persona. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -14180,6 +14197,7 @@
      "SALDO_INSUFICIENTE",
      "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
+     "RECLAMACION_ABIERTA",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -14408,6 +14426,508 @@
      "OPERACION_EN_CURSO"
     ]
    }
+  },
+  "/admin/reclamaciones": {
+   "get": {
+    "operationId": "listarReclamaciones",
+    "summary": "Reclamaciones de Send contra masters",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "abierta",
+        "saldada",
+        "incobrable"
+       ]
+      }
+     },
+     {
+      "name": "master",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ReclamacionMaster"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/reclamaciones/{id}/compensar": {
+   "post": {
+    "operationId": "pedirCompensacion",
+    "summary": "Pide cobrar toda o parte de una reclamación abierta con dinero del master. No mueve nada hasta que otra persona lo confirme. ESTADO_NO_VALIDO si ya hay otra petición pendiente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PeticionReclamacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "origen": {
+          "type": "string",
+          "enum": [
+           "saldo",
+           "comision",
+           "fondos_por_devolver"
+          ],
+          "description": "saldo y comision: los del master. No incluye la comisión por recoger en sus puntos de venta"
+         },
+         "importe": {
+          "$ref": "#/components/schemas/Xaf",
+          "description": "Mayor que 0 y sin pasar de lo pendiente"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "origen",
+         "importe",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/reclamaciones/{id}/incobrable": {
+   "post": {
+    "operationId": "pedirIncobrable",
+    "summary": "Pide cerrar una reclamación abierta como pérdida de Send. ESTADO_NO_VALIDO si ya hay otra petición pendiente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PeticionReclamacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/peticiones-reclamacion": {
+   "get": {
+    "operationId": "listarPeticionesReclamacion",
+    "summary": "Compensaciones y cierres como incobrable, para confirmar los pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "tipo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "compensacion",
+        "incobrable"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/PeticionReclamacion"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/peticiones-reclamacion/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarPeticionReclamacion",
+    "summary": "Aplica la compensación y avisa por SMS al master, o cierra la reclamación como incobrable. Si el dinero ya no está, SALDO_INSUFICIENTE y sigue pendiente. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PeticionReclamacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/peticiones-reclamacion/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarPeticionReclamacion",
+    "summary": "Con motivo. No mueve dinero",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PeticionReclamacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
   }
  },
  "components": {
@@ -14603,7 +15123,8 @@
      "devolucion_capital",
      "retirada_ganancias",
      "pago_iva",
-     "devolucion_fondos"
+     "devolucion_fondos",
+     "compensacion_reclamacion"
     ]
    },
    "Rol": {
@@ -14666,6 +15187,7 @@
      "OPERACION_EN_CURSO",
      "SALDO_INSUFICIENTE",
      "SIN_CUENTA_BANCARIA",
+     "RECLAMACION_ABIERTA",
      "CAJA_CERRADA",
      "EFECTIVO_INSUFICIENTE",
      "CODIGO_O_IMPORTE",
@@ -16855,7 +17377,9 @@
        "transferencia_devuelta",
        "levantar_espera",
        "incidencia",
-       "devolucion_fondos"
+       "devolucion_fondos",
+       "compensacion_reclamacion",
+       "reclamacion_incobrable"
       ]
      },
      "objeto": {
@@ -17695,7 +18219,7 @@
      },
      "fondosPorDevolver": {
       "$ref": "#/components/schemas/Xaf",
-      "description": "Dinero de masters de baja, devuelto por el banco. No es de Send ni se puede usar"
+      "description": "Dinero de masters de baja, devuelto por el banco. No es de Send: solo vuelve a su titular o compensa una reclamación contra él"
      }
     },
     "required": [
@@ -17902,6 +18426,10 @@
        "$ref": "#/components/schemas/Alerta"
       },
       "description": "Abiertas, solo de su red"
+     },
+     "reclamacionPendiente": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Lo que debe a Send por reclamaciones abiertas. Si no es 0, no puede pedir reembolsos ni cobros de comisión"
      }
     },
     "required": [
@@ -17917,7 +18445,8 @@
      "puntosBloqueados",
      "limitePuntos",
      "recargasPorAceptar",
-     "alertas"
+     "alertas",
+     "reclamacionPendiente"
     ]
    },
    "OperacionRed": {
@@ -18416,11 +18945,15 @@
      },
      "puedeReembolsar": {
       "type": "boolean",
-      "description": "Todo está concentrado en su saldo y tiene cuenta bancaria"
+      "description": "Todo está concentrado en su saldo, tiene cuenta bancaria y ninguna reclamación abierta"
      },
      "puedeDarDeBaja": {
       "type": "boolean",
       "description": "Todas sus cuentas y las de su red están a cero, sin envíos, devoluciones, incidencias, recargas ni reembolsos pendientes, y con sus salidas bancarias conciliadas"
+     },
+     "reclamacionPendiente": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Lo que debe a Send por reclamaciones abiertas. Si no es 0, no se puede pedir el reembolso: antes se compensa o se declara incobrable"
      }
     },
     "required": [
@@ -18432,7 +18965,8 @@
      "incidenciasAbiertas",
      "salidasSinConciliar",
      "puedeReembolsar",
-     "puedeDarDeBaja"
+     "puedeDarDeBaja",
+     "reclamacionPendiente"
     ]
    },
    "Espera": {
@@ -19270,6 +19804,36 @@
      },
      "fecha": {
       "$ref": "#/components/schemas/FechaHora"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "abierta",
+       "saldada",
+       "incobrable"
+      ],
+      "description": "saldada: compensada por completo. incobrable: lo que faltaba es una pérdida de Send"
+     },
+     "compensado": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "pendiente": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "0 si está cerrada"
+     },
+     "perdida": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Lo declarado incobrable. 0 en los demás casos"
+     },
+     "cerradaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -19279,7 +19843,12 @@
      "incidencia",
      "referencia",
      "importe",
-     "fecha"
+     "fecha",
+     "estado",
+     "compensado",
+     "pendiente",
+     "perdida",
+     "cerradaEn"
     ]
    },
    "FondosPorDevolver": {
@@ -19446,6 +20015,114 @@
      "rechazadoPor",
      "motivoRechazo",
      "operacionBancaria",
+     "caducaEn"
+    ]
+   },
+   "PeticionReclamacion": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "reclamacion": {
+      "$ref": "#/components/schemas/ReclamacionMaster"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "compensacion",
+       "incobrable"
+      ]
+     },
+     "origen": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "saldo",
+       "comision",
+       "fondos_por_devolver",
+       null
+      ],
+      "description": "De dónde sale el dinero. null si es incobrable"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "En incobrable, lo que quedaba pendiente al pedirlo"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "completado",
+       "rechazado",
+       "caducado"
+      ]
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarla. null si no está pendiente"
+     }
+    },
+    "required": [
+     "id",
+     "reclamacion",
+     "tipo",
+     "origen",
+     "importe",
+     "motivo",
+     "estado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "rechazadoPor",
+     "motivoRechazo",
      "caducaEn"
     ]
    }

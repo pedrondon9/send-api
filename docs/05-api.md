@@ -16,7 +16,7 @@ Error:
 { "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo insuficiente", "detalle": {}, "peticion": "id" }
 ```
 
-Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `TELEFONO_NO_VALIDO` 422, `CODIGO_SMS` 422, `PRUEBA_NO_VALIDA` 422, `SALIDA_EN_ESPERA` 409, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
+Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `RECLAMACION_ABIERTA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `TELEFONO_NO_VALIDO` 422, `CODIGO_SMS` 422, `PRUEBA_NO_VALIDA` 422, `SALIDA_EN_ESPERA` 409, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
 
 ## Idempotencia y respuesta perdida
 No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente reenvía **la misma petición con la misma `Idempotency-Key`**:
@@ -39,7 +39,7 @@ El funcionamiento interno está en `docs/03-arquitectura.md`.
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 231 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 237 operaciones. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
@@ -55,6 +55,7 @@ Están en `contrato/openapi.json`, con 231 operaciones. Extensiones propias:
 - **Parámetros.** Si algún cambio toca uno con `dosPersonas`, no se aplica ninguno hasta confirmarlo en `admin/cambios-parametros`.
 - **Transferencia devuelta.** Se registra en `admin/banco/operaciones/{id}/devuelta` y se confirma en `admin/transferencias-devueltas`. Con `aFondosPorDevolver`, el dinero queda en `admin/fondos-por-devolver` hasta registrar una cuenta nueva y pedir allí su salida.
 - **Incidencias.** Resolver a favor del remitente no falla por saldo. `pagos` dice de dónde sale el dinero, y `reclamacion`, lo que adelantó Send. El total por master está en `admin/informes/reclamaciones-masters`.
+- **Reclamaciones.** Se compensan o se declaran incobrables en `admin/reclamaciones/{id}`, y otra persona lo confirma en `admin/peticiones-reclamacion`. Mientras haya una abierta, pedir un reembolso responde `RECLAMACION_ABIERTA`; `ResumenMaster.reclamacionPendiente` lo dice por adelantado.
 - **`TELEFONO_NO_VALIDO`** llega al crear un envío en agencia. No dice de quién es el número: la app pide otro teléfono del remitente.
 - **Masters.** Sus rutas empiezan por `/master` y van en la app de administración. El master sale de la sesión; un id de otra red responde `NO_ENCONTRADO`. Entra con teléfono, contraseña y SMS, sin TOTP ni sesión reforzada: confirma con su PIN.
 - El tipo de un master no se envía nunca: la API lo deduce. Un punto de venta no tiene tipo: se lee en `master.tipo`. `operativa` es `false` si está de baja o bloqueado, o si lo está su master. Un punto de una red detenida recibe `CUENTA_BLOQUEADA`.

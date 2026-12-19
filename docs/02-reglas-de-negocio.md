@@ -8,7 +8,7 @@
 | Anular operaciones, asignar y autorizar devoluciones de efectivo, y llevar incidencias | Sí | Sí | No | No |
 | Registrar, anular y rechazar recargas de masters, y tomar, confirmar, revisar, aprobar o rechazar reembolsos. Devolver fondos a un master de baja | Sí | No | Sí | No |
 | Reasignar un reembolso en proceso | Sí | No | No | No |
-| Crear y editar masters: límite, bloqueo, teléfono y cuenta bancaria. Recoger su comisión. Liquidarlos y darlos de baja | Sí | Sí | No | No |
+| Crear y editar masters: límite, bloqueo, teléfono y cuenta bancaria. Recoger su comisión. Compensar reclamaciones o declararlas incobrables. Liquidarlos y darlos de baja | Sí | Sí | No | No |
 | Puntos de venta: bloquear por encima del master, dar de baja y cambiar su teléfono de acceso | Sí | Sí | No | No |
 | Volver a activar a un punto de venta dado de baja | Sí | No | No | No |
 | Subir y ver justificantes, y registrar transferencias devueltas, de las operaciones a las que se tiene acceso | Sí | No | Sí | Sí |
@@ -40,6 +40,7 @@ Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces
 | Devolver la comisión de un envío | `operaciones.anular` | `operaciones.anular` |
 | Resolver una incidencia a favor del remitente (quien pide es quien la abrió) | `operaciones.anular` | `operaciones.anular` |
 | Registrar una transferencia devuelta por el banco | `banco.operar` | `banco.verificar` |
+| Cobrar por compensación una reclamación contra un master, o declararla incobrable | `masters.gestionar` | `masters.gestionar` |
 | Devolver fondos a un master de baja | `masters.recargar` | `masters.recargar` |
 | Terminar antes de tiempo una espera tras recuperar el acceso | `esperas.levantar` | `esperas.levantar` |
 | Cambiar un parámetro protegido (ver «Límites iniciales») | `configuracion.cambiar` | `configuracion.cambiar` |
@@ -172,7 +173,7 @@ activa o bloqueada ──> en_liquidacion ──> desactivada (definitiva)
 
 1. **Empezar.** Dos personas, con motivo y sesión reforzada. No es posible si alguna agencia de su red tiene devoluciones de efectivo pendientes: antes se entregan o se asignan a otra. El master deja de entrar y de operar, y toda su red queda bloqueada. Se anulan sus recargas a puntos de venta sin aceptar, que no habían movido dinero. Sus envíos pendientes se siguen cobrando en otras agencias.
 2. **Concentrar.** La central, con motivo, lleva todo al saldo del master: abona las recargas bancarias ya verificadas, que él ya no puede aceptar; retira el saldo de cada punto de venta; recoge las comisiones, y pasa la comisión del master a su saldo. Nunca toca las devoluciones pendientes ni lo apartado por incidencias. Se puede repetir si después entra algo más.
-3. **Devolver.** La central pide el reembolso de todo el saldo a su cuenta bancaria registrada. Sigue el proceso normal, con justificante y verificación bancaria, y no lo puede tomar quien lo pidió. Sin cuenta registrada, antes hay que registrarla. Si la cuenta se registró o cambió hace menos de 30 días (`liquidacion_cuenta_reciente_dias`), no se puede tomar hasta 72 horas después de pedirlo (`liquidacion_espera_horas`). Se vuelve a calcular si la cuenta cambia.
+3. **Devolver.** La central pide el reembolso de todo el saldo a su cuenta bancaria registrada. Sigue el proceso normal, con justificante y verificación bancaria, y no lo puede tomar quien lo pidió. Sin cuenta registrada, antes hay que registrarla. Con una reclamación abierta, antes se compensa o se declara incobrable. Si la cuenta se registró o cambió hace menos de 30 días (`liquidacion_cuenta_reciente_dias`), no se puede tomar hasta 72 horas después de pedirlo (`liquidacion_espera_horas`). Se vuelve a calcular si la cuenta cambia.
 4. **Baja definitiva.** Dos personas. Solo con todas sus cuentas y las de sus agencias a cero, sin envíos de su red, devoluciones, incidencias, recargas ni reembolsos pendientes, y con **todas las transferencias que se le hicieron conciliadas**. Una devuelta por el banco cuenta como resuelta cuando su importe ya volvió al master y se transfirió de nuevo. Se comprueba al pedirla y otra vez al confirmarla. Después aún puede abrirse una incidencia o llegar una transferencia devuelta: no reactivan al master. Ver «Incidencia» y «Transferencia devuelta».
 
 **Avisos al master por SMS:** al pedir la liquidación, al confirmarla y al pedir el reembolso.
@@ -182,7 +183,7 @@ activa o bloqueada ──> en_liquidacion ──> desactivada (definitiva)
 ## Operaciones
 Con clientes: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`.
 De la red: `recarga_master`, `recarga_interna`, `recarga_agente`, `retirada_agente`, `recogida_comision`, `comision_a_saldo`, `reembolso_master`, `comision_efectivo`.
-De la central: `reinversion`, `aportacion_capital`, `devolucion_capital`, `retirada_ganancias`, `pago_iva`, `devolucion_fondos`.
+De la central: `reinversion`, `aportacion_capital`, `devolucion_capital`, `retirada_ganancias`, `pago_iva`, `devolucion_fondos`, `compensacion_reclamacion`.
 
 Estados de un envío, recarga o retiro. Una recarga a un punto de venta usa los mismos, y `pagada` se muestra como `aceptada`. Los demás se describen en su apartado:
 
@@ -289,7 +290,9 @@ Cuando el banco devuelve una salida ya transferida, sea cual sea: reembolso, cob
 - Si el master está en liquidación, sigue en ese estado: se concentra si hace falta y se pide otro reembolso.
 - Si el master ya está de baja definitiva, sigue de baja y el importe va a `fondos_por_devolver`.
 
-**Fondos por devolver.** Es dinero del titular, no de Send: nunca pasa a ganancias, tesorería, otro master ni otra cuenta, y no compensa una reclamación.
+**Fondos por devolver.** Es dinero del titular, no de Send: nunca pasa a la tesorería, a otro master ni a otra cuenta. La única excepción es compensar una reclamación abierta contra ese mismo master.
+Con una reclamación abierta no se puede pedir su salida: `RECLAMACION_ABIERTA`. Antes se compensa o se declara incobrable.
+
 1. Se registra una cuenta bancaria nueva, posterior a la devolución, distinta de la que falló y a nombre del mismo titular. Con dos personas, como cualquier otra.
 2. Una persona pide la salida, siempre de todo el saldo, que queda apartado. Es una «Salida bancaria»: otra la confirma antes de transferir, sea cual sea el importe; quien la pidió transfiere con su justificante, y otra persona la concilia.
 3. Con una salida sin terminar no se puede cambiar la cuenta bancaria ni pedir otra.
@@ -311,7 +314,7 @@ pendiente ──> en_proceso ──> aprobado
     └───────> anulado   (por el master)
 ```
 
-1. **Pedir.** El importe sale del saldo o de la comisión recogida, según elija, y queda reservado. Si no alcanza, `SALDO_INSUFICIENTE` y no se crea nada.
+1. **Pedir.** El importe sale del saldo o de la comisión recogida, según elija, y queda reservado. Si no alcanza, `SALDO_INSUFICIENTE` y no se crea nada. Con una reclamación abierta, `RECLAMACION_ABIERTA`.
 2. **Tomar.** Quien va a transferir, nunca quien lo pidió, lo toma **antes** de ir al banco, con sesión reforzada, y recibe la cuenta de destino completa. Solo una persona puede tomarlo. Desde ese momento el master ya no puede anularlo.
 3. **Confirmar, si es grande.** Si la suma de 24 horas es igual o mayor que el parámetro `reembolso_confirmacion_desde` (provisional: 1.000.000 XAF), otra persona lo confirma **antes** de transferir, con las reglas de dos personas. Se decide al tomarlo: cambiar el parámetro después no le afecta. Si no lo ve correcto, no lo confirma y quien lo tomó lo rechaza.
 4. **Aprobar.** Solo quien lo tomó, con el número de la transferencia, su justificante y confirmando que fue a la cuenta de destino. No puede fallar por saldo. Queda pendiente de que otra persona lo concilie.
@@ -387,9 +390,27 @@ Vale para los envíos en agencia. En la app el dinero vuelve al monedero al mome
 
 Los tres primeros se apartan al abrirla, para que no se retiren mientras se decide, y se vuelve a intentar completar al resolverla. Send solo pone dinero al resolverla a favor del remitente. Si el master está de baja, sus cuentas están a cero y paga Send.
 
-**Reclamación.** Lo que adelanta Send crea una alerta y queda como reclamación contra ese master en un informe. No mueve dinero ni se cobra sola. Cómo se cobra está pendiente en P25.
+**Reclamación.** Lo que adelanta Send crea una alerta y queda como reclamación contra ese master en un informe. Crearla no mueve dinero. Ver «Reclamaciones contra un master».
 
 Una sola incidencia por anulación o entrega. Una abierta impide la baja definitiva del master.
+
+### Reclamaciones contra un master
+```
+abierta ──> saldada       (compensada por completo)
+   └──────> incobrable    (dos personas, con motivo)
+```
+
+**Mientras tenga una abierta,** el master no puede pedir reembolsos de saldo ni cobros de comisión: `RECLAMACION_ABIERTA`. Puede seguir operando su red, y ve en su resumen cuánto debe. Lo que pidió antes sigue su curso. Tampoco la central puede pedir el reembolso de su liquidación ni la salida de sus fondos por devolver.
+
+**Cobrarla por compensación.** Dos personas, con motivo y sesión reforzada.
+1. Una elige de dónde sale el dinero (el saldo del master, su comisión recogida o sus fondos por devolver) y el importe, sin pasar de lo pendiente. No aparta nada.
+2. Otra lo confirma. El dinero pasa a las ganancias de Send y se avisa por SMS al master. Si ya no alcanza, `SALDO_INSUFICIENTE` y la petición sigue pendiente.
+
+Se puede hacer en varias veces y desde varios orígenes: cada compensación tiene un solo origen. La comisión por recoger en sus puntos de venta se recoge antes.
+
+**Cerrarla.** Queda `saldada` al compensar todo. Si no se puede cobrar, dos personas la declaran `incobrable`, con motivo: no mueve dinero, porque Send ya lo había puesto, y lo pendiente queda como pérdida en el informe. Una cerrada no se reabre.
+
+Solo puede haber una petición pendiente por reclamación. Una reclamación abierta no impide la baja definitiva, que exige las cuentas a cero: queda abierta y se puede compensar si llegan fondos por devolver.
 
 ## Comisiones
 Valores iniciales: `config/comisiones-iniciales.json`. Casos de prueba: `config/casos-comisiones.json`.
@@ -460,7 +481,7 @@ Son configurables. Los topes legales están pendientes de confirmar.
 - Verificación del teléfono al crear la cuenta, acceso desde un dispositivo nuevo, recuperación y cambio de teléfono.
 - Activación de cuentas de masters, puntos de venta y personal, también tras restablecer el acceso.
 - Aviso al titular cuando se usa uno de sus códigos de recuperación y cuando su cuenta se bloquea sola.
-- Aviso al master al registrar o cambiar su cuenta bancaria, al pedir y al confirmar su liquidación, y al pedir el reembolso de esta.
+- Aviso al master al registrar o cambiar su cuenta bancaria, al pedir y al confirmar su liquidación, y al pedir el reembolso de esta. También al compensar una reclamación.
 - Aviso al titular cuando empieza una espera tras recuperar el acceso, y cuando la central la termina.
 - Código al remitente para anular en agencia o recibir una devolución, y aviso con el importe y el teléfono de soporte después.
 - Aviso al punto de venta cuando su master le retira saldo.
