@@ -136,11 +136,15 @@ activa o bloqueada ──> en_liquidacion ──> desactivada (definitiva)
 1. **Empezar.** Dos personas, con motivo y sesión reforzada. El master deja de entrar y de operar, y toda su red queda bloqueada. Se anulan sus recargas a puntos de venta sin aceptar, que no habían movido dinero. Sus envíos pendientes se siguen cobrando en otras agencias.
 2. **Concentrar.** La central, con motivo, lleva todo al saldo del master: abona las recargas bancarias ya verificadas, que él ya no puede aceptar; retira el saldo de cada punto de venta; recoge las comisiones, y pasa la comisión del master a su saldo. Se puede repetir si después entra algo más.
 3. **Devolver.** La central pide el reembolso de todo el saldo a su cuenta bancaria registrada. Sigue el proceso normal, con justificante y verificación bancaria, y no lo puede tomar quien lo pidió. Sin cuenta registrada, antes hay que registrarla.
-4. **Baja definitiva.** Dos personas. Solo con todas sus cuentas y las de sus agencias a cero, y sin recargas ni reembolsos pendientes. Se comprueba al pedirla y otra vez al confirmarla.
+4. **Baja definitiva.** Dos personas. Solo con todas sus cuentas y las de sus agencias a cero, y sin envíos de su red, recargas ni reembolsos pendientes. Se comprueba al pedirla y otra vez al confirmarla.
 
-- Los envíos pendientes no impiden la baja: su dinero está en `envios_pendientes`, no en el master.
-- Si se anula uno durante la liquidación, el importe vuelve al saldo de su agencia y hay que concentrar otra vez.
-- **Después de la baja, un envío en agencia de esa red solo se puede cobrar, no anular:** su agencia ya no existe para entregar el efectivo (regla provisional; ver M34 en `docs/revision-inicial.md`).
+**Envíos pendientes de una red en liquidación.** Impiden la baja definitiva hasta que se cobren o se anulen. Si uno sigue sin cobrar, la central puede anularlo y asignar la devolución del efectivo a **una agencia del master de la empresa**:
+- Sigue las reglas de anulación: sin comisión, salvo «devolver comisión».
+- Queda como tarea pendiente en esa agencia, que comprueba el documento del remitente. El efectivo sale de su caja al confirmarla.
+- El importe se abona al saldo de esa agencia, que es la que entrega el efectivo, y no al de la agencia de origen.
+- Un envío de más de 30 días sin cobrar ya crea una alerta. Si su master está en liquidación, la alerta es grave.
+
+Si se anula un envío sin asignarlo a otra agencia, el importe vuelve al saldo de la suya y hay que concentrar otra vez.
 
 ## Operaciones
 Con clientes: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`.

@@ -26,8 +26,9 @@
 22. **Al anular un envío, la comisión no se devuelve.** La parte de quien iba a pagar queda para Send. Si el error es de Send, la central puede devolverla entera, entre dos personas: la parte de quien envía se revierte y el resto lo pone Send. Un retiro anulado devuelve todo. Es lo que hacía el sistema anterior (`cancellTransfer.js`), salvo el destino de la parte de quien paga (Pedro, 2026-12-19).
 23. Las ganancias de Send nunca van a un master: se retiran al banco o se reinvierten en la tesorería central. Esta solo recarga al master de la empresa (Pedro, 2026-12-19).
 24. Toda operación con el banco lleva justificante, guardado en el servidor propio, y la verifica otra persona (Pedro, 2026-12-19).
-25. Un master se da de baja en dos pasos, liquidación y baja definitiva, cada uno con dos personas. La baja exige todas sus cuentas a cero (Pedro, 2026-12-19).
+25. Un master se da de baja en dos pasos, liquidación y baja definitiva, cada uno con dos personas. La baja exige todas sus cuentas a cero y ningún envío pendiente de su red (Pedro, 2026-12-19).
 26. La fase 09 se entrega en dos partes (Pedro, 2026-12-19).
+27. Si un envío de un master en liquidación sigue sin cobrar, la central puede anularlo y asignar la devolución del efectivo a una agencia del master de la empresa, con el documento del remitente. La alerta de 30 días es grave en ese caso. Se lleva al contrato en la fase 03 (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
