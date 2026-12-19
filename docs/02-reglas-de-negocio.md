@@ -6,20 +6,26 @@
 |---|---|---|---|---|
 | Ver operaciones e informes | Sí | Sí | Sí | Sí |
 | Anular operaciones | Sí | Sí | No | No |
-| Recargar agentes, anular sus recargas pendientes y tomar, confirmar, revisar, aprobar o rechazar reembolsos | Sí | No | Sí | No |
+| Registrar, anular y rechazar recargas de masters, y tomar, confirmar, revisar, aprobar o rechazar reembolsos | Sí | No | Sí | No |
 | Reasignar un reembolso en proceso | Sí | No | No | No |
-| Crear y desactivar agentes | Sí | Sí | No | No |
-| Pedir y confirmar la cuenta bancaria de un agente | Sí | Sí | No | No |
-| Bloquear y desbloquear agentes, y confirmar cambios de su teléfono de acceso | Sí | Sí | No | No |
-| Volver a activar a un agente dado de baja | Sí | No | No | No |
+| Crear y editar masters: tipo, límite, bloqueo, teléfono y cuenta bancaria. Recoger su comisión | Sí | Sí | No | No |
+| Puntos de venta: bloquear por encima del master, dar de baja y cambiar su teléfono de acceso | Sí | Sí | No | No |
+| Volver a activar a un master o punto de venta dado de baja | Sí | No | No | No |
+| Subir y ver justificantes de las operaciones a las que se tiene acceso | Sí | No | Sí | Sí |
+| Verificar operaciones en el banco | Sí | No | No | Sí |
+| Ver la tesorería | Sí | No | No | Sí |
+| Retirar o reinvertir ganancias, y aportar o devolver capital | Sí | No | No | Sí |
+| Pagar el IVA | Sí | No | No | Sí |
 | Bloquear clientes | Sí | Sí | No | No |
 | Proponer comisiones | Sí | Sí | No | No |
 | Aprobar comisiones | Sí | No | No | No |
 | Gestionar usuarios y roles | Sí | No | No | No |
 
-Claves usadas en el contrato (`x-permiso`), en el mismo orden: `operaciones.ver`, `operaciones.anular`, `agencias.recargar`, `agencias.gestionar`, `clientes.bloquear`, `tarifas.proponer`, `tarifas.aprobar`, `usuarios.gestionar`. Además, `configuracion.cambiar` (productos y límites) y `reembolsos.reasignar` solo para superadmin, y `auditoria.ver` para superadmin y contable.
+Claves usadas en el contrato (`x-permiso`), en el mismo orden: `operaciones.ver`, `operaciones.anular`, `masters.recargar`, `reembolsos.reasignar`, `masters.gestionar`, `agencias.gestionar` (esta y la reactivación, que además exige ser superadmin), `banco.operar`, `banco.verificar`, `tesoreria.ver`, `ganancias.retirar`, `iva.pagar`, `clientes.bloquear`, `tarifas.proponer`, `tarifas.aprobar`, `usuarios.gestionar`. Además, `configuracion.cambiar` (productos y límites) solo para superadmin, y `auditoria.ver` para superadmin y contable.
 
-Los agentes solo ven y operan su agencia. Los clientes solo ven lo suyo.
+**Rol `master`.** Trabaja en la app de administración con permisos propios: `red.ver`, `red.gestionar`, `red.saldo` y `red.comisiones`. Nunca dan acceso a otra red ni a funciones de la central, y ningún rol de la central los tiene. El master sale siempre de la sesión. Lo de otra red responde `NO_ENCONTRADO`.
+
+Los puntos de venta solo ven y operan lo suyo. Los clientes, también.
 
 ### Acciones que necesitan a dos personas
 Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces no cambia nada. Se puede rechazar con motivo.
@@ -27,9 +33,14 @@ Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces
 | Acción | Permiso de quien pide | Permiso de quien confirma |
 |---|---|---|
 | Proponer y aprobar una tarifa | `tarifas.proponer` | `tarifas.aprobar` |
-| Cambiar el teléfono de acceso de un agente | `agencias.gestionar` | `agencias.gestionar` |
-| Registrar o cambiar la cuenta bancaria de una agencia | `agencias.gestionar` | `agencias.gestionar` |
-| Transferir un reembolso grande (quien pide es quien lo tomó) | `agencias.recargar` | `agencias.recargar` |
+| Cambiar el teléfono de acceso de un punto de venta | `agencias.gestionar` | `agencias.gestionar` |
+| Cambiar el teléfono de acceso de un master | `masters.gestionar` | `masters.gestionar` |
+| Registrar o cambiar la cuenta bancaria de un master | `masters.gestionar` | `masters.gestionar` |
+| Transferir un reembolso grande (quien pide es quien lo tomó) | `masters.recargar` | `masters.recargar` |
+| Recarga grande de la tesorería al master de la empresa | `masters.recargar` | `masters.recargar` |
+| Reinvertir o retirar ganancias, y aportar o devolver capital | `ganancias.retirar` | `ganancias.retirar` |
+| Pagar el IVA | `iva.pagar` | `iva.pagar` |
+| Verificar una operación en el banco (quien pide es quien la registró, tomó o transfirió) | El de la operación | `banco.verificar` |
 | Cambiar el teléfono de acceso de alguien de la central | `usuarios.gestionar` | `usuarios.gestionar` |
 | Crear un superadmin o ascender a alguien a superadmin | `usuarios.gestionar` | `usuarios.gestionar` |
 | Restablecer el acceso de un superadmin | `usuarios.gestionar` | `usuarios.gestionar` |
@@ -46,22 +57,24 @@ Si fallan la 2 o la 3, se responde `SIN_PERMISO` con `detalle.motivo = "relacion
 - Rechazar no exige las reglas 2 y 3: no cambia nada.
 - Cada acción resuelta deja **una** entrada de auditoría con ambas personas y aparece en el informe de aprobaciones. Cada una aprobada, y cada intento rechazado por `relacion_reciente`, crea una alerta.
 
+Las verificaciones bancarias usan las mismas reglas, pero van al informe de conciliación en vez de al de aprobaciones, y no crean una alerta por cada una.
+
 En la apertura pueden confirmar los superadmins creados con el comando del servidor. Las demás cuentas, al cumplir 30 días.
 
 Detalle y riesgo que queda en `docs/06-seguridad.md`.
 
 ## Teléfonos
-- `telefonoPublico` de una agencia: se muestra a los clientes. Lo cambia quien tenga `agencias.gestionar`.
-- `telefonoAcceso`: sirve para entrar, recuperar la cuenta y recibir avisos de seguridad. **Es único entre todas las cuentas:** central, agentes y clientes. Si ya lo usa otra, se responde `TELEFONO_EN_USO`.
+- `telefonoPublico` de un punto de venta: se muestra a los clientes. Lo cambia su master o quien tenga `agencias.gestionar`.
+- `telefonoAcceso`: sirve para entrar, recuperar la cuenta y recibir avisos de seguridad. **Es único entre todas las cuentas:** central, masters, puntos de venta y clientes. Si ya lo usa otra, se responde `TELEFONO_EN_USO`.
 
 ## Estado de una cuenta
-Vale para agentes y personal de la central.
+Vale para masters, puntos de venta y personal de la central.
 
 | Estado | Significado |
 |---|---|
 | `invitada` | Aún no se ha activado, o se restableció su acceso |
 | `activa` | Uso normal |
-| `bloqueada` | No puede entrar por un tiempo (automático) o hasta que la central lo quite (manual). Sus datos y su saldo no cambian |
+| `bloqueada` | No puede entrar por un tiempo (automático) o hasta que alguien lo quite (manual). Sus datos y su saldo no cambian |
 | `desactivada` | Baja. No entra ni puede operar. Solo la revierte un superadmin |
 
 | | Automático | Manual |
@@ -76,19 +89,47 @@ Vale para agentes y personal de la central.
 - Los fallos desde un dispositivo reconocido se cuentan aparte y solo bloquean ese dispositivo, con las mismas duraciones.
 - La duración vuelve a 15 minutos tras 24 horas sin fallos (valor provisional).
 - Un bloqueo manual sustituye al automático. El automático termina solo.
-- El bloqueo automático es para agentes y personal. Los límites de intentos por IP, para todos.
+- El bloqueo automático es para masters, puntos de venta y personal. El de un master no detiene su red. Los límites de intentos por IP, para todos.
 
-**Desbloqueo a mano:** a un agente, quien tenga `agencias.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con sesión reforzada y motivo, y nunca uno mismo. Recuperar la contraseña no quita un bloqueo.
+**Red de un master.**
+- Su master y la central pueden bloquear un punto de venta. Son dos bloqueos distintos: cada uno quita el suyo, y con cualquiera de ellos el punto no opera. El master no puede quitar el de la central.
+- **Bloquear a un master a mano detiene toda su red**, sin cambiar el estado propio de cada punto de venta. Al desbloquearlo, cada uno vuelve al suyo. Lo mismo con la baja.
+- Una red detenida no entra, no opera y sus sesiones se cierran. Sus envíos pendientes se pueden cobrar en otras agencias.
+
+**Desbloqueo a mano:** a un punto de venta, su master o quien tenga `agencias.gestionar`; a un master, quien tenga `masters.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con motivo y nunca uno mismo. En la central, además, con sesión reforzada. Recuperar la contraseña no quita un bloqueo.
 
 El bloqueo del PIN es distinto: solo impide confirmar operaciones y se rige por `docs/06-seguridad.md`.
 
-## Tipos de agente
-`financiado`, `capital_propio`, `interno`. El tipo determina su parte de la comisión.
+## Masters y puntos de venta
+Un **master** tiene nombre, titular, teléfono de acceso, tipo, límite de puntos de venta, estado y una cuenta bancaria. Gestiona su red: no hace envíos ni toca efectivo.
+
+**Tipos:** `interno` y `capital_propio`. El tipo determina su parte de la comisión. La del `interno` es siempre 0 % y no se configura.
+
+- Cada master crea sus puntos de venta, hasta su límite, con invitación y código SMS.
+- **Todo punto de venta pertenece a un único master desde que se crea y nunca cambia.** No hay ruta ni operación para hacerlo, y la base de datos lo impide.
+- Un punto de venta no tiene tipo propio: es el de su master.
+- El tipo se fija en la operación, con la versión de tarifa: el de quien envía, al crearla; el de quien paga, al pagarla. Cambiar el tipo de un master solo afecta a operaciones nuevas.
+- **Master de la empresa.** Hay uno, de tipo `interno`, creado por el comando del servidor. De él cuelgan las agencias propias. Lo gestiona la central y funciona como los demás, salvo que no cambia de tipo y es el único que recibe saldo de la tesorería.
+- Nadie recibe saldo adelantado: no hay deudas de masters con Send.
+
+**Dinero del master**
+
+| Acción | De | A | Cuándo se mueve |
+|---|---|---|---|
+| Recargar un punto de venta | Su saldo | Punto de venta | Al aceptarla el punto. Antes, el master puede anularla. Si al aceptarla ya no hay saldo, `SALDO_INSUFICIENTE` |
+| Retirar saldo de un punto de venta | Punto de venta | Su saldo | Al momento, con motivo y SMS al punto. También si está bloqueado o de baja |
+| Recoger comisión, de uno o de todos | Comisión del punto | Comisión del master | Al momento. La central también puede, con motivo |
+| Pasar comisión a saldo | Comisión del master | Su saldo | Al momento |
+| Cobrar comisión o pedir reembolso de saldo | Comisión o saldo | Su banco | Con el proceso de reembolso |
+
+Pasar saldo entre puntos de venta se hace a través del master. Toda acción con dinero lleva su PIN de 6 cifras e `Idempotency-Key`.
 
 ## Operaciones
-Tipos: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`, `recarga_agente`, `reembolso_agente`, `cobro_comision`.
+Con clientes: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`.
+De la red: `recarga_master`, `recarga_interna`, `recarga_agente`, `retirada_agente`, `recogida_comision`, `comision_a_saldo`, `reembolso_master`, `comision_efectivo`.
+De la central: `reinversion`, `aportacion_capital`, `devolucion_capital`, `retirada_ganancias`, `pago_iva`.
 
-Estados de un envío, recarga o retiro. Una recarga de agente usa los mismos, y `pagada` se muestra como `aceptada`. Los del reembolso se describen en su apartado:
+Estados de un envío, recarga o retiro. Una recarga a un punto de venta usa los mismos, y `pagada` se muestra como `aceptada`. Los demás se describen en su apartado:
 
 ```
 pendiente ──> pagada
@@ -118,23 +159,72 @@ Igual, pero se paga con saldo del monedero y PIN del cliente. Requiere cuenta ve
 El cliente genera un código sin mover dinero. La agencia verifica el documento, recibe el efectivo y confirma: baja el saldo del agente y sube el del cliente. La primera recarga verifica la cuenta. Caduca a las 24 horas.
 
 ### Retiro del monedero
-Al crear el código se **reserva** el importe y su comisión. La agencia paga y recupera saldo. Si se anula, vuelve todo al cliente.
+Al crear el código se **reserva** el importe y su comisión. La agencia paga y recupera saldo. Si se anula antes de pagarse, vuelve todo al cliente: su comisión solo se gana al pagar.
 
-### Recarga de un agente
-La central registra importe y número del ingreso bancario (único). El agente **acepta** en su app; solo entonces sube su saldo. Se acepta una sola vez.
+### Recarga de un master
+Sube el saldo del master con un ingreso que hizo en el banco de Send.
 
-**Anular una recarga de agente.** Solo mientras el agente no la ha aceptado. La anula quien tiene el permiso `agencias.recargar`, con motivo y sesión reforzada, y únicamente desde la ruta de recargas: la anulación general de operaciones la rechaza. No mueve dinero, porque el saldo aún no había subido. Si el agente la acepta a la vez, gana la primera que bloquee la operación y la otra recibe `ESTADO_NO_VALIDO`.
+```
+solicitada ──> registrada ──> verificada ──> aceptada
+    └─> rechazada     └─> rechazada (no aparece en el banco)
+                  registrada o verificada ──> anulada
+```
 
-El número de ingreso es único entre las recargas no anuladas. Al anular una, puede usarse de nuevo, por ejemplo para corregir el importe. La recarga anulada y la auditoría conservan el historial.
+1. **Solicitar** (opcional): el master indica importe y número de ingreso, y sube el justificante.
+2. **Registrar:** la cajera registra el ingreso, o la solicitud del master tal como la envió. Sin justificante no se puede.
+3. **Verificar:** otra persona comprueba el ingreso en el banco. Ver «Verificación bancaria».
+4. **Aceptar:** el master, con su PIN. **Solo entonces sube el saldo**, una sola vez.
 
-### Cobro de comisión
-El agente pasa su comisión ganada a su saldo.
+**Anular.** Mientras el master no la ha aceptado, quien tenga `masters.recargar`, con motivo y sesión reforzada, y solo desde la ruta de recargas. No mueve dinero. Si el master la acepta a la vez, gana la primera que bloquee la operación.
 
-### Reembolso de un agente
-El agente cambia saldo por una **transferencia bancaria**. No se paga en efectivo ni por otro medio.
+El número de ingreso es único entre las recargas y aportaciones no rechazadas ni anuladas. El historial se conserva.
 
-**Cuenta bancaria.** Cada agencia tiene una sola: banco, titular y número.
-- Registrarla o cambiarla necesita a dos personas. Al aplicarse, avisa por SMS al agente, con los últimos 4.
+### Tesorería central
+Dinero de Send disponible para su propia red. Las ganancias de Send nunca van directamente a ningún master.
+
+| Movimiento | De | A | Condiciones |
+|---|---|---|---|
+| Reinversión | Ganancias de Send | Tesorería | Dos personas. Hasta el saldo de las ganancias. No pasa por el banco |
+| Aportación de capital | Banco | Tesorería | Dos personas, número de ingreso, justificante y verificación |
+| Recarga al master de la empresa | Tesorería | Master de la empresa | La acepta. Dos personas desde `recarga_interna_confirmacion_desde` (provisional: 5.000.000 XAF) |
+| Devolución de capital | Tesorería | Banco | Salida bancaria |
+| Retirada de ganancias | Ganancias de Send | Banco | Salida bancaria. Hasta el saldo de las ganancias |
+| Pago de IVA | IVA por pagar | Banco | Salida bancaria |
+
+**A ningún otro master se le recarga desde la tesorería**, aunque sea `interno`: solo con su propio ingreso bancario.
+
+**Salida bancaria**, siempre en este orden, para que el dinero no salga sin estar apartado ni confirmado:
+1. Una persona la pide. El importe queda apartado.
+2. Otra la confirma. Hasta entonces no se transfiere. Sin confirmar, caduca a las 72 horas y se devuelve lo apartado.
+3. Quien la pidió transfiere y registra el número y el justificante.
+4. Otra persona la concilia con el banco.
+
+Se puede rechazar antes de transferir. Ya confirmada, solo quien la pidió y confirmando que no transfirió.
+
+### Justificantes
+Toda entrada o salida con el banco exige su número y **al menos un justificante**: recarga de master, aportación, reembolso, cobro de comisión, retirada de ganancias, pago de IVA y devolución de capital. Sin él no se registra ni se aprueba.
+
+- JPG, PNG o PDF, hasta 10 MB y 5 por operación.
+- No se borran ni se sustituyen. Se puede añadir otro, con motivo.
+- Si el mismo archivo aparece en otra operación, se crea una alerta y quien verifica lo ve.
+
+### Verificación bancaria
+Toda operación con el banco la comprueba **otra persona**, con `banco.verificar` y las reglas de dos personas respecto a quien la registró, tomó o transfirió. Mira el extracto o la banca en línea y guarda la fecha valor, el importe visto y una nota.
+
+| | Entradas | Salidas |
+|---|---|---|
+| Cuándo | Antes de mover saldo | Después de transferir |
+| Si aparece, con el mismo importe | `verificada`: la recarga puede aceptarse y la aportación sube la tesorería | `conciliada` |
+| Si no aparece | Se rechaza y crea una alerta grave. No hay asiento | `no_encontrada` y alerta grave. Nada se deshace solo; puede conciliarse después |
+| Si nadie la mira | Sigue esperando | Alerta grave a los 3 días (`conciliacion_plazo_dias`) |
+
+La segunda persona que confirmó una aportación o una salida puede ser quien la verifique. Quien la pidió, no.
+
+### Reembolso de un master
+El master cambia saldo o comisión recogida por una **transferencia bancaria**. Es también la forma de «cobrar la comisión en efectivo». Los puntos de venta no piden reembolsos. No se paga en efectivo ni por otro medio.
+
+**Cuenta bancaria.** Cada master tiene una sola: banco, titular y número.
+- Registrarla o cambiarla necesita a dos personas. Al aplicarse, avisa por SMS al master, con los últimos 4.
 - Todos ven solo los últimos 4 del número, salvo quien tiene tomado un reembolso suyo.
 - Los reembolsos solo se transfieren a esa cuenta. Sin ella no se pueden pedir: `SIN_CUENTA_BANCARIA`.
 
@@ -142,19 +232,19 @@ El agente cambia saldo por una **transferencia bancaria**. No se paga en efectiv
 pendiente ──> en_proceso ──> aprobado
     │              └───────> rechazado
     ├───────> rechazado
-    └───────> anulado   (por el agente)
+    └───────> anulado   (por el master)
 ```
 
-1. **Pedir.** El importe sale del saldo del agente y queda reservado. Si no alcanza, `SALDO_INSUFICIENTE` y no se crea nada.
-2. **Tomar.** Quien va a transferir lo toma **antes** de ir al banco, con sesión reforzada, y recibe la cuenta de destino completa. Solo una persona puede tomarlo. Desde ese momento el agente ya no puede anularlo.
+1. **Pedir.** El importe sale del saldo o de la comisión recogida, según elija, y queda reservado. Si no alcanza, `SALDO_INSUFICIENTE` y no se crea nada.
+2. **Tomar.** Quien va a transferir lo toma **antes** de ir al banco, con sesión reforzada, y recibe la cuenta de destino completa. Solo una persona puede tomarlo. Desde ese momento el master ya no puede anularlo.
 3. **Confirmar, si es grande.** Si el importe es igual o mayor que el parámetro `reembolso_confirmacion_desde` (provisional: 1.000.000 XAF), otra persona lo confirma **antes** de transferir, con las reglas de dos personas. El límite se fija al tomarlo: cambiar el parámetro después no le afecta. Si no lo ve correcto, no lo confirma y quien lo tomó lo rechaza.
-4. **Aprobar.** Solo quien lo tomó, con el número de la transferencia y confirmando que fue a la cuenta de destino. No puede fallar por saldo.
-5. **Rechazar.** Con motivo; el importe vuelve al saldo del agente. Si está `pendiente`, cualquiera con `agencias.recargar`. Si está `en_proceso`, solo quien lo tomó y confirmando expresamente que no transfirió el dinero.
-6. **Anular.** El agente, solo mientras está `pendiente`. El importe vuelve a su saldo.
+4. **Aprobar.** Solo quien lo tomó, con el número de la transferencia, su justificante y confirmando que fue a la cuenta de destino. No puede fallar por saldo. Queda pendiente de que otra persona lo concilie.
+5. **Rechazar.** Con motivo; el importe vuelve a su origen. Si está `pendiente`, cualquiera con `masters.recargar`. Si está `en_proceso`, solo quien lo tomó y confirmando expresamente que no transfirió el dinero.
+6. **Anular.** El master, solo mientras está `pendiente`. El importe vuelve a su origen.
 
-**Reasignar.** Si quien lo tomó no está disponible, un superadmin se lo asigna a otra persona activa con `agencias.recargar`, con motivo y sesión reforzada. Nunca a sí mismo si fue quien lo pidió o lo tomó en algún momento. **Antes de transferir, la persona nueva comprueba en el banco que no se hizo ya.** Si el importe necesita confirmación, hace falta otra nueva.
+**Reasignar.** Si quien lo tomó no está disponible, un superadmin se lo asigna a otra persona activa con `masters.recargar`, con motivo y sesión reforzada. Nunca a sí mismo si fue quien lo pidió o lo tomó en algún momento. **Antes de transferir, la persona nueva comprueba en el banco que no se hizo ya.** Si el importe necesita confirmación, hace falta otra nueva.
 
-**Si cambia la cuenta bancaria** con reembolsos en `pendiente` o `en_proceso`, quedan bloqueados para la central. Solo se pueden reasignar, o anular por el agente si siguen en `pendiente`. Alguien con `agencias.recargar` lo comprueba en el banco y los desbloquea, con motivo y sesión reforzada:
+**Si cambia la cuenta bancaria** con reembolsos en `pendiente` o `en_proceso`, quedan bloqueados para la central. Solo se pueden reasignar, o anular por el master si siguen en `pendiente`. Alguien con `masters.recargar` lo comprueba en el banco y los desbloquea, con motivo y sesión reforzada:
 - `pendiente`, o `en_proceso` sin transferir: el destino pasa a ser la cuenta nueva. Si el importe necesita confirmación, hace falta otra nueva.
 - `en_proceso` ya transferido: conserva la cuenta anterior como destino y se aprueba con ella.
 
@@ -165,34 +255,51 @@ pendiente ──> en_proceso ──> aprobado
 Aprobar, rechazar, anular y reasignar a la vez: gana la primera que bloquee la operación, y la otra recibe `ESTADO_NO_VALIDO` o `SIN_PERMISO`. La anulación general de operaciones rechaza los reembolsos.
 
 ### Anulación
-- Solo en estado `pendiente`. Se devuelven importe y comisión completos.
-- Las recargas y los reembolsos de agente siguen sus propias reglas, descritas arriba.
+- Solo en estado `pendiente`.
+- **Al anular un envío, la comisión no se devuelve.** El cliente recupera solo el importe, en agencia y en la app. La app lo avisa antes de enviar y antes de anular.
+  - La parte de quien envía ya está ganada desde que se crea el envío y no se toca, aunque el master la haya recogido o cobrado.
+  - El IVA se mantiene.
+  - La parte de quien iba a pagar, que nunca se ganó, queda para Send.
+- **Excepción.** Si el error es de Send, la central puede anular con «devolver comisión», con motivo y sesión reforzada. La comisión completa la pone Send; no cambia lo que ganó el master ni el IVA.
+- **Un retiro del monedero anulado devuelve todo**, importe y comisión.
+- Las recargas, los reembolsos y los movimientos de la central siguen sus propias reglas, descritas arriba.
 - Cliente: sus propias operaciones. Agente: envíos de su agencia durante 30 minutos. Después, gestor o superadmin con motivo.
-- En un envío en agencia, el efectivo lo devuelve la agencia de origen. Si anula la central, queda una tarea de devolución pendiente para esa agencia, y el efectivo no sale de la caja hasta que la confirme.
+- En un envío en agencia, el efectivo lo entrega la agencia de origen, por lo que corresponda al cliente. Si anula la central, queda una tarea de devolución pendiente para esa agencia, y el efectivo no sale de la caja hasta que la confirme.
 
 ## Comisiones
 Valores iniciales: `config/comisiones-iniciales.json`. Casos de prueba: `config/casos-comisiones.json`.
 
-**Configurable en Administración, sin publicar código:** tramos (hasta, tarifa de agencia, tarifa de app), porcentaje para calcular la app, parte del agente por tipo al enviar y al pagar, parte de quien paga un envío de la app, porcentajes de recarga y retiro, IVA y coste de SMS.
+**Configurable en Administración, sin publicar código:** tramos (hasta, tarifa de agencia, tarifa de app), porcentaje para calcular la app, parte del master `capital_propio` al enviar y al pagar, parte de quien paga un envío de la app, porcentajes de recarga y retiro, IVA y coste de SMS. La parte del tipo `interno` es siempre 0 % y no se configura.
+
+**De quién es cada franco.** Cada franco de comisión tiene un solo dueño en cada momento.
+1. La parte de agente de una operación se abona en la comisión del punto de venta que la generó. Pertenece a su master.
+2. El punto de venta solo la ve: no puede cobrarla, pasarla a saldo ni pedirla en efectivo.
+3. El master la recoge cuando quiere. Solo entonces puede usarla. Un punto de venta bloqueado o de baja no la pierde.
+4. El IVA va a su cuenta y Send recibe siempre el resto.
+5. Con un master `interno`, toda la comisión menos el IVA es de Send.
+
+El master tiene un informe por punto de venta: generada, recogida y por recoger.
 
 ### Cálculo
 - El tramo es el primero cuyo `hasta` sea ≥ importe. Importe mínimo: 1.000 XAF. El último tramo es el máximo en agencia.
 - Valores iniciales de la app: 40 % de la tarifa de agencia, redondeado a 50 XAF. Cada tramo puede ajustarse a mano.
-- Parte del agente: `floor(comisión × porcentaje)`.
+- Valores iniciales de `capital_propio`: envía 35 % y paga 35 %. Quien paga un envío de la app, 50 %. IVA, 15 %.
+- Parte de agente: `floor(comisión × porcentaje)`. Con un master `interno`, 0 en todos los casos.
 - IVA: `round(comisión × IVA)`, con la mitad hacia arriba.
 - **Send recibe siempre el resto**, para que la suma sea exacta.
 - Todo con enteros; los porcentajes se guardan en puntos básicos (30 % = 3000).
 
-Ejemplo, envío de 100.000 en agencia, ambos financiados: comisión 2.000 → envía 600, paga 600, IVA 300, Send 500.
-Ejemplo, 100.000 desde la app: comisión 800 → paga 400, IVA 120, Send 280.
+Ejemplo, envío de 100.000 en agencia, los dos masters `capital_propio`: comisión 2.000 → envía 700, paga 700, IVA 300, Send 300.
+El mismo, anulado: el cliente recupera 100.000; envía 700, IVA 300, Send 1.000.
+Ejemplo, 100.000 desde la app, paga un `capital_propio`: comisión 800 → paga 400, IVA 120, Send 280.
 
-El tipo del agente que **envía** se fija al crear. El del que **paga**, al pagar, con los porcentajes de la versión guardada en la operación.
+Al pagar se usan los porcentajes de la versión guardada en la operación.
 
 ### Versiones
 - Estados: `borrador` → `propuesta` → `aprobada` → `vigente` → `sustituida`. También `rechazada`.
 - Requiere motivo y fecha de entrada en vigor.
 - **Quien propone no puede aprobar.** Es una acción de dos personas, con las reglas de «Roles y permisos».
-- Validaciones: tramos crecientes y sin huecos, importes enteros no negativos, porcentajes de 0 a 100, y la suma del mayor porcentaje de envío, el mayor de pago y el IVA ≤ 100 %. Lo mismo para la app.
+- Validaciones: tramos crecientes y sin huecos, importes enteros no negativos, porcentajes de 0 a 100, y la suma del porcentaje de envío, el de pago y el IVA ≤ 100 %. Lo mismo para la app.
 - Aviso, sin bloquear, si lo que queda para Send no cubre los SMS.
 
 ## Límites iniciales
@@ -206,18 +313,21 @@ El tipo del agente que **envía** se fija al crear. El del que **paga**, al paga
 | Aviso de saldo bajo del cliente | 10.000 XAF |
 | Aviso de saldo bajo del agente | 100.000 XAF |
 | Reembolso que necesita confirmación, desde | 1.000.000 XAF |
+| Recarga de la tesorería que necesita confirmación, desde | 5.000.000 XAF |
+| Plazo para conciliar una salida bancaria | 3 días |
 
 Son configurables. Los topes legales están pendientes de confirmar.
 
 ## SMS
 - Verificación del teléfono al crear la cuenta, acceso desde un dispositivo nuevo, recuperación y cambio de teléfono.
-- Activación de cuentas de agentes y personal, también tras restablecer el acceso.
+- Activación de cuentas de masters, puntos de venta y personal, también tras restablecer el acceso.
 - Aviso al titular cuando se usa uno de sus códigos de recuperación y cuando su cuenta se bloquea sola.
-- Aviso al agente al registrar o cambiar su cuenta bancaria.
+- Aviso al master al registrar o cambiar su cuenta bancaria.
+- Aviso al punto de venta cuando su master le retira saldo.
 - Cambio del teléfono de acceso: código al número nuevo y aviso al anterior.
 - Avisos de envío, cobro, recarga, retiro y anulación.
 - **El SMS al destinatario no lleva el código de cobro.** Solo lo recibe quien envía, en pantalla, en el recibo o, si lo pide, por SMS.
 - Nunca se envían contraseñas ni PIN.
 
 ## Alertas
-Saldo bajo de agente, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso o bloqueado por un cambio de cuenta bancaria, uso del comando del servidor, y acción de dos personas aprobada o intentada con una relación reciente.
+Saldo bajo de un punto de venta o de un master, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso o bloqueado por un cambio de cuenta bancaria, uso del comando del servidor, operación que no aparece en el banco, salida sin conciliar en plazo, justificante repetido, y acción de dos personas aprobada o intentada con una relación reciente.

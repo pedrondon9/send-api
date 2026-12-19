@@ -16,7 +16,7 @@ Error:
 { "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo insuficiente", "detalle": {}, "peticion": "id" }
 ```
 
-Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `CODIGO_SMS` 422, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
+Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `CODIGO_SMS` 422, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
 
 ## Idempotencia y respuesta perdida
 No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente reenvía **la misma petición con la misma `Idempotency-Key`**:
@@ -39,15 +39,22 @@ El funcionamiento interno está en `docs/03-arquitectura.md`.
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 129 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 189 operaciones. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
 | `x-apps` | Aplicaciones que la usan: `cliente`, `agente`, `admin` |
-| `x-permiso` | `publica`, `sesion`, `agencia` o una clave de permiso de `docs/02` |
+| `x-permiso` | `publica`, `sesion`, `agencia`, `red.…` (solo el rol master, siempre sobre su red) o una clave de permiso de `docs/02` |
 | `x-errores` | Errores de negocio que puede devolver |
 
 ## Notas
+- **Masters.** Sus rutas empiezan por `/master` y van en la app de administración. El master sale de la sesión; un id de otra red responde `NO_ENCONTRADO`. Entra con teléfono, contraseña y SMS, sin TOTP ni sesión reforzada: confirma con su PIN.
+- Un punto de venta no tiene tipo: se lee en `master.tipo`. `operativa` es `false` si está de baja o bloqueado, o si lo está su master. Un punto de una red detenida recibe `CUENTA_BLOQUEADA`.
+- `origen` de un bloqueo es `automatico`, `master` o `central`. Si lo puso la central, el master ve `motivo: null` y no puede quitarlo.
+- **Justificantes.** Primero se sube el archivo (`multipart/form-data`) y después se usa su id al registrar la operación. Un archivo no usado en 24 horas se descarta; uno usado no se borra. Registrar sin ninguno responde `VALIDACION`.
+- **Bandeja «Por verificar»:** `admin/banco/operaciones?estado=por_verificar`. `puedeVerificar` indica si le toca a quien pregunta, y `repetidoEn` avisa de un archivo ya usado.
+- `admin/tesoreria/movimientos` y `admin/iva/pagos` siguen el mismo orden: pedir, confirmar, transferir y conciliar. `puedeTransferir` indica cuándo.
+- **Anular un envío no devuelve la comisión.** `devolucion` dice cuánto recibe el cliente, antes y después de anular. `devolverComision` es solo para la central.
 - `cobros/buscar` devuelve un permiso de pago de 5 minutos, ligado a agencia y usuario. `pagar` lo exige.
 - `comisionVista` es la comisión que vio la persona. Si no coincide con la vigente, responde `ESTADO_NO_VALIDO` con la nueva en `detalle.comision` y no mueve dinero.
 - Las acciones sensibles de administración piden una sesión reforzada en los últimos 5 minutos. Si falta, responden `SEGUNDO_FACTOR` sin consumir la `Idempotency-Key`.
@@ -55,7 +62,7 @@ Están en `contrato/openapi.json`, con 129 operaciones. Extensiones propias:
 - Activar una cuenta tiene dos pasos: `acceso/invitacion/codigo` envía el SMS al teléfono registrado, y `acceso/invitacion/completar` exige ese código. Un enlace usado, caducado o anulado responde `NO_ENCONTRADO` en ambos.
 - `restablecer-acceso` sobre uno mismo responde `SIN_PERMISO`. Si la persona es superadmin, devuelve `estado: pendiente` e `invitacion: null`; el enlace lo recibe quien confirma en `restablecimientos/{id}/confirmar`. Reglas en `docs/06-seguridad.md`.
 - `acceso/segundo-factor` acepta `metodo`. Si falta, se usa el que indicó `acceso/entrar`. `recuperacion` es solo para la central.
-- `SEGUNDO_FACTOR_PENDIENTE` puede darlo cualquier ruta con sesión de Administración: la sesión solo sirve para `acceso/totp/iniciar`, `acceso/totp/confirmar` y `acceso/salir`. No figura en `x-errores` de cada ruta.
+- `SEGUNDO_FACTOR_PENDIENTE` puede darlo cualquier ruta con sesión de la central: la sesión solo sirve para `acceso/totp/iniciar`, `acceso/totp/confirmar` y `acceso/salir`. No figura en `x-errores` de cada ruta.
 - `acceso/entrar` responde `CUENTA_BLOQUEADA`, por un bloqueo manual, solo si la contraseña es correcta. Si no, `NO_AUTENTICADO`, para no revelar qué cuentas existen.
 - `TELEFONO_EN_USO` llega a un cliente solo después de demostrar con un SMS que el número es suyo. Pedir el código responde siempre igual.
 - **Peticiones con dos personas.** Un superadmin nuevo, un ascenso, un cambio de teléfono de acceso y el restablecimiento de un superadmin quedan `pendiente`. Se consultan en `admin/nombramientos`, `admin/cambios-telefono/…` y `admin/restablecimientos`, y se confirman o rechazan allí.
@@ -74,7 +81,8 @@ Están en `contrato/openapi.json`, con 129 operaciones. Extensiones propias:
 - `admin/informes/reembolsos` incluye los que tuvieron algún paso en el periodo. `totalAprobado` suma solo los aprobados en él.
 - `reembolsosReservados` no está incluido en `saldo`.
 - `admin/aprobaciones` es el informe de acciones de dos personas, en JSON con cursor o en CSV con todo el periodo. `segundaPersona` aparece también en la auditoría.
-- Una recarga de agente se anula **solo** en `admin/recargas/{id}/anular`, con sesión reforzada y mientras sigue `pendiente`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`. Hace lo mismo con los reembolsos.
-- El agente no ve el número de ingreso, ni quién anuló una recarga ni el motivo: usa `RecargaAgente`, y Administración, `RecargaAdmin`. Tampoco ve quién tomó su reembolso, la transferencia ni el motivo de un rechazo: `Reembolso` y `ReembolsoAdmin`.
+- Una recarga de master se anula **solo** en `admin/recargas/{id}/anular`, con sesión reforzada y antes de que la acepte. La de un punto de venta, su master en `master/recargas-puntos/{id}/anular`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`. Hace lo mismo con los reembolsos y los movimientos de la central.
+- El punto de venta no ve quién anuló una recarga ni el motivo. El master no ve quién tomó su reembolso, la transferencia ni el motivo de un rechazo: usa `Reembolso`, y la central, `ReembolsoAdmin`.
+- El master no ve nombres, teléfonos ni documentos de los clientes de su red.
 - El número de documento completo solo viaja hacia el servidor. Las respuestas llevan los últimos 4.
 - En CSV, las celdas que empiezan por `=`, `+`, `-` o `@` se neutralizan.

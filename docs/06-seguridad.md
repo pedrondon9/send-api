@@ -3,14 +3,14 @@
 Referencia: OWASP ASVS, nivel 2 como mínimo. La fase 10 comprueba requisito a requisito con la versión vigente.
 
 ## Acceso
-- Contraseñas con argon2id. Mínimo 12 caracteres para central y agentes, 10 para clientes, y rechazo de contraseñas comunes.
-- PIN de 4 cifras para el cliente y 6 para el agente, con argon2id y un secreto del servidor. Bloqueo tras 3 fallos. El cliente lo recupera con SMS y contraseña; el del agente lo desbloquea la central.
+- Contraseñas con argon2id. Mínimo 12 caracteres para central, masters y agentes, 10 para clientes, y rechazo de contraseñas comunes.
+- PIN de 4 cifras para el cliente y 6 para el agente y el master, con argon2id y un secreto del servidor. Bloqueo tras 3 fallos. El cliente lo recupera con SMS y contraseña; el del agente lo desbloquea su master o la central; el del master, la central.
 - El PIN no sustituye a la contraseña: confirma operaciones con la sesión abierta.
 - Sesiones opacas guardadas como hash. Cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`.
-- Caducidad por inactividad: central 30 minutos, agente 12 horas con bloqueo de pantalla a los 5 minutos, cliente 30 días con PIN al volver.
+- Caducidad por inactividad: central y master 30 minutos, agente 12 horas con bloqueo de pantalla a los 5 minutos, cliente 30 días con PIN al volver.
 - Desactivar o bloquear a mano a alguien cierra sus sesiones al momento. El bloqueo automático, no. Estados en `docs/02-reglas-de-negocio.md`.
-- Segundo factor: aplicación TOTP obligatoria para la central; SMS para clientes y agentes en un dispositivo nuevo.
-- Alta de agentes y personal con enlace de un solo uso que caduca en 72 horas. No se generan ni muestran contraseñas. El enlace se muestra una vez, se guarda solo su hash y cada enlace nuevo anula el anterior.
+- Segundo factor: aplicación TOTP obligatoria para la central; SMS para clientes, agentes y masters en un dispositivo nuevo. El master confirma con su PIN toda acción con dinero.
+- Alta de masters, agentes y personal con enlace de un solo uso que caduca en 72 horas. No se generan ni muestran contraseñas. El enlace se muestra una vez, se guarda solo su hash y cada enlace nuevo anula el anterior.
 - Los primeros superadministradores se crean con un comando en el servidor, que pide también su teléfono. **No existe ninguna ruta pública que cree personal.**
 
 ## Intentos fallidos
@@ -20,7 +20,7 @@ Valores iniciales, configurables. Los límites se aplican en este orden:
 |---|---|---|
 | Por IP | Desde 30 fallos en 15 minutos, espera creciente | Todos |
 | Por cuenta e IP | Desde 3 fallos seguidos, espera de 1 segundo que se duplica, hasta 15 minutos | Todos |
-| Bloqueo automático de la cuenta | 10 fallos seguidos: 15 minutos, que se duplican hasta 24 horas | Agentes y personal |
+| Bloqueo automático de la cuenta | 10 fallos seguidos: 15 minutos, que se duplican hasta 24 horas | Masters, agentes y personal |
 
 - Solo cuentan los fallos, porque muchos teléfonos comparten IP en las redes móviles.
 - Durante una espera o un bloqueo no se comprueba la contraseña ni el código: la respuesta es la misma acierte o no, y exista o no la cuenta. Así, el bloqueo no sirve para confirmar contraseñas.
@@ -40,8 +40,26 @@ La lista, los permisos y la regla de los 30 días están en `docs/02-reglas-de-n
 
 Se mitiga con la auditoría, que no se puede editar y guarda a ambas personas; con alertas en cada acción aprobada y en cada intento rechazado por relación reciente; y con la **auditoría externa**, que revisa el informe de aprobaciones, las altas y los cambios de rol, y comprueba que cada cuenta corresponde a una persona real.
 
+## Masters
+- Los permisos `red.…` son solo del rol `master` y no existen para la central. Cada consulta filtra por el master de la sesión, en la base de datos, no solo en la ruta.
+- El teléfono, el tipo, el límite y la cuenta bancaria de un master solo los cambia la central.
+- La tesorería solo recarga al master de la empresa. La marca la pone el comando del servidor y no se puede cambiar: así, cambiar el tipo de un master externo a `interno` no le da acceso a dinero de Send.
+- Un master ve la actividad de su red sin datos personales de los clientes.
+
+## Justificantes bancarios
+- JPG, PNG o PDF, hasta 10 MB y 5 por operación. Se comprueba el tipo real por su contenido, no por la extensión ni la cabecera.
+- Las imágenes se decodifican y se vuelven a codificar: desaparecen los metadatos, incluida la ubicación, y cualquier contenido añadido. Con límite de dimensiones, para evitar imágenes que agoten la memoria.
+- Un PDF no se puede volver a codificar sin alterarlo: se rechaza si lleva contraseña, JavaScript o archivos incrustados, y siempre se entrega como descarga, nunca dentro de la página.
+- Se guardan en un volumen privado y cifrado del propio servidor, con nombre aleatorio. **Nunca en un servicio externo ni en una carpeta pública.**
+- Solo los sirve la API, con el permiso de su operación, `Cache-Control: no-store` y `nosniff`. Cada descarga queda en la auditoría.
+- Se guardan el SHA-256 del archivo recibido, tamaño, autor y fecha. Una huella repetida en otra operación crea la alerta `justificante_repetido`.
+- No se borran ni se sustituyen. Entran en las copias de seguridad.
+
+## Verificación bancaria
+Quien registra, toma o transfiere no verifica. Ningún saldo sube por un ingreso que nadie vio en el banco, y toda salida se contrasta después. **Sigue dependiendo de que quien verifica mire de verdad el extracto:** la auditoría externa lo contrasta por muestreo.
+
 ## Activar una cuenta
-Vale para agentes y personal, tanto en el alta como al restablecer el acceso.
+Vale para masters, agentes y personal, tanto en el alta como al restablecer el acceso.
 - El enlace no basta: hace falta también un código SMS enviado al teléfono registrado de esa persona. Quien ve el enlace no puede usarlo.
 - La pantalla de activación no muestra el teléfono ni permite cambiarlo.
 - El código sigue las reglas de verificación por SMS de este documento. Sus envíos cuentan para los límites de SMS.
@@ -55,7 +73,7 @@ Vale para agentes y personal, tanto en el alta como al restablecer el acceso.
 - Al usarlo, se avisa por SMS al titular y se crea una alerta `codigo_recuperacion`. Queda en la auditoría, sin el código.
 
 ## Cambiar el teléfono de acceso
-Vale para agentes y personal de la central. Quien controla ese número puede recuperar la cuenta, así que el cambio exige:
+Vale para masters, agentes y personal de la central. Quien controla ese número puede recuperar la cuenta, así que el cambio exige:
 1. Sesión reforzada y motivo de quien lo pide.
 2. El código SMS enviado al número nuevo, que introduce quien lo pidió.
 3. La confirmación, con sesión reforzada, de otra persona con el mismo permiso que cumpla las reglas de las acciones de dos personas.
@@ -66,6 +84,7 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 - Lo confirma otro superadministrador, con sesión reforzada, que cumpla las reglas de las acciones de dos personas.
 - En un alta, la cuenta y su enlace no existen hasta la confirmación. El enlace lo recibe quien confirma.
 - El teléfono de acceso es único entre todas las cuentas, para que nadie tenga dos con el mismo número.
+- **Master de la empresa.** También lo crea el comando del servidor, una sola vez.
 - **Arranque.** El primer superadministrador no tiene quién le confirme otros. Por eso, el comando del servidor crea los iniciales, hasta llegar a los tres recomendados. Esas altas no cuentan como hechas por ninguno de ellos y pueden confirmar desde el primer día, sin esperar a los 30 días. La regla de relación reciente sí se les aplica.
 
 ## Recuperar el acceso del personal
@@ -95,11 +114,11 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 ## Peticiones
 - Comprobación de `Origin` en toda escritura. CORS cerrado: las aplicaciones llaman desde su propio dominio.
 - Respuestas con `Cache-Control: no-store` y `nosniff`. Las demás cabeceras las pone cada aplicación.
-- Tamaño máximo de cuerpo: 100 KB. No hay subida de archivos.
+- Tamaño máximo de cuerpo: 100 KB, salvo en las dos rutas de justificantes, con 10 MB por archivo. No hay ninguna otra subida de archivos.
 
 ## Datos
 - Número de documento, número de cuenta bancaria, código de cobro y respuestas guardadas de idempotencia cifrados (AES-256-GCM), con claves fuera de la base e identificador de clave para poder rotarlas.
-- El número de cuenta bancaria no aparece en registros, errores, auditoría, informes ni SMS: solo los últimos 4. Completo, únicamente para quien tiene tomado un reembolso de esa agencia. Cada vez que se muestra queda en la auditoría.
+- El número de cuenta bancaria no aparece en registros, errores, auditoría, informes ni SMS: solo los últimos 4. Completo, únicamente para quien tiene tomado un reembolso de ese master. Cada vez que se muestra queda en la auditoría.
 - Las respuestas de idempotencia pueden contener códigos de cobro y números de cuenta: se borran a las 24 horas y solo se devuelven al mismo usuario, con su sesión.
 - Conservación de operaciones e identificación: 10 años como valor provisional, pendiente de asesoría legal.
 - Datos reales nunca en local ni en ensayo.
@@ -110,4 +129,4 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 - **Todas las claves del sistema anterior (Twilio, MongoDB, proveedor internacional, token) se dan por comprometidas y se revocan.**
 
 ## Auditoría
-Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, comando del servidor, bloqueos, tarifas, productos, roles y exportaciones.
+Autor, acción, objeto, motivo, antes y después, IP y fecha. Solo se añade. En las acciones de dos personas, una sola entrada con ambas. Incluye accesos, invitaciones, restablecimientos de acceso y su confirmación, códigos de recuperación usados, cambios de teléfono de acceso, nombramientos, desbloqueos, fallos de PIN, anulaciones, recargas, reembolsos (pedir, tomar, confirmar, revisar, reasignar, aprobar, rechazar y anular), cuentas bancarias, comando del servidor, masters, recogidas de comisión, recargas y retiradas en una red, tesorería, justificantes (subir, añadir y descargar), verificaciones bancarias, bloqueos, tarifas, productos, roles y exportaciones.

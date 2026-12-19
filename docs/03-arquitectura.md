@@ -35,13 +35,13 @@ docs/  prompts/
 `dominio` no importa nada de las demás carpetas. Una prueba lo vigila.
 
 ## Módulos de la API
-`identidad`, `clientes`, `agencias`, `libro`, `tarifas`, `operaciones`, `caja`, `mensajes`, `productos`, `informes`, `alertas`, `auditoria`.
+`identidad`, `clientes`, `masters`, `agencias`, `tesoreria`, `banco` (justificantes y verificación), `libro`, `tarifas`, `operaciones`, `caja`, `mensajes`, `productos`, `informes`, `alertas`, `auditoria`.
 
 Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman dentro de su transacción.
 
 ## Cómo se ejecuta una operación de dinero
 1. Validar la entrada con su esquema.
-2. Obtener usuario, rol y agencia de la sesión. Comprobar permiso y, si la ruta lo pide, sesión reforzada.
+2. Obtener usuario, rol, agencia y master de la sesión. Comprobar permiso y, si la ruta lo pide, sesión reforzada.
 3. **Reservar la clave de idempotencia** en una transacción corta y propia, que se confirma antes de seguir. La fila queda `en_curso`, con la huella de la petición y un identificador de intento. Si la clave ya existe y no ha caducado:
    - Huella distinta: 409 `IDEMPOTENCIA_DISTINTA`.
    - `en_curso`: 409 `OPERACION_EN_CURSO`, sin esperar.
@@ -60,7 +60,7 @@ Si algo falla antes de confirmar, se revierte la transacción principal y se lib
 
 **Proceso caído a medias.** Una clave `en_curso` abandonada puede volver a reservarse pasado un plazo configurable (valor provisional: 60 segundos), con un intento nuevo. La transacción principal tiene un límite de tiempo menor. Aunque el intento antiguo siguiera vivo, el paso 9 le impide confirmar.
 
-La huella incluye método, ruta y cuerpo, y excluye PIN, contraseñas y códigos. Las claves se recuerdan 24 horas desde que se completan. Una fila caducada se trata como inexistente aunque la limpieza aún no la haya borrado.
+La huella incluye método, ruta y cuerpo (de un archivo, su SHA-256), y excluye PIN, contraseñas y códigos. Las claves se recuerdan 24 horas desde que se completan. Una fila caducada se trata como inexistente aunque la limpieza aún no la haya borrado.
 
 ## Despliegue
 - Servicios de este repositorio: `api`, `trabajador` y `postgres`. PostgreSQL nunca se publica a internet.
@@ -68,6 +68,7 @@ La huella incluye método, ruta y cuerpo, y excluye PIN, contraseñas y códigos
 - La API confía en la IP que envían esos servidores, y solo en ellos.
 - Entornos: local, ensayo y producción, con bases y claves distintas.
 - Migraciones como paso explícito, antes de arrancar la versión nueva, y compatibles con la versión anterior.
+- Justificantes en un volumen privado y cifrado de este servidor, accesible solo para `api`. Nunca en un servicio externo ni en una carpeta pública. Forman parte de las copias y del ensayo de restauración.
 - Copia diaria cifrada fuera del servidor y archivado continuo (WAL). Restauración ensayada.
 
 ## Observabilidad

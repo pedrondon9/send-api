@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API",
-  "version": "1.0.0-borrador.6",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días (salvo las creadas con el comando del servidor). Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir."
+  "version": "1.0.0-borrador.7",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días (salvo las creadas con el comando del servidor). Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir.\n\n**Masters.** Usan la app de administración con el rol `master` y las rutas `/master/…`. La API los limita siempre a su red. No usan TOTP: entran con contraseña y SMS, y confirman con su PIN de 6 cifras."
  },
  "servers": [
   {
@@ -242,7 +242,7 @@
   "/acceso/entrar": {
    "post": {
     "operationId": "entrar",
-    "summary": "Cliente y agente con teléfono; central con usuario",
+    "summary": "Cliente, agente y master con teléfono; central con usuario",
     "tags": [
      "acceso"
     ],
@@ -433,13 +433,14 @@
   "/acceso/recuperar/codigo": {
    "post": {
     "operationId": "pedirCodigoRecuperacion",
-    "summary": "Respuesta igual exista o no la cuenta",
+    "summary": "Respuesta igual exista o no la cuenta. En administración, solo para masters",
     "tags": [
      "acceso"
     ],
     "x-apps": [
      "cliente",
-     "agente"
+     "agente",
+     "admin"
     ],
     "x-permiso": "publica",
     "parameters": [],
@@ -508,7 +509,8 @@
     ],
     "x-apps": [
      "cliente",
-     "agente"
+     "agente",
+     "admin"
     ],
     "x-permiso": "publica",
     "parameters": [],
@@ -704,7 +706,7 @@
   "/acceso/totp/iniciar": {
    "post": {
     "operationId": "iniciarTotp",
-    "summary": "Secreto para la app de autenticación y 10 códigos de recuperación. Valen al confirmar y sustituyen a los anteriores. Si ya hay un TOTP activo, requiere sesión reforzada, salvo que se haya entrado con un código de recuperación",
+    "summary": "Secreto para la app de autenticación y 10 códigos de recuperación. Valen al confirmar y sustituyen a los anteriores. Si ya hay un TOTP activo, requiere sesión reforzada, salvo que se haya entrado con un código de recuperación. Solo la central, no el master",
     "tags": [
      "acceso"
     ],
@@ -768,7 +770,7 @@
   "/acceso/totp/confirmar": {
    "post": {
     "operationId": "confirmarTotp",
-    "summary": "Activa el segundo factor. La sesión deja de estar limitada",
+    "summary": "Activa el segundo factor. La sesión deja de estar limitada. Solo la central, no el master",
     "tags": [
      "acceso"
     ],
@@ -822,7 +824,7 @@
   "/acceso/reforzar": {
    "post": {
     "operationId": "reforzarSesion",
-    "summary": "Repite el segundo factor antes de una acción sensible. Vale 5 minutos. Acepta un código de recuperación, que se gasta",
+    "summary": "Repite el segundo factor antes de una acción sensible. Vale 5 minutos. Acepta un código de recuperación, que se gasta. Solo la central, no el master",
     "tags": [
      "acceso"
     ],
@@ -1084,13 +1086,14 @@
   "/yo/pin": {
    "post": {
     "operationId": "cambiarPin",
-    "summary": "Crea o cambia el PIN. 4 cifras el cliente, 6 el agente",
+    "summary": "Crea o cambia el PIN. 4 cifras el cliente, 6 el agente y el master",
     "tags": [
      "yo"
     ],
     "x-apps": [
      "cliente",
-     "agente"
+     "agente",
+     "admin"
     ],
     "x-permiso": "sesion",
     "parameters": [],
@@ -2040,7 +2043,7 @@
   "/monedero/operaciones/{ref}/anular": {
    "post": {
     "operationId": "anularOperacionCliente",
-    "summary": "Devuelve importe y comisión",
+    "summary": "En un envío devuelve solo el importe: la comisión no se devuelve. En un retiro devuelve todo",
     "tags": [
      "monedero"
     ],
@@ -2974,7 +2977,7 @@
   "/agencia/operaciones/{ref}/anular": {
    "post": {
     "operationId": "anularEnvioAgencia",
-    "summary": "Dentro del plazo. La agencia devuelve el efectivo",
+    "summary": "Dentro del plazo. La agencia devuelve en efectivo solo el importe: la comisión no se devuelve",
     "tags": [
      "agencia"
     ],
@@ -3450,7 +3453,7 @@
   "/agencia/recargas": {
    "get": {
     "operationId": "listarRecargasAgente",
-    "summary": "Saldo enviado por la central",
+    "summary": "Saldo enviado por su master",
     "tags": [
      "agencia"
     ],
@@ -3494,7 +3497,7 @@
   "/agencia/recargas/{id}/aceptar": {
    "post": {
     "operationId": "aceptarRecarga",
-    "summary": "Suma el saldo una sola vez",
+    "summary": "Suma el saldo una sola vez. SALDO_INSUFICIENTE si su master ya no lo tiene",
     "tags": [
      "agencia"
     ],
@@ -3565,328 +3568,8 @@
     "x-errores": [
      "ESTADO_NO_VALIDO",
      "PIN_INCORRECTO",
-     "OPERACION_EN_CURSO"
-    ]
-   }
-  },
-  "/agencia/comisiones/cobrar": {
-   "post": {
-    "operationId": "cobrarComision",
-    "summary": "Pasa la comisión a saldo",
-    "tags": [
-     "agencia"
-    ],
-    "x-apps": [
-     "agente"
-    ],
-    "x-permiso": "agencia",
-    "parameters": [
-     {
-      "$ref": "#/components/parameters/Idempotencia"
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Correcto",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ResumenAgencia"
-        }
-       }
-      }
-     },
-     "422": {
-      "$ref": "#/components/responses/Error"
-     },
-     "429": {
-      "$ref": "#/components/responses/Error"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-         "importe": {
-          "$ref": "#/components/schemas/Xaf"
-         },
-         "pin": {
-          "type": "string",
-          "pattern": "^\\d{6}$"
-         }
-        },
-        "required": [
-         "importe",
-         "pin"
-        ]
-       }
-      }
-     }
-    },
-    "x-errores": [
-     "SALDO_INSUFICIENTE",
-     "PIN_INCORRECTO",
-     "OPERACION_EN_CURSO"
-    ]
-   }
-  },
-  "/agencia/reembolsos": {
-   "post": {
-    "operationId": "pedirReembolso",
-    "summary": "Pide una transferencia a la cuenta bancaria registrada. El importe sale del saldo y queda reservado",
-    "tags": [
-     "agencia"
-    ],
-    "x-apps": [
-     "agente"
-    ],
-    "x-permiso": "agencia",
-    "parameters": [
-     {
-      "$ref": "#/components/parameters/Idempotencia"
-     }
-    ],
-    "responses": {
-     "201": {
-      "description": "Correcto",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Reembolso"
-        }
-       }
-      }
-     },
-     "422": {
-      "$ref": "#/components/responses/Error"
-     },
-     "429": {
-      "$ref": "#/components/responses/Error"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-         "importe": {
-          "$ref": "#/components/schemas/Xaf"
-         },
-         "pin": {
-          "type": "string",
-          "pattern": "^\\d{6}$"
-         }
-        },
-        "required": [
-         "importe",
-         "pin"
-        ]
-       }
-      }
-     }
-    },
-    "x-errores": [
-     "SALDO_INSUFICIENTE",
-     "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
-     "SIN_CUENTA_BANCARIA",
-     "OPERACION_EN_CURSO"
-    ]
-   },
-   "get": {
-    "operationId": "listarReembolsosAgencia",
-    "summary": "Reembolsos de la propia agencia",
-    "tags": [
-     "agencia"
-    ],
-    "x-apps": [
-     "agente"
-    ],
-    "x-permiso": "agencia",
-    "parameters": [
-     {
-      "name": "estado",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "enum": [
-        "pendiente",
-        "en_proceso",
-        "aprobado",
-        "rechazado",
-        "anulado"
-       ]
-      }
-     },
-     {
-      "name": "cursor",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "limite",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 100,
-       "default": 25
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Correcto",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": false,
-         "properties": {
-          "elementos": {
-           "type": "array",
-           "items": {
-            "$ref": "#/components/schemas/Reembolso"
-           }
-          },
-          "siguiente": {
-           "type": [
-            "string",
-            "null"
-           ]
-          }
-         },
-         "required": [
-          "elementos",
-          "siguiente"
-         ]
-        }
-       }
-      }
-     },
-     "422": {
-      "$ref": "#/components/responses/Error"
-     },
-     "429": {
-      "$ref": "#/components/responses/Error"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error"
-     }
-    }
-   }
-  },
-  "/agencia/reembolsos/{id}/anular": {
-   "post": {
-    "operationId": "anularReembolso",
-    "summary": "Solo mientras está pendiente. El importe vuelve al saldo",
-    "tags": [
-     "agencia"
-    ],
-    "x-apps": [
-     "agente"
-    ],
-    "x-permiso": "agencia",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "$ref": "#/components/schemas/Id"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/Idempotencia"
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Correcto",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Reembolso"
-        }
-       }
-      }
-     },
-     "422": {
-      "$ref": "#/components/responses/Error"
-     },
-     "429": {
-      "$ref": "#/components/responses/Error"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-         "pin": {
-          "type": "string",
-          "pattern": "^\\d{6}$"
-         }
-        },
-        "required": [
-         "pin"
-        ]
-       }
-      }
-     }
-    },
-    "x-errores": [
-     "ESTADO_NO_VALIDO",
-     "PIN_INCORRECTO",
-     "PIN_BLOQUEADO",
+     "SALDO_INSUFICIENTE",
      "OPERACION_EN_CURSO"
     ]
    }
@@ -4333,7 +4016,7 @@
   "/admin/operaciones/{ref}/anular": {
    "post": {
     "operationId": "anularOperacionAdmin",
-    "summary": "Requiere sesión reforzada. Una recarga de agente responde ESTADO_NO_VALIDO, con la ruta correcta en detalle.ruta",
+    "summary": "Devuelve solo el importe de un envío, salvo con devolverComision. Recargas, reembolsos y movimientos de la central tienen sus propias rutas: responde ESTADO_NO_VALIDO con detalle.ruta. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -4393,6 +4076,11 @@
           "type": "string",
           "minLength": 4,
           "maxLength": 300
+         },
+         "devolverComision": {
+          "type": "boolean",
+          "default": false,
+          "description": "Solo en un envío y si el error es de Send. La comisión completa la pone Send"
          }
         },
         "required": [
@@ -4404,7 +4092,6 @@
     },
     "x-errores": [
      "ESTADO_NO_VALIDO",
-     "SALDO_INSUFICIENTE",
      "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
     ]
@@ -4413,7 +4100,7 @@
   "/admin/agencias": {
    "get": {
     "operationId": "listarAgenciasAdmin",
-    "summary": "Agentes",
+    "summary": "Puntos de venta de todos los masters",
     "tags": [
      "admin"
     ],
@@ -4422,6 +4109,14 @@
     ],
     "x-permiso": "operaciones.ver",
     "parameters": [
+     {
+      "name": "master",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
      {
       "name": "texto",
       "in": "query",
@@ -4505,77 +4200,6 @@
       "$ref": "#/components/responses/Error"
      }
     }
-   },
-   "post": {
-    "operationId": "crearAgencia",
-    "summary": "Crea el agente y devuelve el enlace de invitación. Al repetir, enlaceVisible es false. Requiere sesión reforzada",
-    "tags": [
-     "admin"
-    ],
-    "x-apps": [
-     "admin"
-    ],
-    "x-permiso": "agencias.gestionar",
-    "parameters": [
-     {
-      "$ref": "#/components/parameters/Idempotencia"
-     }
-    ],
-    "responses": {
-     "201": {
-      "description": "Correcto",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": false,
-         "properties": {
-          "agencia": {
-           "$ref": "#/components/schemas/AgenciaAdmin"
-          },
-          "invitacion": {
-           "$ref": "#/components/schemas/Invitacion"
-          }
-         },
-         "required": [
-          "agencia",
-          "invitacion"
-         ]
-        }
-       }
-      }
-     },
-     "422": {
-      "$ref": "#/components/responses/Error"
-     },
-     "429": {
-      "$ref": "#/components/responses/Error"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/AgenciaEntrada"
-       }
-      }
-     }
-    },
-    "x-errores": [
-     "SEGUNDO_FACTOR",
-     "TELEFONO_EN_USO",
-     "OPERACION_EN_CURSO"
-    ]
    }
   },
   "/admin/agencias/{id}": {
@@ -4629,7 +4253,7 @@
    },
    "patch": {
     "operationId": "cambiarAgencia",
-    "summary": "Datos, tipo o estado. El teléfono de acceso tiene su propia ruta. Solo un superadmin puede volver a activar",
+    "summary": "Datos o estado. El tipo se hereda de su master, que nunca cambia. El teléfono de acceso tiene su propia ruta. Solo un superadmin puede volver a activar",
     "tags": [
      "admin"
     ],
@@ -4698,9 +4322,6 @@
          "telefonoPublico": {
           "$ref": "#/components/schemas/Telefono",
           "description": "Se muestra a los clientes"
-         },
-         "tipo": {
-          "$ref": "#/components/schemas/TipoAgente"
          },
          "activa": {
           "type": "boolean"
@@ -4796,7 +4417,7 @@
   "/admin/agencias/{id}/recargas": {
    "get": {
     "operationId": "listarRecargasAgencia",
-    "summary": "Recargas enviadas a un agente, por estado",
+    "summary": "Recargas de su master a un punto de venta",
     "tags": [
      "admin"
     ],
@@ -4858,7 +4479,7 @@
           "elementos": {
            "type": "array",
            "items": {
-            "$ref": "#/components/schemas/RecargaAdmin"
+            "$ref": "#/components/schemas/RecargaPunto"
            }
           },
           "siguiente": {
@@ -4892,87 +4513,6 @@
       "$ref": "#/components/responses/Error"
      }
     }
-   },
-   "post": {
-    "operationId": "crearRecargaAgente",
-    "summary": "El agente debe aceptarla",
-    "tags": [
-     "admin"
-    ],
-    "x-apps": [
-     "admin"
-    ],
-    "x-permiso": "agencias.recargar",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "$ref": "#/components/schemas/Id"
-      }
-     },
-     {
-      "$ref": "#/components/parameters/Idempotencia"
-     }
-    ],
-    "responses": {
-     "201": {
-      "description": "Correcto",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/RecargaAdmin"
-        }
-       }
-      }
-     },
-     "422": {
-      "$ref": "#/components/responses/Error"
-     },
-     "429": {
-      "$ref": "#/components/responses/Error"
-     },
-     "default": {
-      "$ref": "#/components/responses/Error"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-         "importe": {
-          "$ref": "#/components/schemas/Xaf"
-         },
-         "numeroIngreso": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 60
-         }
-        },
-        "required": [
-         "importe",
-         "numeroIngreso"
-        ]
-       }
-      }
-     }
-    },
-    "x-errores": [
-     "ESTADO_NO_VALIDO",
-     "SEGUNDO_FACTOR",
-     "OPERACION_EN_CURSO"
-    ]
    }
   },
   "/admin/agencias/{id}/invitacion": {
@@ -5120,7 +4660,7 @@
   "/admin/agencias/{id}/bloquear": {
    "post": {
     "operationId": "bloquearAgencia",
-    "summary": "Cierra sus sesiones e impide entrar, sin plazo. Sustituye a un bloqueo automático. Datos y saldo no cambian. Requiere sesión reforzada",
+    "summary": "Bloqueo de la central, por encima del de su master. Cierra sus sesiones, sin plazo. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -5200,7 +4740,7 @@
   "/admin/agencias/{id}/desbloquear": {
    "post": {
     "operationId": "desbloquearAgencia",
-    "summary": "Quita un bloqueo automático o manual. Nunca uno mismo. Requiere sesión reforzada",
+    "summary": "Quita el bloqueo de la central y el automático. El de su master se mantiene. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -5277,7 +4817,7 @@
     ]
    }
   },
-  "/admin/agencias/{id}/cuenta-bancaria": {
+  "/admin/masters/{id}/cuenta-bancaria": {
    "post": {
     "operationId": "pedirCambioCuentaBancaria",
     "summary": "Pide registrar o cambiar la cuenta bancaria. Sustituye a otra petición pendiente. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada",
@@ -5287,7 +4827,7 @@
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.gestionar",
+    "x-permiso": "masters.gestionar",
     "parameters": [
      {
       "name": "id",
@@ -5384,7 +4924,7 @@
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.gestionar",
+    "x-permiso": "masters.gestionar",
     "parameters": [
      {
       "name": "estado",
@@ -5471,14 +5011,14 @@
   "/admin/cambios-cuenta-bancaria/{id}/confirmar": {
    "post": {
     "operationId": "confirmarCambioCuentaBancaria",
-    "summary": "Aplica la cuenta, avisa por SMS al agente y bloquea para revisión sus reembolsos sin resolver. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "summary": "Aplica la cuenta, avisa por SMS al master y bloquea para revisión sus reembolsos sin resolver. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.gestionar",
+    "x-permiso": "masters.gestionar",
     "parameters": [
      {
       "name": "id",
@@ -5537,7 +5077,7 @@
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.gestionar",
+    "x-permiso": "masters.gestionar",
     "parameters": [
      {
       "name": "id",
@@ -5915,15 +5455,15 @@
   },
   "/admin/recargas/{id}/anular": {
    "post": {
-    "operationId": "anularRecargaAgente",
-    "summary": "Única forma de anular una recarga de agente. Solo mientras siga pendiente de aceptar. No mueve dinero. Requiere sesión reforzada",
+    "operationId": "anularRecargaMaster",
+    "summary": "Única forma de anular una recarga de master antes de que la acepte. No mueve dinero. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.recargar",
+    "x-permiso": "masters.recargar",
     "parameters": [
      {
       "name": "id",
@@ -5943,7 +5483,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/RecargaAdmin"
+         "$ref": "#/components/schemas/RecargaMaster"
         }
        }
       }
@@ -5995,14 +5535,14 @@
   "/admin/reembolsos": {
    "get": {
     "operationId": "listarReembolsos",
-    "summary": "Peticiones de los agentes",
+    "summary": "Reembolsos de saldo y cobros de comisión pedidos por los masters",
     "tags": [
      "admin"
     ],
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.recargar",
+    "x-permiso": "masters.recargar",
     "parameters": [
      {
       "name": "estado",
@@ -6090,14 +5630,14 @@
   "/admin/reembolsos/{id}/tomar": {
    "post": {
     "operationId": "tomarReembolso",
-    "summary": "Lo pasa a en_proceso, antes de transferir, y devuelve la cuenta de destino completa. Desde entonces el agente no puede anularlo. Si confirmacion es pendiente, espera a que otra persona lo confirme. Requiere sesión reforzada",
+    "summary": "Lo pasa a en_proceso, antes de transferir, y devuelve la cuenta de destino completa. Desde entonces el master no puede anularlo. Si confirmacion es pendiente, espera a que otra persona lo confirme. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.recargar",
+    "x-permiso": "masters.recargar",
     "parameters": [
      {
       "name": "id",
@@ -6155,7 +5695,7 @@
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.recargar",
+    "x-permiso": "masters.recargar",
     "parameters": [
      {
       "name": "id",
@@ -6207,14 +5747,14 @@
   "/admin/reembolsos/{id}/aprobar": {
    "post": {
     "operationId": "aprobarReembolso",
-    "summary": "Con número de transferencia, hecha a cuentaDestino. Solo quien lo tomó y con puedeTransferir en true. Requiere sesión reforzada",
+    "summary": "Con número de transferencia y justificante, hecha a cuentaDestino. Solo quien lo tomó y con puedeTransferir en true. Queda pendiente de que otra persona lo concilie. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.recargar",
+    "x-permiso": "masters.recargar",
     "parameters": [
      {
       "name": "id",
@@ -6272,11 +5812,21 @@
           "type": "boolean",
           "const": true,
           "description": "Confirma que la transferencia fue a cuentaDestino"
+         },
+         "justificantes": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Archivos ya subidos. Al menos uno"
          }
         },
         "required": [
          "transferencia",
-         "aCuentaDestino"
+         "aCuentaDestino",
+         "justificantes"
         ]
        }
       }
@@ -6284,6 +5834,7 @@
     },
     "x-errores": [
      "SIN_PERMISO",
+     "VALIDACION",
      "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
@@ -6293,14 +5844,14 @@
   "/admin/reembolsos/{id}/rechazar": {
    "post": {
     "operationId": "rechazarReembolso",
-    "summary": "Con motivo. El importe vuelve al saldo del agente. En en_proceso, solo quien lo tomó y con sinTransferencia en true",
+    "summary": "Con motivo. El importe vuelve al saldo del master. En en_proceso, solo quien lo tomó y con sinTransferencia en true",
     "tags": [
      "admin"
     ],
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.recargar",
+    "x-permiso": "masters.recargar",
     "parameters": [
      {
       "name": "id",
@@ -6435,7 +5986,7 @@
         "properties": {
          "usuario": {
           "$ref": "#/components/schemas/Id",
-          "description": "Persona activa con el permiso agencias.recargar"
+          "description": "Persona activa con el permiso masters.recargar"
          },
          "motivo": {
           "type": "string",
@@ -6463,14 +6014,14 @@
   "/admin/reembolsos/{id}/revisar": {
    "post": {
     "operationId": "revisarReembolso",
-    "summary": "Desbloquea un reembolso cuya agencia cambió de cuenta bancaria, tras comprobarlo en el banco. Requiere sesión reforzada",
+    "summary": "Desbloquea un reembolso cuyo master cambió de cuenta bancaria, tras comprobarlo en el banco. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
     "x-apps": [
      "admin"
     ],
-    "x-permiso": "agencias.recargar",
+    "x-permiso": "masters.recargar",
     "parameters": [
      {
       "name": "id",
@@ -7054,10 +6605,10 @@
           "$ref": "#/components/schemas/Xaf"
          },
          "envia": {
-          "$ref": "#/components/schemas/TipoAgente"
+          "$ref": "#/components/schemas/TipoMaster"
          },
          "paga": {
-          "$ref": "#/components/schemas/TipoAgente"
+          "$ref": "#/components/schemas/TipoMaster"
          }
         },
         "required": [
@@ -7730,7 +7281,7 @@
           "description": "Recibe el código de activación y los avisos de seguridad. Único entre todas las cuentas"
          },
          "rol": {
-          "$ref": "#/components/schemas/Rol"
+          "$ref": "#/components/schemas/RolCentral"
          },
          "motivo": {
           "type": "string",
@@ -9357,7 +8908,14 @@
         "ascenso",
         "restablecimiento",
         "cuenta_bancaria",
-        "reembolso"
+        "reembolso",
+        "telefono_master",
+        "recarga_interna",
+        "reinversion",
+        "aportacion_capital",
+        "devolucion_capital",
+        "retirada_ganancias",
+        "pago_iva"
        ]
       }
      },
@@ -9522,6 +9080,5292 @@
      }
     }
    }
+  },
+  "/admin/masters": {
+   "get": {
+    "operationId": "listarMasters",
+    "summary": "Masters",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "texto",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "activo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Master"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "crearMaster",
+    "summary": "Crea el master y devuelve el enlace de invitación. Al repetir, enlaceVisible es false. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "master": {
+           "$ref": "#/components/schemas/Master"
+          },
+          "invitacion": {
+           "$ref": "#/components/schemas/Invitacion"
+          }
+         },
+         "required": [
+          "master",
+          "invitacion"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MasterEntrada"
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SEGUNDO_FACTOR",
+     "TELEFONO_EN_USO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}": {
+   "get": {
+    "operationId": "obtenerMaster",
+    "summary": "Un master",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Master"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "patch": {
+    "operationId": "cambiarMaster",
+    "summary": "Nombre, titular, tipo, límite o estado. El tipo nuevo solo afecta a operaciones nuevas; el del master de la empresa no cambia. Un límite menor que los puntos que ya tiene solo impide crear más. Volver a activar, solo un superadmin. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Master"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "titular": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "tipo": {
+          "$ref": "#/components/schemas/TipoMaster"
+         },
+         "limitePuntos": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "activo": {
+          "type": "boolean"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR"
+    ]
+   }
+  },
+  "/admin/masters/{id}/puntos": {
+   "get": {
+    "operationId": "listarPuntosMaster",
+    "summary": "Red de un master",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/AgenciaAdmin"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/masters/{id}/bloquear": {
+   "post": {
+    "operationId": "bloquearMaster",
+    "summary": "Cierra sus sesiones y detiene toda su red, sin cambiar el estado propio de cada punto de venta. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Master"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/desbloquear": {
+   "post": {
+    "operationId": "desbloquearMaster",
+    "summary": "Cada punto de venta vuelve al estado que tenía. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Master"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/pin/desbloquear": {
+   "post": {
+    "operationId": "desbloquearPinMaster",
+    "summary": "Desbloquea el PIN del master. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Master"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/invitacion": {
+   "post": {
+    "operationId": "crearInvitacionMaster",
+    "summary": "Otro enlace mientras no se ha activado. Anula el anterior. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Invitacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/masters": {
+   "get": {
+    "operationId": "listarCambiosTelefonoMaster",
+    "summary": "Cambios de teléfono de acceso, para confirmar los pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CambioTelefono"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/cambios-telefono/masters/{id}/comprobar": {
+   "post": {
+    "operationId": "comprobarCambioTelefonoMaster",
+    "summary": "Introduce el código que recibió el número nuevo. Solo quien lo pidió",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "codigo": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "codigo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "CODIGO_SMS",
+     "DEMASIADOS_INTENTOS"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/masters/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarCambioTelefonoMaster",
+    "summary": "Aplica el cambio y avisa por SMS al número anterior. Ni quien lo pidió, ni la persona afectada, ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "TELEFONO_EN_USO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-telefono/masters/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarCambioTelefonoMaster",
+    "summary": "Con motivo. No cambia nada en la cuenta",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/telefono-acceso": {
+   "post": {
+    "operationId": "pedirCambioTelefonoMaster",
+    "summary": "Pide cambiar el teléfono de acceso y envía un código SMS al número nuevo. Sustituye a otra petición pendiente. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioTelefono"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "telefonoAcceso": {
+          "$ref": "#/components/schemas/Telefono"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "telefonoAcceso",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/agencias/{id}/recoger-comision": {
+   "post": {
+    "operationId": "recogerComisionAgencia",
+    "summary": "Pasa toda la comisión de un punto de venta a su master. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recogida"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/banco/justificantes": {
+   "post": {
+    "operationId": "subirJustificante",
+    "summary": "Sube un archivo antes de usarlo en una operación. Las imágenes se vuelven a codificar, sin metadatos. Si no se usa en 24 horas, se descarta",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.operar",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JustificanteCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "ARCHIVO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "archivo": {
+          "type": "string",
+          "format": "binary",
+          "description": "JPG, PNG o PDF, hasta 10 MB. Se comprueba el contenido real, no la extensión"
+         }
+        },
+        "required": [
+         "archivo"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/admin/banco/justificantes/{id}/archivo": {
+   "get": {
+    "operationId": "descargarJustificante",
+    "summary": "El archivo, si se puede ver su operación. Con Cache-Control: no-store",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.operar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "image/jpeg": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       },
+       "image/png": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       },
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/banco/operaciones": {
+   "get": {
+    "operationId": "listarOperacionesBancarias",
+    "summary": "Entradas y salidas del banco. La bandeja «Por verificar» es estado=por_verificar. La cajera ve solo recargas, reembolsos y cobros de comisión",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.operar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "por_verificar",
+        "verificada",
+        "conciliada",
+        "no_encontrada",
+        "anulada"
+       ]
+      }
+     },
+     {
+      "name": "tipo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "recarga_master",
+        "aportacion_capital",
+        "reembolso_master",
+        "comision_efectivo",
+        "retirada_ganancias",
+        "pago_iva",
+        "devolucion_capital"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/OperacionBancaria"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/banco/operaciones/{id}": {
+   "get": {
+    "operationId": "obtenerOperacionBancaria",
+    "summary": "Con sus justificantes",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.operar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OperacionBancaria"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/banco/operaciones/{id}/justificantes": {
+   "get": {
+    "operationId": "listarJustificantes",
+    "summary": "Justificantes de una operación",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.operar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/JustificanteCentral"
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "anadirJustificante",
+    "summary": "Añade otro, con motivo, hasta 5 en total. Ninguno se borra ni se sustituye",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.operar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OperacionBancaria"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "justificante": {
+          "$ref": "#/components/schemas/Id"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "justificante",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/banco/operaciones/{id}/verificar": {
+   "post": {
+    "operationId": "verificarOperacionBancaria",
+    "summary": "Tras mirar el extracto o la banca en línea. Nunca quien la registró, tomó o transfirió, ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.verificar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OperacionBancaria"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "encontrada": {
+          "type": "boolean",
+          "description": "false: no aparece en el banco. Crea una alerta grave. Una entrada queda rechazada"
+         },
+         "enCuentaDeSend": {
+          "type": "boolean",
+          "description": "En una entrada encontrada, obligatorio y true"
+         },
+         "fechaValor": {
+          "type": "string",
+          "format": "date",
+          "description": "Obligatoria si encontrada"
+         },
+         "importeVisto": {
+          "$ref": "#/components/schemas/Xaf",
+          "description": "Obligatorio si encontrada. Si no es el mismo importe, VALIDACION"
+         },
+         "nota": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "encontrada",
+         "nota"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/recargas": {
+   "get": {
+    "operationId": "listarRecargasMaster",
+    "summary": "Recargas a masters",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "master",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "solicitada",
+        "registrada",
+        "verificada",
+        "por_confirmar",
+        "lista",
+        "aceptada",
+        "rechazada",
+        "anulada"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RecargaMaster"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/masters/{id}/recargas": {
+   "post": {
+    "operationId": "registrarRecargaMaster",
+    "summary": "Registra el ingreso bancario de un master. El saldo sube cuando otra persona lo verifica y el master lo acepta. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "numeroIngreso": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+         },
+         "justificantes": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Archivos ya subidos. Al menos uno"
+         }
+        },
+        "required": [
+         "importe",
+         "numeroIngreso",
+         "justificantes"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/recargas/{id}/registrar": {
+   "post": {
+    "operationId": "registrarSolicitudRecarga",
+    "summary": "Registra lo que pidió el master, con sus mismos datos y justificantes. Si no son correctos, se rechaza. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/recargas/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarRecargaInterna",
+    "summary": "Segunda persona en una recarga grande desde la tesorería. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/recargas/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarRecargaMaster",
+    "summary": "Con motivo. Solo solicitada o por_confirmar. No mueve dinero",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/tesoreria": {
+   "get": {
+    "operationId": "obtenerTesoreria",
+    "summary": "Saldos de la central",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "tesoreria.ver",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Tesoreria"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/tesoreria/recargas": {
+   "post": {
+    "operationId": "recargarMasterEmpresa",
+    "summary": "De la tesorería al master de la empresa, que la acepta. Desde el parámetro recarga_interna_confirmacion_desde, la confirma otra persona. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "masters.recargar",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "importe",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/tesoreria/movimientos": {
+   "get": {
+    "operationId": "listarMovimientosTesoreria",
+    "summary": "Reinversiones, aportaciones, devoluciones y retiradas",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "ganancias.retirar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "por_confirmar",
+        "por_verificar",
+        "por_transferir",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MovimientoCentral"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "pedirMovimientoTesoreria",
+    "summary": "Pide reinvertir o retirar ganancias, o aportar o devolver capital. Una salida aparta el importe. Lo confirma otra persona. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "ganancias.retirar",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "tipo": {
+          "type": "string",
+          "enum": [
+           "reinversion",
+           "aportacion_capital",
+           "devolucion_capital",
+           "retirada_ganancias"
+          ]
+         },
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         },
+         "numeroIngreso": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60,
+          "description": "Obligatorio en una aportación de capital"
+         },
+         "justificantes": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Obligatorio en una aportación de capital"
+         }
+        },
+        "required": [
+         "tipo",
+         "importe",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/tesoreria/movimientos/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarMovimientoTesoreria",
+    "summary": "Segunda persona, siempre antes de transferir. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "ganancias.retirar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/tesoreria/movimientos/{id}/transferir": {
+   "post": {
+    "operationId": "registrarTransferenciaTesoreria",
+    "summary": "Registra la transferencia ya hecha. Solo quien lo pidió, y después de confirmado. Queda pendiente de conciliar. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "ganancias.retirar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "transferencia": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+         },
+         "justificantes": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Archivos ya subidos. Al menos uno"
+         }
+        },
+        "required": [
+         "transferencia",
+         "justificantes"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/tesoreria/movimientos/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarMovimientoTesoreria",
+    "summary": "Con motivo. Devuelve lo apartado. Si está por_transferir, solo quien lo pidió y con sinTransferencia en true",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "ganancias.retirar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         },
+         "sinTransferencia": {
+          "type": "boolean",
+          "description": "Confirma que el dinero no se transfirió"
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/iva/pagos": {
+   "get": {
+    "operationId": "listarMovimientosIva",
+    "summary": "Pagos de IVA",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "iva.pagar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "por_confirmar",
+        "por_verificar",
+        "por_transferir",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MovimientoCentral"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "pedirMovimientoIva",
+    "summary": "Pide pagar IVA. Una salida aparta el importe. Lo confirma otra persona. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "iva.pagar",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "importe",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/iva/pagos/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarMovimientoIva",
+    "summary": "Segunda persona, siempre antes de transferir. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "iva.pagar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/iva/pagos/{id}/transferir": {
+   "post": {
+    "operationId": "registrarTransferenciaIva",
+    "summary": "Registra la transferencia ya hecha. Solo quien lo pidió, y después de confirmado. Queda pendiente de conciliar. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "iva.pagar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "transferencia": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+         },
+         "justificantes": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Archivos ya subidos. Al menos uno"
+         }
+        },
+        "required": [
+         "transferencia",
+         "justificantes"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/iva/pagos/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarMovimientoIva",
+    "summary": "Con motivo. Devuelve lo apartado. Si está por_transferir, solo quien lo pidió y con sinTransferencia en true",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "iva.pagar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovimientoCentral"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         },
+         "sinTransferencia": {
+          "type": "boolean",
+          "description": "Confirma que el dinero no se transfirió"
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/resumen": {
+   "get": {
+    "operationId": "obtenerResumenMaster",
+    "summary": "Saldo, comisiones, puntos de venta y alertas de su red",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResumenMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/master/puntos": {
+   "get": {
+    "operationId": "listarPuntosRed",
+    "summary": "Puntos de venta de su red",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "texto",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 60
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/AgenciaAdmin"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "crearPuntoVenta",
+    "summary": "Crea un punto de venta suyo, para siempre, y devuelve el enlace de invitación. LIMITE_SUPERADO si ya tiene el máximo",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.gestionar",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "agencia": {
+           "$ref": "#/components/schemas/AgenciaAdmin"
+          },
+          "invitacion": {
+           "$ref": "#/components/schemas/Invitacion"
+          }
+         },
+         "required": [
+          "agencia",
+          "invitacion"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgenciaEntrada"
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "TELEFONO_EN_USO",
+     "LIMITE_SUPERADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/puntos/{id}": {
+   "get": {
+    "operationId": "obtenerPuntoRed",
+    "summary": "Un punto de venta de su red",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "patch": {
+    "operationId": "cambiarPuntoRed",
+    "summary": "Solo sus datos públicos",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "direccion": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "horario": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "telefonoPublico": {
+          "$ref": "#/components/schemas/Telefono"
+         }
+        },
+        "required": [],
+        "minProperties": 1
+       }
+      }
+     }
+    }
+   }
+  },
+  "/master/puntos/{id}/invitacion": {
+   "post": {
+    "operationId": "crearInvitacionPuntoRed",
+    "summary": "Otro enlace mientras no se ha activado. Anula el anterior",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Invitacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/puntos/{id}/bloquear": {
+   "post": {
+    "operationId": "bloquearPuntoRed",
+    "summary": "Cierra sus sesiones. Su saldo y su comisión no cambian",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/puntos/{id}/desbloquear": {
+   "post": {
+    "operationId": "desbloquearPuntoRed",
+    "summary": "Quita su propio bloqueo y el automático. SIN_PERMISO si lo bloqueó la central",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/puntos/{id}/pin/desbloquear": {
+   "post": {
+    "operationId": "desbloquearPinPuntoRed",
+    "summary": "Desbloquea el PIN de un punto de venta",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/puntos/{id}/recargas": {
+   "get": {
+    "operationId": "listarRecargasPuntoRed",
+    "summary": "Recargas enviadas a un punto de venta",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "aceptada",
+        "anulada"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RecargaPunto"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "recargarPuntoRed",
+    "summary": "De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaPunto"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "importe",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "ESTADO_NO_VALIDO",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/recargas-puntos/{id}/anular": {
+   "post": {
+    "operationId": "anularRecargaPuntoRed",
+    "summary": "Mientras el punto de venta no la ha aceptado. No mueve dinero",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaPunto"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "motivo",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/puntos/{id}/retiradas": {
+   "post": {
+    "operationId": "retirarSaldoPuntoRed",
+    "summary": "Del punto de venta a su saldo, al momento, también si está bloqueado o de baja. Le avisa por SMS",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgenciaAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "importe",
+         "motivo",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/operaciones": {
+   "get": {
+    "operationId": "listarOperacionesRed",
+    "summary": "Envíos, recargas y retiros de su red. Sin datos de los clientes",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "agencia",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "tipo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/TipoOperacionCliente"
+      }
+     },
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/EstadoOperacion"
+      }
+     },
+     {
+      "name": "desde",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/OperacionRed"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/master/movimientos": {
+   "get": {
+    "operationId": "listarMovimientosRed",
+    "summary": "Cada cambio de saldo y comisión, suyo o de un punto de venta",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "agencia",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "name": "desde",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MovimientoRed"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/master/informes/comisiones": {
+   "get": {
+    "operationId": "obtenerInformeComisiones",
+    "summary": "Comisión generada, recogida y por recoger, por punto de venta. JSON o CSV",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "desde",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InformeComisiones"
+        }
+       },
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/master/comisiones/recoger": {
+   "post": {
+    "operationId": "recogerComision",
+    "summary": "Pasa a su cuenta la comisión de un punto de venta o de todos, también bloqueados o de baja. ESTADO_NO_VALIDO si no hay nada",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.comisiones",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recogida"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "agencia": {
+          "anyOf": [
+           {
+            "$ref": "#/components/schemas/Id"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "null: de todos sus puntos de venta"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "agencia",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/comisiones/a-saldo": {
+   "post": {
+    "operationId": "pasarComisionASaldo",
+    "summary": "De la comisión recogida a su saldo, al momento",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.comisiones",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResumenMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "importe",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/justificantes": {
+   "post": {
+    "operationId": "subirJustificanteMaster",
+    "summary": "Sube un archivo antes de usarlo en una operación. Las imágenes se vuelven a codificar, sin metadatos. Si no se usa en 24 horas, se descarta",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Justificante"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "ARCHIVO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "archivo": {
+          "type": "string",
+          "format": "binary",
+          "description": "JPG, PNG o PDF, hasta 10 MB. Se comprueba el contenido real, no la extensión"
+         }
+        },
+        "required": [
+         "archivo"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/master/justificantes/{id}/archivo": {
+   "get": {
+    "operationId": "descargarJustificanteMaster",
+    "summary": "Solo los que subió el propio master. Con Cache-Control: no-store",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "image/jpeg": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       },
+       "image/png": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       },
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/master/recargas": {
+   "get": {
+    "operationId": "listarRecargasRecibidas",
+    "summary": "Recargas pedidas o recibidas",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "solicitada",
+        "registrada",
+        "verificada",
+        "por_confirmar",
+        "lista",
+        "aceptada",
+        "rechazada",
+        "anulada"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RecargaRecibida"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "solicitarRecarga",
+    "summary": "Pide que se le abone un ingreso que hizo en el banco de Send, con su justificante. No mueve dinero",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecargaRecibida"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "numeroIngreso": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+         },
+         "justificantes": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Archivos ya subidos. Al menos uno"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "importe",
+         "numeroIngreso",
+         "justificantes",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "VALIDACION",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/recargas/{id}/aceptar": {
+   "post": {
+    "operationId": "aceptarRecargaMaster",
+    "summary": "Suma el saldo una sola vez. Solo verificada o lista",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResumenMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SALDO_INSUFICIENTE",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/reembolsos": {
+   "get": {
+    "operationId": "listarReembolsosMaster",
+    "summary": "Reembolsos de saldo y cobros de comisión propios",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.ver",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "en_proceso",
+        "aprobado",
+        "rechazado",
+        "anulado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Reembolso"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "pedirReembolso",
+    "summary": "Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Reembolso"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "origen": {
+          "type": "string",
+          "enum": [
+           "saldo",
+           "comision"
+          ],
+          "description": "Del saldo del master o de su comisión recogida. Si no se paga, vuelve ahí"
+         },
+         "importe": {
+          "$ref": "#/components/schemas/Xaf"
+         },
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "origen",
+         "importe",
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "SALDO_INSUFICIENTE",
+     "SIN_CUENTA_BANCARIA",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/master/reembolsos/{id}/anular": {
+   "post": {
+    "operationId": "anularReembolso",
+    "summary": "Solo mientras está pendiente. El importe vuelve a su origen",
+    "tags": [
+     "master"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "red.saldo",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Reembolso"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "pin": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "pin"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "PIN_INCORRECTO",
+     "PIN_BLOQUEADO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/informes/conciliacion": {
+   "get": {
+    "operationId": "obtenerConciliacion",
+    "summary": "Operaciones bancarias registradas en el periodo: verificadas, pendientes y no encontradas. JSON o CSV",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "banco.verificar",
+    "parameters": [
+     {
+      "name": "desde",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "sentido",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "entrada",
+        "salida"
+       ]
+      }
+     },
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "por_verificar",
+        "verificada",
+        "conciliada",
+        "no_encontrada",
+        "anulada"
+       ]
+      }
+     },
+     {
+      "name": "tipo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "recarga_master",
+        "aportacion_capital",
+        "reembolso_master",
+        "comision_efectivo",
+        "retirada_ganancias",
+        "pago_iva",
+        "devolucion_capital"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/OperacionBancaria"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "verificado": {
+           "$ref": "#/components/schemas/Xaf",
+           "description": "Verificadas y conciliadas"
+          },
+          "pendiente": {
+           "$ref": "#/components/schemas/Xaf"
+          },
+          "noEncontrado": {
+           "$ref": "#/components/schemas/Xaf"
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente",
+          "verificado",
+          "pendiente",
+          "noEncontrado"
+         ]
+        }
+       },
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -9609,14 +14453,6 @@
     "maximum": 10000,
     "description": "3000 = 30 %"
    },
-   "TipoAgente": {
-    "type": "string",
-    "enum": [
-     "financiado",
-     "capital_propio",
-     "interno"
-    ]
-   },
    "EstadoOperacion": {
     "type": "string",
     "enum": [
@@ -9634,7 +14470,7 @@
      "bloqueada",
      "desactivada"
     ],
-    "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: ver bloqueo.origen; automatico es temporal, no cierra sesiones y no afecta a dispositivos reconocidos; manual cierra sesiones e impide entrar sin plazo. desactivada: baja, solo la revierte un superadmin"
+    "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: ver bloqueo.origen; automatico es temporal, no cierra sesiones y no afecta a dispositivos reconocidos; master y central cierran sesiones e impiden entrar sin plazo. desactivada: baja, solo la revierte un superadmin"
    },
    "CuentaBancaria": {
     "type": "object",
@@ -9670,11 +14506,17 @@
       "type": "string",
       "enum": [
        "automatico",
-       "manual"
-      ]
+       "master",
+       "central"
+      ],
+      "description": "Si hay varios, se muestra el de la central"
      },
      "motivo": {
-      "type": "string"
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "null para un master si lo puso la central"
      },
      "desde": {
       "$ref": "#/components/schemas/FechaHora"
@@ -9705,9 +14547,19 @@
      "envio_app",
      "recarga_monedero",
      "retiro_monedero",
+     "recarga_master",
+     "recarga_interna",
      "recarga_agente",
-     "reembolso_agente",
-     "cobro_comision"
+     "retirada_agente",
+     "recogida_comision",
+     "comision_a_saldo",
+     "reembolso_master",
+     "comision_efectivo",
+     "reinversion",
+     "aportacion_capital",
+     "devolucion_capital",
+     "retirada_ganancias",
+     "pago_iva"
     ]
    },
    "Rol": {
@@ -9716,7 +14568,8 @@
      "superadmin",
      "gestor",
      "cajera_central",
-     "contable"
+     "contable",
+     "master"
     ]
    },
    "Producto": {
@@ -9786,6 +14639,7 @@
      "SIN_PERMISO",
      "NO_ENCONTRADO",
      "VALIDACION",
+     "ARCHIVO_NO_VALIDO",
      "ESTADO_NO_VALIDO",
      "IDEMPOTENCIA_DISTINTA",
      "OPERACION_EN_CURSO",
@@ -9848,7 +14702,8 @@
       "enum": [
        "cliente",
        "agente",
-       "central"
+       "central",
+       "master"
       ]
      },
      "nombre": {
@@ -9889,17 +14744,24 @@
        },
        "ciudad": {
         "$ref": "#/components/schemas/Ciudad"
-       },
-       "tipo": {
-        "$ref": "#/components/schemas/TipoAgente"
        }
       },
       "required": [
        "id",
        "nombre",
-       "ciudad",
-       "tipo"
+       "ciudad"
       ]
+     },
+     "master": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MasterResumen"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Solo para el rol master"
      },
      "pinCreado": {
       "type": "boolean"
@@ -9915,6 +14777,7 @@
      "rol",
      "permisos",
      "agencia",
+     "master",
      "pinCreado",
      "pinBloqueado"
     ]
@@ -10053,7 +14916,7 @@
       "$ref": "#/components/schemas/Referencia"
      },
      "tipo": {
-      "$ref": "#/components/schemas/TipoOperacion"
+      "$ref": "#/components/schemas/TipoOperacionCliente"
      },
      "estado": {
       "$ref": "#/components/schemas/EstadoOperacion"
@@ -10107,6 +14970,17 @@
      },
      "puedeAnular": {
       "type": "boolean"
+     },
+     "devolucion": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Lo que recibe el cliente si se anula ahora, o lo que recibió al anular. En un envío no incluye la comisión; en un retiro, sí. null si no procede"
      }
     },
     "required": [
@@ -10120,7 +14994,8 @@
      "creada",
      "terminada",
      "caduca",
-     "puedeAnular"
+     "puedeAnular",
+     "devolucion"
     ]
    },
    "OperacionClienteDetalle": {
@@ -10175,23 +15050,28 @@
      "saldo": {
       "$ref": "#/components/schemas/Xaf"
      },
-     "reembolsosReservados": {
-      "$ref": "#/components/schemas/Xaf",
-      "description": "Reembolsos pendientes o en proceso. No está incluido en el saldo"
-     },
-     "cuentaBancaria": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/CuentaBancaria"
+     "master": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "nombre": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
        },
-       {
-        "type": "null"
+       "tipo": {
+        "$ref": "#/components/schemas/TipoMaster"
        }
+      },
+      "required": [
+       "nombre",
+       "tipo"
       ],
-      "description": "Cuenta a la que se pagan sus reembolsos. null si no tiene: no puede pedirlos"
+      "description": "El tipo del punto de venta se hereda de él"
      },
-     "comisionDisponible": {
-      "$ref": "#/components/schemas/Xaf"
+     "comisionPorRecoger": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Acumulada y pendiente de que la recoja su master. El punto de venta no puede cobrarla"
      },
      "comisionHoy": {
       "$ref": "#/components/schemas/Xaf"
@@ -10216,9 +15096,8 @@
     },
     "required": [
      "saldo",
-     "reembolsosReservados",
-     "cuentaBancaria",
-     "comisionDisponible",
+     "master",
+     "comisionPorRecoger",
      "comisionHoy",
      "caja",
      "productos",
@@ -10318,7 +15197,8 @@
       "$ref": "#/components/schemas/Xaf"
      },
      "comisionAgente": {
-      "$ref": "#/components/schemas/Xaf"
+      "$ref": "#/components/schemas/Xaf",
+      "description": "La que genera para su master"
      },
      "estado": {
       "$ref": "#/components/schemas/EstadoOperacion"
@@ -10616,6 +15496,17 @@
         "type": "null"
        }
       ]
+     },
+     "devolucion": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Xaf"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Lo que recibe el cliente si se anula ahora, o lo que recibió al anular. En un envío no incluye la comisión; en un retiro, sí. null si no procede"
      }
     },
     "required": [
@@ -10626,7 +15517,8 @@
      "ciudad",
      "creada",
      "propia",
-     "anulableHasta"
+     "anulableHasta",
+     "devolucion"
     ]
    },
    "RecargaAgente": {
@@ -10669,82 +15561,6 @@
      "aceptada"
     ]
    },
-   "RecargaAdmin": {
-    "type": "object",
-    "additionalProperties": false,
-    "properties": {
-     "id": {
-      "$ref": "#/components/schemas/Id"
-     },
-     "importe": {
-      "$ref": "#/components/schemas/Xaf"
-     },
-     "estado": {
-      "type": "string",
-      "enum": [
-       "pendiente",
-       "aceptada",
-       "anulada"
-      ]
-     },
-     "creada": {
-      "$ref": "#/components/schemas/FechaHora"
-     },
-     "aceptada": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/FechaHora"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "numeroIngreso": {
-      "type": "string",
-      "minLength": 3,
-      "maxLength": 60,
-      "description": "Único entre las recargas no anuladas"
-     },
-     "motivoAnulacion": {
-      "type": [
-       "string",
-       "null"
-      ],
-      "minLength": 4,
-      "maxLength": 300
-     },
-     "anuladaPor": {
-      "type": [
-       "string",
-       "null"
-      ],
-      "minLength": 1,
-      "maxLength": 120
-     },
-     "anuladaEn": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/FechaHora"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     }
-    },
-    "required": [
-     "id",
-     "importe",
-     "estado",
-     "creada",
-     "aceptada",
-     "numeroIngreso",
-     "motivoAnulacion",
-     "anuladaPor",
-     "anuladaEn"
-    ]
-   },
    "Devolucion": {
     "type": "object",
     "additionalProperties": false,
@@ -10761,7 +15577,8 @@
       "maxLength": 120
      },
      "importe": {
-      "$ref": "#/components/schemas/Xaf"
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Lo que hay que entregar al cliente. Solo incluye la comisión si la central decidió devolverla"
      },
      "motivo": {
       "type": "string",
@@ -10870,7 +15687,10 @@
        "cuenta_bloqueada",
        "reembolso_detenido",
        "dos_personas",
-       "comando_servidor"
+       "comando_servidor",
+       "no_en_banco",
+       "conciliacion_vencida",
+       "justificante_repetido"
       ]
      },
      "gravedad": {
@@ -11015,7 +15835,8 @@
        "versionTarifa",
        "historia",
        "asientos",
-       "puedeAnular"
+       "puedeAnular",
+       "comisionDevuelta"
       ],
       "properties": {
        "versionTarifa": {
@@ -11100,7 +15921,14 @@
        },
        "puedeAnular": {
         "type": "boolean",
-        "description": "Siempre false en una recarga o un reembolso de agente: tienen sus propias rutas"
+        "description": "Siempre false en recargas, reembolsos y movimientos de la central: tienen sus propias rutas"
+       },
+       "comisionDevuelta": {
+        "type": [
+         "boolean",
+         "null"
+        ],
+        "description": "null si no es un envío anulado"
        }
       }
      }
@@ -11112,6 +15940,10 @@
     "properties": {
      "id": {
       "$ref": "#/components/schemas/Id"
+     },
+     "master": {
+      "$ref": "#/components/schemas/MasterResumen",
+      "description": "El tipo del punto de venta es el de su master. Nunca cambia de master"
      },
      "nombre": {
       "type": "string",
@@ -11135,35 +15967,22 @@
       "$ref": "#/components/schemas/Telefono",
       "description": "Para entrar y recuperar la cuenta. Único entre todas las cuentas. Se cambia en su propia ruta"
      },
-     "tipo": {
-      "$ref": "#/components/schemas/TipoAgente"
-     },
      "activa": {
       "type": "boolean"
      },
+     "operativa": {
+      "type": "boolean",
+      "description": "false si está de baja o bloqueada, o lo está su master"
+     },
      "saldo": {
       "$ref": "#/components/schemas/Xaf"
-     },
-     "reembolsosReservados": {
-      "$ref": "#/components/schemas/Xaf",
-      "description": "Reembolsos pendientes o en proceso. No está incluido en el saldo"
-     },
-     "cuentaBancaria": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/CuentaBancaria"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "Única cuenta a la que se pagan sus reembolsos. null si no tiene"
      },
      "efectivo": {
       "$ref": "#/components/schemas/Xaf"
      },
      "comision": {
-      "$ref": "#/components/schemas/Xaf"
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Generada y pendiente de que su master la recoja"
      },
      "ultimaActividad": {
       "anyOf": [
@@ -11178,7 +15997,7 @@
      "recargasPendientes": {
       "type": "integer",
       "minimum": 0,
-      "description": "Recargas que el agente aún no ha aceptado"
+      "description": "Recargas de su master que aún no ha aceptado"
      },
      "importePendiente": {
       "$ref": "#/components/schemas/Xaf",
@@ -11217,17 +16036,16 @@
     },
     "required": [
      "id",
+     "master",
      "nombre",
      "ciudad",
      "direccion",
      "horario",
      "telefonoPublico",
      "telefonoAcceso",
-     "tipo",
      "activa",
+     "operativa",
      "saldo",
-     "reembolsosReservados",
-     "cuentaBancaria",
      "efectivo",
      "comision",
      "ultimaActividad",
@@ -11267,9 +16085,6 @@
       "$ref": "#/components/schemas/Telefono",
       "description": "Para entrar y recuperar la cuenta. Único entre todas las cuentas. Se cambia en su propia ruta"
      },
-     "tipo": {
-      "$ref": "#/components/schemas/TipoAgente"
-     },
      "titular": {
       "type": "string",
       "minLength": 1,
@@ -11283,7 +16098,6 @@
      "horario",
      "telefonoPublico",
      "telefonoAcceso",
-     "tipo",
      "titular"
     ]
    },
@@ -11294,13 +16108,21 @@
      "id": {
       "$ref": "#/components/schemas/Id"
      },
-     "agencia": {
+     "master": {
       "type": "string",
       "minLength": 1,
       "maxLength": 120
      },
      "importe": {
       "$ref": "#/components/schemas/Xaf"
+     },
+     "origen": {
+      "type": "string",
+      "enum": [
+       "saldo",
+       "comision"
+      ],
+      "description": "Del saldo del master o de su comisión recogida. Si no se paga, vuelve ahí"
      },
      "estado": {
       "type": "string",
@@ -11311,7 +16133,7 @@
        "rechazado",
        "anulado"
       ],
-      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
+      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el master ya no puede anularlo. anulado: lo anuló el master"
      },
      "enRevision": {
       "type": "boolean",
@@ -11323,8 +16145,9 @@
     },
     "required": [
      "id",
-     "agencia",
+     "master",
      "importe",
+     "origen",
      "estado",
      "enRevision",
      "creado"
@@ -11337,13 +16160,21 @@
      "id": {
       "$ref": "#/components/schemas/Id"
      },
-     "agencia": {
+     "master": {
       "type": "string",
       "minLength": 1,
       "maxLength": 120
      },
      "importe": {
       "$ref": "#/components/schemas/Xaf"
+     },
+     "origen": {
+      "type": "string",
+      "enum": [
+       "saldo",
+       "comision"
+      ],
+      "description": "Del saldo del master o de su comisión recogida. Si no se paga, vuelve ahí"
      },
      "estado": {
       "type": "string",
@@ -11354,7 +16185,7 @@
        "rechazado",
        "anulado"
       ],
-      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
+      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el master ya no puede anularlo. anulado: lo anuló el master"
      },
      "enRevision": {
       "type": "boolean",
@@ -11419,6 +16250,30 @@
       "minLength": 3,
       "maxLength": 60
      },
+     "operacionBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null hasta aprobarlo"
+     },
+     "conciliacion": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "pendiente",
+       "conciliada",
+       "no_encontrada",
+       null
+      ],
+      "description": "Comprobación en el banco después de aprobarlo. null si no está aprobado"
+     },
      "motivoRechazo": {
       "type": [
        "string",
@@ -11430,8 +16285,9 @@
     },
     "required": [
      "id",
-     "agencia",
+     "master",
      "importe",
+     "origen",
      "estado",
      "enRevision",
      "cuentaDestino",
@@ -11443,6 +16299,8 @@
      "confirmadoPor",
      "puedeTransferir",
      "transferencia",
+     "operacionBancaria",
+     "conciliacion",
      "motivoRechazo"
     ]
    },
@@ -11488,13 +16346,21 @@
      "id": {
       "$ref": "#/components/schemas/Id"
      },
-     "agencia": {
+     "master": {
       "type": "string",
       "minLength": 1,
       "maxLength": 120
      },
      "importe": {
       "$ref": "#/components/schemas/Xaf"
+     },
+     "origen": {
+      "type": "string",
+      "enum": [
+       "saldo",
+       "comision"
+      ],
+      "description": "Del saldo del master o de su comisión recogida. Si no se paga, vuelve ahí"
      },
      "estado": {
       "type": "string",
@@ -11505,7 +16371,7 @@
        "rechazado",
        "anulado"
       ],
-      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
+      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el master ya no puede anularlo. anulado: lo anuló el master"
      },
      "enRevision": {
       "type": "boolean",
@@ -11551,6 +16417,30 @@
       "minLength": 3,
       "maxLength": 60
      },
+     "operacionBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null hasta aprobarlo"
+     },
+     "conciliacion": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "pendiente",
+       "conciliada",
+       "no_encontrada",
+       null
+      ],
+      "description": "Comprobación en el banco después de aprobarlo. null si no está aprobado"
+     },
      "resueltoPor": {
       "type": [
        "string",
@@ -11558,7 +16448,7 @@
       ],
       "minLength": 1,
       "maxLength": 120,
-      "description": "Quien lo aprobó o rechazó, o el agente si lo anuló"
+      "description": "Quien lo aprobó o rechazó, o el master si lo anuló"
      },
      "resueltoEn": {
       "anyOf": [
@@ -11581,8 +16471,9 @@
     },
     "required": [
      "id",
-     "agencia",
+     "master",
      "importe",
+     "origen",
      "estado",
      "enRevision",
      "cuentaDestino",
@@ -11591,6 +16482,8 @@
      "tomadoEn",
      "confirmadoPor",
      "transferencia",
+     "operacionBancaria",
+     "conciliacion",
      "resueltoPor",
      "resueltoEn",
      "motivoRechazo"
@@ -11672,45 +16565,14 @@
       "$ref": "#/components/schemas/PuntosBasicos"
      },
      "pagoDeEnvioApp": {
-      "$ref": "#/components/schemas/PuntosBasicos"
+      "$ref": "#/components/schemas/PuntosBasicos",
+      "description": "Parte de quien paga un envío de la app, si su master es capital_propio. Si es interno, 0"
      },
      "agentes": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-       "financiado": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-         "envia": {
-          "$ref": "#/components/schemas/PuntosBasicos"
-         },
-         "paga": {
-          "$ref": "#/components/schemas/PuntosBasicos"
-         }
-        },
-        "required": [
-         "envia",
-         "paga"
-        ]
-       },
        "capital_propio": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-         "envia": {
-          "$ref": "#/components/schemas/PuntosBasicos"
-         },
-         "paga": {
-          "$ref": "#/components/schemas/PuntosBasicos"
-         }
-        },
-        "required": [
-         "envia",
-         "paga"
-        ]
-       },
-       "interno": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -11728,10 +16590,9 @@
        }
       },
       "required": [
-       "financiado",
-       "capital_propio",
-       "interno"
-      ]
+       "capital_propio"
+      ],
+      "description": "Parte de un master capital_propio. La del tipo interno es siempre 0 % y no se configura"
      },
      "monedero": {
       "type": "object",
@@ -12026,7 +16887,7 @@
       "description": "Para entrar y recuperar la cuenta. Único entre todas las cuentas. Se cambia en su propia ruta"
      },
      "rol": {
-      "$ref": "#/components/schemas/Rol"
+      "$ref": "#/components/schemas/RolCentral"
      },
      "activo": {
       "type": "boolean"
@@ -12319,7 +17180,7 @@
      },
      "cuenta": {
       "$ref": "#/components/schemas/Id",
-      "description": "Agencia o usuario, según la ruta"
+      "description": "Agencia, master o usuario, según la ruta"
      },
      "nombre": {
       "type": "string",
@@ -12418,7 +17279,7 @@
      "id": {
       "$ref": "#/components/schemas/Id"
      },
-     "agencia": {
+     "master": {
       "$ref": "#/components/schemas/Id"
      },
      "nombre": {
@@ -12500,7 +17361,7 @@
     },
     "required": [
      "id",
-     "agencia",
+     "master",
      "nombre",
      "cuentaAnterior",
      "cuentaNueva",
@@ -12695,12 +17556,19 @@
        "ascenso",
        "restablecimiento",
        "cuenta_bancaria",
-       "reembolso"
+       "reembolso",
+       "telefono_master",
+       "recarga_interna",
+       "reinversion",
+       "aportacion_capital",
+       "devolucion_capital",
+       "retirada_ganancias",
+       "pago_iva"
       ]
      },
      "objeto": {
       "type": "string",
-      "description": "Versión de tarifa, agencia, persona afectada o reembolso. Nunca un teléfono ni un número de cuenta"
+      "description": "Versión de tarifa, agencia, master, persona afectada u operación. Nunca un teléfono ni un número de cuenta"
      },
      "resultado": {
       "type": "string",
@@ -12755,6 +17623,1252 @@
      "resueltoEn",
      "motivo",
      "motivoRechazo"
+    ]
+   },
+   "TipoMaster": {
+    "type": "string",
+    "enum": [
+     "interno",
+     "capital_propio"
+    ],
+    "description": "interno: su parte de la comisión es siempre 0 %"
+   },
+   "TipoOperacionCliente": {
+    "type": "string",
+    "enum": [
+     "envio_agencia",
+     "envio_app",
+     "recarga_monedero",
+     "retiro_monedero"
+    ]
+   },
+   "RolCentral": {
+    "type": "string",
+    "enum": [
+     "superadmin",
+     "gestor",
+     "cajera_central",
+     "contable"
+    ]
+   },
+   "MasterResumen": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoMaster"
+     }
+    },
+    "required": [
+     "id",
+     "nombre",
+     "tipo"
+    ]
+   },
+   "Master": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "titular": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "telefonoAcceso": {
+      "$ref": "#/components/schemas/Telefono"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoMaster"
+     },
+     "empresa": {
+      "type": "boolean",
+      "description": "El master interno de la empresa. Único; lo crea el comando del servidor, no cambia de tipo y es el único que recibe saldo de la tesorería"
+     },
+     "limitePuntos": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "puntos": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "activo": {
+      "type": "boolean"
+     },
+     "estadoCuenta": {
+      "$ref": "#/components/schemas/EstadoCuenta"
+     },
+     "bloqueo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Bloqueo"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Si es de la central, toda su red está detenida. null si no está bloqueado"
+     },
+     "invitacionCaducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no hay un enlace vigente"
+     },
+     "pinBloqueado": {
+      "type": "boolean"
+     },
+     "saldo": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "saldoRed": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Suma de los saldos de sus puntos de venta"
+     },
+     "comisionPorRecoger": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "En sus puntos de venta"
+     },
+     "comisionRecogida": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Ya recogida y aún no pasada a saldo ni cobrada"
+     },
+     "reembolsosReservados": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Reembolsos y cobros de comisión sin resolver. No está en saldo ni en comisionRecogida"
+     },
+     "cuentaBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CuentaBancaria"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Única cuenta a la que se le paga. null si no tiene"
+     }
+    },
+    "required": [
+     "id",
+     "nombre",
+     "titular",
+     "telefonoAcceso",
+     "tipo",
+     "empresa",
+     "limitePuntos",
+     "puntos",
+     "activo",
+     "estadoCuenta",
+     "bloqueo",
+     "invitacionCaducaEn",
+     "pinBloqueado",
+     "saldo",
+     "saldoRed",
+     "comisionPorRecoger",
+     "comisionRecogida",
+     "reembolsosReservados",
+     "cuentaBancaria"
+    ]
+   },
+   "MasterEntrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "titular": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "telefonoAcceso": {
+      "$ref": "#/components/schemas/Telefono"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoMaster"
+     },
+     "limitePuntos": {
+      "type": "integer",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "nombre",
+     "titular",
+     "telefonoAcceso",
+     "tipo",
+     "limitePuntos"
+    ]
+   },
+   "RecargaPunto": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "agencia": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "$ref": "#/components/schemas/Id"
+       },
+       "nombre": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+       }
+      },
+      "required": [
+       "id",
+       "nombre"
+      ]
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "aceptada",
+       "anulada"
+      ]
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "aceptada": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "motivoAnulacion": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "anuladaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "agencia",
+     "importe",
+     "estado",
+     "creada",
+     "aceptada",
+     "motivoAnulacion",
+     "anuladaEn"
+    ]
+   },
+   "Recogida": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "total": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "agencias": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "id": {
+         "$ref": "#/components/schemas/Id"
+        },
+        "nombre": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 120
+        },
+        "importe": {
+         "$ref": "#/components/schemas/Xaf"
+        }
+       },
+       "required": [
+        "id",
+        "nombre",
+        "importe"
+       ]
+      }
+     }
+    },
+    "required": [
+     "total",
+     "agencias"
+    ]
+   },
+   "Justificante": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "image/jpeg",
+       "image/png",
+       "application/pdf"
+      ]
+     },
+     "tamano": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bytes"
+     },
+     "subidoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "tamano",
+     "subidoEn"
+    ]
+   },
+   "JustificanteCentral": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "image/jpeg",
+       "image/png",
+       "application/pdf"
+      ]
+     },
+     "tamano": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bytes"
+     },
+     "subidoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Del archivo recibido"
+     },
+     "subidoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300,
+      "description": "Solo en los añadidos después"
+     },
+     "repetidoEn": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Id"
+      },
+      "description": "Otras operaciones bancarias con el mismo archivo. Vacío si es único"
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "tamano",
+     "subidoEn",
+     "sha256",
+     "subidoPor",
+     "motivo",
+     "repetidoEn"
+    ]
+   },
+   "OperacionBancaria": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "recarga_master",
+       "aportacion_capital",
+       "reembolso_master",
+       "comision_efectivo",
+       "retirada_ganancias",
+       "pago_iva",
+       "devolucion_capital"
+      ]
+     },
+     "sentido": {
+      "type": "string",
+      "enum": [
+       "entrada",
+       "salida"
+      ]
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "numero": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60,
+      "description": "De ingreso o de transferencia"
+     },
+     "master": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MasterResumen"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "por_verificar",
+       "verificada",
+       "conciliada",
+       "no_encontrada",
+       "anulada"
+      ],
+      "description": "verificada: entrada comprobada en el banco. conciliada: salida comprobada. no_encontrada: no aparece; una salida puede conciliarse después, una entrada queda rechazada"
+     },
+     "registradaPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "registradaEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "vence": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "En una salida, cuándo se crea la alerta grave si sigue por_verificar"
+     },
+     "puedeVerificar": {
+      "type": "boolean",
+      "description": "false si quien pregunta la registró, tomó o transfirió, o tiene relación reciente con quien lo hizo"
+     },
+     "justificantes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/JustificanteCentral"
+      }
+     },
+     "verificacion": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "por": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "en": {
+          "$ref": "#/components/schemas/FechaHora"
+         },
+         "fechaValor": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date"
+         },
+         "importeVisto": {
+          "anyOf": [
+           {
+            "$ref": "#/components/schemas/Xaf"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "nota": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "por",
+         "en",
+         "fechaValor",
+         "importeVisto",
+         "nota"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "sentido",
+     "importe",
+     "numero",
+     "master",
+     "estado",
+     "registradaPor",
+     "registradaEn",
+     "vence",
+     "puedeVerificar",
+     "justificantes",
+     "verificacion"
+    ]
+   },
+   "RecargaMaster": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "master": {
+      "$ref": "#/components/schemas/MasterResumen"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "origen": {
+      "type": "string",
+      "enum": [
+       "banco",
+       "tesoreria"
+      ],
+      "description": "tesoreria: solo hacia el master de la empresa"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "solicitada",
+       "registrada",
+       "verificada",
+       "por_confirmar",
+       "lista",
+       "aceptada",
+       "rechazada",
+       "anulada"
+      ],
+      "description": "De banco: solicitada (si la pidió el master), registrada, verificada, aceptada. De tesorería: por_confirmar (si es grande), lista, aceptada. El saldo solo sube en aceptada"
+     },
+     "numeroIngreso": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 3,
+      "maxLength": 60,
+      "description": "Único entre recargas y aportaciones sin rechazar ni anular. null si es de tesorería"
+     },
+     "operacionBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si es de tesorería o aún no se registró"
+     },
+     "justificantes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/JustificanteCentral"
+      }
+     },
+     "creadaPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadaPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Segunda persona, en una recarga grande de tesorería"
+     },
+     "aceptada": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "cerradaPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Quien la rechazó o anuló"
+     },
+     "motivoCierre": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     }
+    },
+    "required": [
+     "id",
+     "master",
+     "importe",
+     "origen",
+     "estado",
+     "numeroIngreso",
+     "operacionBancaria",
+     "justificantes",
+     "creadaPor",
+     "creada",
+     "confirmadaPor",
+     "aceptada",
+     "cerradaPor",
+     "motivoCierre"
+    ]
+   },
+   "RecargaRecibida": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "solicitada",
+       "registrada",
+       "verificada",
+       "por_confirmar",
+       "lista",
+       "aceptada",
+       "rechazada",
+       "anulada"
+      ],
+      "description": "De banco: solicitada (si la pidió el master), registrada, verificada, aceptada. De tesorería: por_confirmar (si es grande), lista, aceptada. El saldo solo sube en aceptada"
+     },
+     "numeroIngreso": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 3,
+      "maxLength": 60
+     },
+     "puedeAceptar": {
+      "type": "boolean"
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "aceptada": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "motivoCierre": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "justificantes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Justificante"
+      },
+      "description": "Los que subió el master"
+     }
+    },
+    "required": [
+     "id",
+     "importe",
+     "estado",
+     "numeroIngreso",
+     "puedeAceptar",
+     "creada",
+     "aceptada",
+     "motivoCierre",
+     "justificantes"
+    ]
+   },
+   "Tesoreria": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "tesoreriaCentral": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "ingresosSend": {
+      "$ref": "#/components/schemas/XafConSigno"
+     },
+     "ivaPorPagar": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "salidasReservadas": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Retiradas, pagos de IVA y devoluciones pedidas y aún sin transferir"
+     }
+    },
+    "required": [
+     "tesoreriaCentral",
+     "ingresosSend",
+     "ivaPorPagar",
+     "salidasReservadas"
+    ]
+   },
+   "MovimientoCentral": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "reinversion",
+       "aportacion_capital",
+       "devolucion_capital",
+       "retirada_ganancias",
+       "pago_iva"
+      ]
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "por_confirmar",
+       "por_verificar",
+       "por_transferir",
+       "completado",
+       "rechazado",
+       "caducado"
+      ],
+      "description": "por_verificar: aportación confirmada, pendiente del banco. por_transferir: salida confirmada, ya se puede transferir. Una salida completada aún debe conciliarse: ver operacionBancaria"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "numero": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 3,
+      "maxLength": 60,
+      "description": "De ingreso o de transferencia"
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "confirmadoEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "puedeTransferir": {
+      "type": "boolean",
+      "description": "true si está por_transferir y lo pidió quien pregunta"
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "operacionBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Id"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null en una reinversión, o si aún no pasó por el banco"
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarlo. null si no está por_confirmar"
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "importe",
+     "estado",
+     "motivo",
+     "numero",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "confirmadoEn",
+     "puedeTransferir",
+     "rechazadoPor",
+     "motivoRechazo",
+     "operacionBancaria",
+     "caducaEn"
+    ]
+   },
+   "ResumenMaster": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "master": {
+      "$ref": "#/components/schemas/MasterResumen"
+     },
+     "saldo": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "saldoRed": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Suma de los saldos de sus puntos de venta"
+     },
+     "comisionPorRecoger": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "En sus puntos de venta"
+     },
+     "comisionRecogida": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Disponible para pasar a saldo o cobrar"
+     },
+     "comisionHoy": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Generada hoy por su red"
+     },
+     "reembolsosReservados": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Pedido y sin resolver. No está en saldo ni en comisionRecogida"
+     },
+     "cuentaBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CuentaBancaria"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null: no puede pedir reembolsos ni cobros"
+     },
+     "puntos": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "puntosBloqueados": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "limitePuntos": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "recargasPorAceptar": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "alertas": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Alerta"
+      },
+      "description": "Abiertas, solo de su red"
+     }
+    },
+    "required": [
+     "master",
+     "saldo",
+     "saldoRed",
+     "comisionPorRecoger",
+     "comisionRecogida",
+     "comisionHoy",
+     "reembolsosReservados",
+     "cuentaBancaria",
+     "puntos",
+     "puntosBloqueados",
+     "limitePuntos",
+     "recargasPorAceptar",
+     "alertas"
+    ]
+   },
+   "OperacionRed": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoOperacionCliente"
+     },
+     "estado": {
+      "$ref": "#/components/schemas/EstadoOperacion"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "comision": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "La que pagó el cliente"
+     },
+     "agenciaOrigen": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "$ref": "#/components/schemas/Id"
+         },
+         "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         }
+        },
+        "required": [
+         "id",
+         "nombre"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no es de su red"
+     },
+     "agenciaPago": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "$ref": "#/components/schemas/Id"
+         },
+         "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         }
+        },
+        "required": [
+         "id",
+         "nombre"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si no es de su red"
+     },
+     "comisionRed": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "La que generó para sus puntos de venta"
+     },
+     "creada": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "terminada": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "referencia",
+     "tipo",
+     "estado",
+     "importe",
+     "comision",
+     "agenciaOrigen",
+     "agenciaPago",
+     "comisionRed",
+     "creada",
+     "terminada"
+    ]
+   },
+   "MovimientoRed": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "referencia": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Referencia"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoOperacion"
+     },
+     "cuenta": {
+      "type": "string",
+      "enum": [
+       "saldo_master",
+       "comision_master",
+       "saldo_agencia",
+       "comision_agencia"
+      ]
+     },
+     "agencia": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "$ref": "#/components/schemas/Id"
+         },
+         "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         }
+        },
+        "required": [
+         "id",
+         "nombre"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si es de una cuenta del master"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/XafConSigno"
+     },
+     "motivo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "fecha": {
+      "$ref": "#/components/schemas/FechaHora"
+     }
+    },
+    "required": [
+     "referencia",
+     "tipo",
+     "cuenta",
+     "agencia",
+     "importe",
+     "motivo",
+     "fecha"
+    ]
+   },
+   "InformeComisiones": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "desde": {
+      "type": "string",
+      "format": "date"
+     },
+     "hasta": {
+      "type": "string",
+      "format": "date"
+     },
+     "agencias": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "id": {
+         "$ref": "#/components/schemas/Id"
+        },
+        "nombre": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 120
+        },
+        "generada": {
+         "$ref": "#/components/schemas/Xaf",
+         "description": "En el periodo"
+        },
+        "recogida": {
+         "$ref": "#/components/schemas/Xaf",
+         "description": "En el periodo"
+        },
+        "porRecoger": {
+         "$ref": "#/components/schemas/Xaf",
+         "description": "Al terminar el periodo"
+        }
+       },
+       "required": [
+        "id",
+        "nombre",
+        "generada",
+        "recogida",
+        "porRecoger"
+       ]
+      }
+     },
+     "generada": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "recogida": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "porRecoger": {
+      "$ref": "#/components/schemas/Xaf"
+     }
+    },
+    "required": [
+     "desde",
+     "hasta",
+     "agencias",
+     "generada",
+     "recogida",
+     "porRecoger"
     ]
    }
   }

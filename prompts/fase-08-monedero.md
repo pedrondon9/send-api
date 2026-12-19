@@ -19,6 +19,7 @@ Saldo del cliente: recargar, enviar, retirar y anular.
 - Cuenta sin verificar, bloqueada y con monedero apagado.
 - Dos recargas a la vez que juntas superan el saldo máximo: una se rechaza **sin** mover dinero.
 - Envío y retiro simultáneos con saldo para uno.
+- Anular un envío devuelve solo el importe; anular un retiro, todo.
 - Recarga caducada. Anular mientras la agencia paga.
 - Recarga y retiro con comisión configurada distinta de 0.
 - Un cliente no puede ver ni anular lo de otro.

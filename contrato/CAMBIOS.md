@@ -1,5 +1,148 @@
 # Cambios del contrato
 
+## 1.0.0-borrador.7
+Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
+
+**Qué archivo copiar, sin editarlo**
+
+| Aplicación | Archivo |
+|---|---|
+| Cliente | `contrato/openapi.cliente.json` |
+| Punto de venta (agente) | `contrato/openapi.agente.json` |
+| Administración, para la central y los masters | `contrato/openapi.admin.json` |
+
+### Qué rompe respecto a borrador.1
+
+| Aplicación | Qué rompe | Qué hacer |
+|---|---|---|
+| Cliente | **Anular un envío ya no devuelve la comisión.** Anular un retiro devuelve todo | Cambiar los textos. Avisar antes de enviar y antes de anular, y mostrar `devolucion` |
+| Cliente | `OperacionCliente.tipo` usa `TipoOperacionCliente`, con cuatro valores | Regenerar tipos |
+| Cliente | En `Yo`, `agencia.tipo` desaparece; `tipo` y `rol` añaden `master` | Regenerar tipos |
+| Cliente | Errores nuevos: `OPERACION_EN_CURSO`, `TELEFONO_EN_USO` y, al entrar, `CUENTA_BLOQUEADA` y `DEMASIADOS_INTENTOS` | Tratarlos |
+| Agente | Desaparecen `POST /agencia/comisiones/cobrar` y `POST /agencia/reembolsos` | Quitar las pantallas: la comisión es de su master |
+| Agente | En `ResumenAgencia`, `comisionDisponible` pasa a `comisionPorRecoger` | Mostrarla solo como información |
+| Agente | `Yo.agencia.tipo` desaparece. El tipo está en `ResumenAgencia.master` | Leerlo de ahí |
+| Agente | Anular un envío devuelve al cliente solo el importe | Mostrar `devolucion` como efectivo a entregar |
+| Agente | `TipoOperacion` cambia: salen `reembolso_agente` y `cobro_comision`, y entran los de la red y la central | Tratar `recarga_agente`, `retirada_agente` y `recogida_comision` en los movimientos |
+| Agente | `POST /agencia/recargas/{id}/aceptar` puede responder `SALDO_INSUFICIENTE` | Explicar que su master ya no tiene ese saldo |
+| Agente | `POST /acceso/invitacion/completar` exige `codigo` | Pedir antes el SMS con `POST /acceso/invitacion/codigo` |
+| Agente | `POST /agencia/operaciones/{ref}/recibo-sms` exige `Idempotency-Key` | Enviar la clave |
+| Agente | En `RecargaAgente`, `cancelada` pasa a `anulada` | Cambiar el valor |
+| Administración | `TipoAgente` pasa a `TipoMaster`, sin `financiado` | Regenerar tipos |
+| Administración | `Comisiones.agentes` solo lleva `capital_propio` | Quitar los demás del formulario. El `interno` es siempre 0 % |
+| Administración | Desaparece `POST /admin/agencias`: cada master crea sus puntos de venta | Usar `POST /master/puntos` |
+| Administración | Desaparece `POST /admin/agencias/{id}/recargas` | La central recarga masters en `POST /admin/masters/{id}/recargas`; el master, sus puntos |
+| Administración | La agencia no tiene `tipo`, ni se puede cambiar con `PATCH` | Leer `master.tipo` |
+| Administración | `telefono` desaparece de `AgenciaAdmin` y `AgenciaEntrada`: ahora son `telefonoPublico` y `telefonoAcceso` | Dos campos en el formulario |
+| Administración | `PATCH /admin/agencias/{id}` ya no acepta `telefono`, solo `telefonoPublico`. Con `activa: true`, solo un superadmin | El de acceso, en `POST /admin/agencias/{id}/telefono-acceso` |
+| Administración | `RecargaAgente` deja de usarse para la central: son `RecargaMaster` y `RecargaPunto` | Regenerar tipos |
+| Administración | Los reembolsos son de masters: `agencia` pasa a `master`, hay `origen` y estados nuevos | Regenerar tipos |
+| Administración | `POST /admin/reembolsos/{id}/aprobar` exige haberlo tomado antes, `aCuentaDestino: true` y `justificantes` | Tomar, transferir, subir el justificante y aprobar |
+| Administración | Un reembolso grande necesita la confirmación de otra persona antes de transferir | Usar `POST /admin/reembolsos/{id}/confirmar` |
+| Administración | `POST /admin/reembolsos/{id}/rechazar` exige `sinTransferencia: true` si está `en_proceso` | Pedir una confirmación expresa |
+| Administración | `POST /admin/operaciones/{ref}/anular` devuelve solo el importe, y rechaza recargas, reembolsos y movimientos de la central | Para un error de Send, `devolverComision: true` |
+| Administración | `POST /acceso/invitacion/completar` exige `codigo` | Igual que en Agente |
+| Administración | Exigen `Idempotency-Key`: `POST /admin/usuarios`, `POST /admin/agencias/{id}/pin/desbloquear`, `POST /admin/reembolsos/{id}/rechazar`, `POST /admin/tarifas` y `proponer`, `aprobar` y `rechazar` de una tarifa | Enviar la clave |
+| Administración | `POST /admin/usuarios` exige `telefonoAcceso`, y `motivo` si el rol es superadmin. Puede devolver `usuario` e `invitacion` en `null`, con un `nombramiento` pendiente | Añadir los campos y mostrar que espera confirmación |
+| Administración | `PATCH /admin/usuarios/{id}` ya no acepta `rol: superadmin` | Usar `POST /admin/usuarios/{id}/ascender` |
+| Administración | `POST /acceso/totp/iniciar` puede responder `SEGUNDO_FACTOR`, y cualquier ruta de la central, `SEGUNDO_FACTOR_PENDIENTE` | Reforzar, o llevar a configurar el TOTP |
+| Administración | En `UsuarioCentral`, `segundoFactor` pasa a `segundoFactorActivo`, y `rol` usa `RolCentral` | Cambiar los nombres |
+| Administración | `Invitacion.enlace` puede ser `null`; nuevo `enlaceVisible` | Si es `false`, ofrecer generar otro enlace |
+| Administración | Aprobar una tarifa puede responder `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"` | Explicar que debe hacerlo otra persona |
+
+### Novedades respecto a borrador.6
+
+**Rompe si ya usabas borrador.6**
+- Cliente: las tres primeras filas.
+- Agente: las seis primeras filas. Además, desaparecen `GET /agencia/reembolsos`, su `anular`, y `cuentaBancaria` y `reembolsosReservados` del resumen.
+- Administración: lo relativo a masters, tipos, recargas, anulación y justificantes. La cuenta bancaria pasa de la agencia al master: `POST /admin/masters/{id}/cuenta-bancaria`. `Bloqueo.origen` cambia `manual` por `master` y `central`, y su `motivo` puede ser `null`. El permiso `agencias.recargar` pasa a `masters.recargar`.
+
+**Dos públicos en Administración.** Tras entrar, `Yo.rol` decide las pantallas. El rol `master` solo puede usar `/master/…` y las rutas de su propia cuenta; entra con teléfono, contraseña y SMS, crea su PIN en `POST /yo/pin` y lo introduce en cada acción con dinero. No usa TOTP.
+
+**Justificantes.** Primero se sube el archivo con `multipart/form-data` y una `Idempotency-Key`; después se envía su id en `justificantes`. JPG, PNG o PDF, hasta 10 MB y 5 por operación. Error nuevo: `ARCHIVO_NO_VALIDO` (422). No guardes los archivos en el dispositivo.
+
+**Orden de cada proceso**
+- Recarga de un master: solicitar (opcional), registrar, verificar otra persona y aceptar el master.
+- Reembolso: tomar, confirmar si es grande, transferir, subir el justificante, aprobar y conciliar otra persona.
+- Retirada de ganancias, devolución de capital e IVA: pedir, confirmar otra persona, transferir solo con `puedeTransferir: true`, registrar la transferencia y conciliar otra persona.
+
+**Campos que evitan errores:** `puedeVerificar`, `puedeTransferir`, `puedeAceptar`, `repetidoEn` (mismo archivo en otra operación) y `operativa` (el punto de venta puede trabajar).
+
+Alertas nuevas: `no_en_banco`, `conciliacion_vencida` y `justificante_repetido`.
+
+| Ruta nueva de la central | Permiso | Clave | Segundo factor |
+|---|---|---|---|
+| `POST /admin/masters/{id}/cuenta-bancaria` | `masters.gestionar` | Sí | Sí |
+| `GET /admin/masters` | `operaciones.ver` | No | No |
+| `POST /admin/masters` | `masters.gestionar` | Sí | Sí |
+| `GET /admin/masters/{id}` | `operaciones.ver` | No | No |
+| `PATCH /admin/masters/{id}` | `masters.gestionar` | No | Sí |
+| `GET /admin/masters/{id}/puntos` | `operaciones.ver` | No | No |
+| `POST /admin/masters/{id}/bloquear` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/masters/{id}/desbloquear` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/masters/{id}/pin/desbloquear` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/masters/{id}/invitacion` | `masters.gestionar` | Sí | Sí |
+| `GET /admin/cambios-telefono/masters` | `masters.gestionar` | No | No |
+| `POST /admin/cambios-telefono/masters/{id}/comprobar` | `masters.gestionar` | No | No |
+| `POST /admin/cambios-telefono/masters/{id}/confirmar` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/cambios-telefono/masters/{id}/rechazar` | `masters.gestionar` | Sí | No |
+| `POST /admin/masters/{id}/telefono-acceso` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/agencias/{id}/recoger-comision` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/banco/justificantes` | `banco.operar` | Sí | No |
+| `GET /admin/banco/justificantes/{id}/archivo` | `banco.operar` | No | No |
+| `GET /admin/banco/operaciones` | `banco.operar` | No | No |
+| `GET /admin/banco/operaciones/{id}` | `banco.operar` | No | No |
+| `GET /admin/banco/operaciones/{id}/justificantes` | `banco.operar` | No | No |
+| `POST /admin/banco/operaciones/{id}/justificantes` | `banco.operar` | Sí | No |
+| `POST /admin/banco/operaciones/{id}/verificar` | `banco.verificar` | Sí | Sí |
+| `GET /admin/recargas` | `operaciones.ver` | No | No |
+| `POST /admin/masters/{id}/recargas` | `masters.recargar` | Sí | Sí |
+| `POST /admin/recargas/{id}/registrar` | `masters.recargar` | Sí | Sí |
+| `POST /admin/recargas/{id}/confirmar` | `masters.recargar` | Sí | Sí |
+| `POST /admin/recargas/{id}/rechazar` | `masters.recargar` | Sí | No |
+| `GET /admin/tesoreria` | `tesoreria.ver` | No | No |
+| `POST /admin/tesoreria/recargas` | `masters.recargar` | Sí | Sí |
+| `GET /admin/tesoreria/movimientos` | `ganancias.retirar` | No | No |
+| `POST /admin/tesoreria/movimientos` | `ganancias.retirar` | Sí | Sí |
+| `POST /admin/tesoreria/movimientos/{id}/confirmar` | `ganancias.retirar` | Sí | Sí |
+| `POST /admin/tesoreria/movimientos/{id}/transferir` | `ganancias.retirar` | Sí | Sí |
+| `POST /admin/tesoreria/movimientos/{id}/rechazar` | `ganancias.retirar` | Sí | No |
+| `GET /admin/iva/pagos` | `iva.pagar` | No | No |
+| `POST /admin/iva/pagos` | `iva.pagar` | Sí | Sí |
+| `POST /admin/iva/pagos/{id}/confirmar` | `iva.pagar` | Sí | Sí |
+| `POST /admin/iva/pagos/{id}/transferir` | `iva.pagar` | Sí | Sí |
+| `POST /admin/iva/pagos/{id}/rechazar` | `iva.pagar` | Sí | No |
+| `GET /admin/informes/conciliacion` | `banco.verificar` | No | No |
+
+| Ruta nueva del master | Permiso | Clave | PIN |
+|---|---|---|---|
+| `GET /master/resumen` | `red.ver` | No | No |
+| `GET /master/puntos` | `red.ver` | No | No |
+| `POST /master/puntos` | `red.gestionar` | Sí | No |
+| `GET /master/puntos/{id}` | `red.ver` | No | No |
+| `PATCH /master/puntos/{id}` | `red.gestionar` | No | No |
+| `POST /master/puntos/{id}/invitacion` | `red.gestionar` | Sí | No |
+| `POST /master/puntos/{id}/bloquear` | `red.gestionar` | Sí | No |
+| `POST /master/puntos/{id}/desbloquear` | `red.gestionar` | Sí | No |
+| `POST /master/puntos/{id}/pin/desbloquear` | `red.gestionar` | Sí | No |
+| `GET /master/puntos/{id}/recargas` | `red.ver` | No | No |
+| `POST /master/puntos/{id}/recargas` | `red.saldo` | Sí | Sí |
+| `POST /master/recargas-puntos/{id}/anular` | `red.saldo` | Sí | Sí |
+| `POST /master/puntos/{id}/retiradas` | `red.saldo` | Sí | Sí |
+| `GET /master/operaciones` | `red.ver` | No | No |
+| `GET /master/movimientos` | `red.ver` | No | No |
+| `GET /master/informes/comisiones` | `red.ver` | No | No |
+| `POST /master/comisiones/recoger` | `red.comisiones` | Sí | Sí |
+| `POST /master/comisiones/a-saldo` | `red.comisiones` | Sí | Sí |
+| `POST /master/justificantes` | `red.saldo` | Sí | No |
+| `GET /master/justificantes/{id}/archivo` | `red.saldo` | No | No |
+| `GET /master/recargas` | `red.ver` | No | No |
+| `POST /master/recargas` | `red.saldo` | Sí | Sí |
+| `POST /master/recargas/{id}/aceptar` | `red.saldo` | Sí | Sí |
+| `GET /master/reembolsos` | `red.ver` | No | No |
+| `POST /master/reembolsos` | `red.saldo` | Sí | Sí |
+| `POST /master/reembolsos/{id}/anular` | `red.saldo` | Sí | Sí |
+
 ## 1.0.0-borrador.6
 Sigue siendo un borrador. Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 

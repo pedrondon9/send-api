@@ -1,14 +1,16 @@
 # Fase 09 — Administración en la API
 
-**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Recarga de un agente, Cobro de comisión, Reembolso de un agente, Alertas), `docs/05-api.md` (Administración), decisiones P5 y P6, fallos F03, F04, F16c, F21, F25, F25b, F25c y F25d.
+**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19 y P20, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
 **Depende de:** 08.
 
 ## Objetivo
-Todo lo que la central necesita.
+Todo lo que la central y los masters necesitan. **Es una fase grande: propón dividirla en dos entregas,** primero banco, recargas y reembolsos, y después tarifas, informes y lo demás.
 
 ## Haz
-1. Agencias: crear, editar, cambiar tipo, desactivar.
-2. Recarga de agente con aceptación, cobro de comisión y reembolso: cuenta bancaria de la agencia, pedir, tomar, confirmar desde el límite, revisar tras un cambio de cuenta, reasignar, aprobar, rechazar y anular. Añade a `libro:verificar` el invariante 6.
+1. Masters y su red, con las rutas `/master/…`: recargar y retirar saldo, recoger comisión, pasarla a saldo, operaciones, movimientos e informe por punto de venta.
+2. Banco: justificantes en el volumen cifrado, recarga de master (solicitar, registrar, verificar, aceptar y anular), verificación, bandeja e informe de conciliación.
+   Reembolsos y cobros de comisión: cuenta bancaria, pedir, tomar, confirmar desde el límite, revisar tras un cambio de cuenta, reasignar, aprobar con justificante, rechazar, anular y conciliar.
+   Tesorería: reinversión, aportación, devolución, retirada de ganancias, pago de IVA y recarga al master de la empresa. Completa en `libro:verificar` los invariantes 6 a 11.
 3. Tarifas: borrador, simulación con `dominio`, propuesta, aprobación por otra persona, entrada en vigor programada, rechazo e historial con diferencias.
 4. Productos, parámetros y límites, con auditoría.
 5. Buscador de operaciones con filtros y detalle con asientos.
@@ -17,7 +19,12 @@ Todo lo que la central necesita.
 8. Tarea nocturna: verificar el libro, caducar recargas y revisar envíos sin cobrar. Los reembolsos con más de 48 horas en proceso se revisan cada hora.
 
 ## Pruebas obligatorias
-- F03, F04, F16c, F21, F25, F25b, F25c y F25d.
+- F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
+- Ningún camino lleva dinero de `ingresos_send` o `tesoreria_central` a un master que no sea el de la empresa, tampoco cambiándole el tipo.
+- Verificar, aceptar y anular a la vez una recarga: un solo resultado. Quien la registró no puede verificarla.
+- Dos retiradas de ganancias a la vez que juntas superan el saldo: una se rechaza.
+- Archivos: extensión falsa, imagen con ubicación, imagen gigante, PDF con JavaScript, más de 10 MB, sexto archivo, archivo repetido y descarga desde otra red.
+- Una salida sin conciliar en plazo crea una sola alerta y no se deshace.
 - Un reembolso de 48 horas en proceso crea una sola alerta y no se libera. Reasignarlo no reinicia el plazo ni permite a un superadmin volver a quedárselo.
 - Quien propone una tarifa no puede aprobarla, tampoco con otra sesión ni con una cuenta con relación reciente, en ningún sentido. Dos aprobaciones a la vez dejan una vigente.
 - Una tarifa programada entra a su hora de `Africa/Malabo`, con el trabajador parado y arrancado después.

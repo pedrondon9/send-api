@@ -5,21 +5,27 @@
 2. SMS se mantienen. Código SMS al crear la cuenta.
 3. Usuario público con monedero.
 4. El agente atiende también a clientes sin cuenta, en un quiosco que maneja él.
-5. El agente ve su comisión en cada operación.
+5. El agente ve la comisión que genera cada operación. Pertenece a su master (Pedro, 2026-12-19).
 6. La app pública cobra mucho menos que la agencia.
-7. Todas las comisiones se configuran en Administración.
+7. Las comisiones se configuran en Administración, salvo la del tipo `interno`, que es siempre 0 % (Pedro, 2026-12-19).
 8. Se conserva el diseño del prototipo, con sus azules (afecta a las aplicaciones).
 9. Se eliminan los envíos internacionales y las demás conexiones externas.
 
 10. Nadie actúa solo sobre el acceso de un superadmin ni sobre un teléfono de acceso: hacen falta dos personas (Pedro, 2026-12-18).
-11. El teléfono de acceso es único entre central, agentes y clientes (Pedro, 2026-12-18).
+11. El teléfono de acceso es único entre central, masters, agentes y clientes (Pedro, 2026-12-18).
 12. `desactivada` es la baja y `bloqueada`, un bloqueo automático o manual (Pedro, 2026-12-18). El automático es temporal, de 15 minutos a 24 horas, y no cierra sesiones (Pedro, 2026-12-19).
 13. El saldo de un reembolso se reserva al pedirlo. La central lo toma antes de transferir, y solo quien lo tomó lo resuelve (Pedro, 2026-12-19).
 14. En las acciones de dos personas, no puede haber relación entre ambas en 30 días, y la segunda cuenta tiene al menos 30 días (Pedro, 2026-12-19).
 15. Las cuentas creadas con el comando del servidor confirman sin esperar 30 días; la regla de relación reciente sí se les aplica (Pedro, 2026-12-19).
 16. Tres superadmins como mínimo recomendado, más el comando del servidor como último recurso (Pedro, 2026-12-19).
-17. Los reembolsos se pagan solo por transferencia a la única cuenta bancaria registrada de la agencia, que se registra y cambia con dos personas (Pedro, 2026-12-19).
+17. Los reembolsos se pagan solo por transferencia a la única cuenta bancaria registrada del master, que se registra y cambia con dos personas (Pedro, 2026-12-19).
 18. Un reembolso grande necesita otra persona antes de transferirlo. La contable concilia todos a diario (Pedro, 2026-12-19).
+19. **Los masters entran en la versión 1.** Anula P6. Cada punto de venta pertenece a un único master para siempre. Los masters no fijan comisiones (Pedro, 2026-12-19).
+20. Solo hay dos tipos de master: `interno` y `capital_propio`. Desaparece `financiado`. Como nadie recibe saldo adelantado, no hay deudas de masters con Send (Pedro, 2026-12-19).
+21. La comisión de un punto de venta es de su master, que la recoge cuando quiere. Los puntos de venta no la cobran ni piden reembolsos (Pedro, 2026-12-19).
+22. **Al anular un envío, la comisión no se devuelve.** La parte de quien iba a pagar queda para Send. La central puede devolverla entera, a cargo de Send, si el error es suyo. Un retiro anulado devuelve todo. Es lo que hacía el sistema anterior (`cancellTransfer.js`), salvo el destino de la parte de quien paga (Pedro, 2026-12-19).
+23. Las ganancias de Send nunca van a un master: se retiran al banco o se reinvierten en la tesorería central. Esta solo recarga al master de la empresa (Pedro, 2026-12-19).
+24. Toda operación con el banco lleva justificante, guardado en el servidor propio, y la verifica otra persona (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
@@ -31,8 +37,7 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P3 | ¿Topes legales de saldo e importe? | Los de `docs/02` | Apertura del monedero |
 | P4 | ¿Permisos por rol correctos? | Los de `docs/02` | Fase 05 |
 | P5 | ¿Doble aprobación de comisiones? | Sí | Fase 09 |
-| P6 | ¿Los masters siguen existiendo y fijan comisiones? | No en la versión 1; `master_id` queda preparado | Fase 09 |
-| P7 | ¿El agente gana por recargas y retiros? | 0 % | Nada |
+| P7 | ¿Los masters ganan por recargas y retiros? | 0 % | Nada |
 | P8 | ¿Plazo para anular un agente? | 30 minutos | Nada |
 | P9 | ¿Qué pasa con un envío que nadie cobra? | Alerta a los 30 días, sin devolución automática | Antes del piloto |
 | P10 | ¿El IVA del 15 % es correcto y va incluido en la comisión? | Sí, incluido | **Contable, antes del piloto** |
@@ -44,5 +49,7 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P16 | ¿Segundo idioma? | Francés | Apps |
 | P17 | ¿Límites por IP, duración de un dispositivo reconocido y cuándo vuelve el bloqueo a 15 minutos? | Los de `docs/06`: 30 fallos por IP, 90 días y 24 horas sin fallos | Fase 05 |
 | P18 | ¿Desde qué importe confirma otra persona un reembolso? | 1.000.000 XAF | Fase 09 |
+| P19 | ¿Desde qué importe confirma otra persona una recarga de la tesorería? | 5.000.000 XAF | Fase 09 |
+| P20 | ¿Plazo para conciliar una salida bancaria? | 3 días | Fase 09 |
 
 Al cerrar una, muévela arriba con fecha y autor, y actualiza el documento afectado en el mismo commit.

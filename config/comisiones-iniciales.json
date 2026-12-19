@@ -93,17 +93,9 @@
   "iva": 1500,
   "pagoDeEnvioApp": 5000,
   "agentes": {
-    "financiado": {
-      "envia": 3000,
-      "paga": 3000
-    },
     "capital_propio": {
       "envia": 3500,
       "paga": 3500
-    },
-    "interno": {
-      "envia": 0,
-      "paga": 0
     }
   },
   "monedero": {
