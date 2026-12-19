@@ -1,0 +1,9 @@
+# Documentos y contrato los mantienen otras herramientas o se escriben a mano
+*.md
+.claude/
+config/*.json
+contrato/
+migraciones/meta/
+dist/
+coverage/
+pnpm-lock.yaml
