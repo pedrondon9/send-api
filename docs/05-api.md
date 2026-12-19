@@ -16,7 +16,7 @@ Error:
 { "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo insuficiente", "detalle": {}, "peticion": "id" }
 ```
 
-Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `CODIGO_SMS` 422, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
+Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `CODIGO_SMS` 422, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
 
 ## Idempotencia y respuesta perdida
 No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente reenvía **la misma petición con la misma `Idempotency-Key`**:
@@ -39,7 +39,7 @@ El funcionamiento interno está en `docs/03-arquitectura.md`.
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 122 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 129 operaciones. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
@@ -67,6 +67,11 @@ Están en `contrato/openapi.json`, con 122 operaciones. Extensiones propias:
 - **Demasiados intentos.** Durante un bloqueo automático, `entrar`, `segundo-factor` y `reforzar` responden `DEMASIADOS_INTENTOS` sin comprobar la contraseña ni el código, con `detalle.esperaSegundos`. Responden igual si la cuenta no existe. `CUENTA_BLOQUEADA` queda para el bloqueo manual.
 - `bloqueo.hasta` es el fin de un bloqueo automático, y `null` en uno manual.
 - **Reembolsos.** `tomar` antes de transferir; después, `aprobar` o `rechazar`. Aprobar uno `pendiente` responde `ESTADO_NO_VALIDO`; resolver uno que tomó otra persona, `SIN_PERMISO`. Rechazar uno `en_proceso` sin `sinTransferencia: true` responde `VALIDACION`. `tomadoPorMi` indica si puede resolverlo quien pregunta.
+- `cuentaDestino.numero` llega completo solo a quien lo tiene `en_proceso`, al tomarlo y al consultar la lista. Para los demás es `null`.
+- Con `puedeTransferir: false` no se transfiere: falta la confirmación de otra persona o una revisión. Aprobar responde `ESTADO_NO_VALIDO`, con `detalle.motivo` `confirmacion_pendiente` o `cuenta_cambiada`.
+- `revisar` uno `en_proceso` sin decir si ya se transfirió responde `VALIDACION`.
+- El cambio de cuenta bancaria sigue el patrón de las peticiones con dos personas, en `admin/cambios-cuenta-bancaria`.
+- `admin/informes/reembolsos` incluye los que tuvieron algún paso en el periodo. `totalAprobado` suma solo los aprobados en él.
 - `reembolsosReservados` no está incluido en `saldo`.
 - `admin/aprobaciones` es el informe de acciones de dos personas, en JSON con cursor o en CSV con todo el periodo. `segundaPersona` aparece también en la auditoría.
 - Una recarga de agente se anula **solo** en `admin/recargas/{id}/anular`, con sesión reforzada y mientras sigue `pendiente`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`. Hace lo mismo con los reembolsos.

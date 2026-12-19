@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · agente",
-  "version": "1.0.0-borrador.5",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días. Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir."
+  "version": "1.0.0-borrador.6",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días (salvo las creadas con el comando del servidor). Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir."
  },
  "servers": [
   {
@@ -2273,7 +2273,7 @@
   "/agencia/reembolsos": {
    "post": {
     "operationId": "pedirReembolso",
-    "summary": "Pide retirar saldo al banco. El importe sale del saldo y queda reservado",
+    "summary": "Pide una transferencia a la cuenta bancaria registrada. El importe sale del saldo y queda reservado",
     "tags": [
      "agencia"
     ],
@@ -2338,6 +2338,7 @@
      "SALDO_INSUFICIENTE",
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
+     "SIN_CUENTA_BANCARIA",
      "OPERACION_EN_CURSO"
     ]
    },
@@ -2605,6 +2606,32 @@
      "caducada"
     ]
    },
+   "CuentaBancaria": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "banco": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 80
+     },
+     "titular": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "ultimos4": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{4}$",
+      "description": "Últimos 4 caracteres del número"
+     }
+    },
+    "required": [
+     "banco",
+     "titular",
+     "ultimos4"
+    ]
+   },
    "TipoOperacion": {
     "type": "string",
     "enum": [
@@ -2697,6 +2724,7 @@
      "IDEMPOTENCIA_DISTINTA",
      "OPERACION_EN_CURSO",
      "SALDO_INSUFICIENTE",
+     "SIN_CUENTA_BANCARIA",
      "CAJA_CERRADA",
      "EFECTIVO_INSUFICIENTE",
      "CODIGO_O_IMPORTE",
@@ -2914,6 +2942,17 @@
       "$ref": "#/components/schemas/Xaf",
       "description": "Reembolsos pendientes o en proceso. No está incluido en el saldo"
      },
+     "cuentaBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CuentaBancaria"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Cuenta a la que se pagan sus reembolsos. null si no tiene: no puede pedirlos"
+     },
      "comisionDisponible": {
       "$ref": "#/components/schemas/Xaf"
      },
@@ -2941,6 +2980,7 @@
     "required": [
      "saldo",
      "reembolsosReservados",
+     "cuentaBancaria",
      "comisionDisponible",
      "comisionHoy",
      "caja",
@@ -3454,6 +3494,10 @@
       ],
       "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
      },
+     "enRevision": {
+      "type": "boolean",
+      "description": "La cuenta bancaria cambió después de pedirlo. Está bloqueado hasta que la central lo revise"
+     },
      "creado": {
       "$ref": "#/components/schemas/FechaHora"
      }
@@ -3463,6 +3507,7 @@
      "agencia",
      "importe",
      "estado",
+     "enRevision",
      "creado"
     ]
    }

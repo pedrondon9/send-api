@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API",
-  "version": "1.0.0-borrador.5",
-  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días. Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir."
+  "version": "1.0.0-borrador.6",
+  "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días (salvo las creadas con el comando del servidor). Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir."
  },
  "servers": [
   {
@@ -3646,7 +3646,7 @@
   "/agencia/reembolsos": {
    "post": {
     "operationId": "pedirReembolso",
-    "summary": "Pide retirar saldo al banco. El importe sale del saldo y queda reservado",
+    "summary": "Pide una transferencia a la cuenta bancaria registrada. El importe sale del saldo y queda reservado",
     "tags": [
      "agencia"
     ],
@@ -3714,6 +3714,7 @@
      "SALDO_INSUFICIENTE",
      "PIN_INCORRECTO",
      "PIN_BLOQUEADO",
+     "SIN_CUENTA_BANCARIA",
      "OPERACION_EN_CURSO"
     ]
    },
@@ -5276,6 +5277,334 @@
     ]
    }
   },
+  "/admin/agencias/{id}/cuenta-bancaria": {
+   "post": {
+    "operationId": "pedirCambioCuentaBancaria",
+    "summary": "Pide registrar o cambiar la cuenta bancaria. Sustituye a otra petición pendiente. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioCuentaBancaria"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "banco": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+         },
+         "titular": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "numero": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{8,34}$",
+          "description": "Sin espacios ni guiones"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "banco",
+         "titular",
+         "numero",
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-cuenta-bancaria": {
+   "get": {
+    "operationId": "listarCambiosCuentaBancaria",
+    "summary": "Altas y cambios de cuenta bancaria, para confirmar los pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CambioCuentaBancaria"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/cambios-cuenta-bancaria/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarCambioCuentaBancaria",
+    "summary": "Aplica la cuenta, avisa por SMS al agente y bloquea para revisión sus reembolsos sin resolver. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioCuentaBancaria"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/cambios-cuenta-bancaria/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarCambioCuentaBancaria",
+    "summary": "Con motivo. No cambia nada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CambioCuentaBancaria"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
   "/admin/cambios-telefono/agencias": {
    "get": {
     "operationId": "listarCambiosTelefonoAgencia",
@@ -5761,7 +6090,7 @@
   "/admin/reembolsos/{id}/tomar": {
    "post": {
     "operationId": "tomarReembolso",
-    "summary": "Lo pasa a en_proceso, antes de hacer la transferencia. Desde entonces el agente no puede anularlo y solo quien lo tomó puede resolverlo. Requiere sesión reforzada",
+    "summary": "Lo pasa a en_proceso, antes de transferir, y devuelve la cuenta de destino completa. Desde entonces el agente no puede anularlo. Si confirmacion es pendiente, espera a que otra persona lo confirme. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -5816,10 +6145,69 @@
     ]
    }
   },
+  "/admin/reembolsos/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarReembolso",
+    "summary": "Segunda persona, antes de transferir, si confirmacion es pendiente. Ni quien lo tomó ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReembolsoAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
   "/admin/reembolsos/{id}/aprobar": {
    "post": {
     "operationId": "aprobarReembolso",
-    "summary": "Con número de transferencia. Solo en en_proceso y solo quien lo tomó. Requiere sesión reforzada",
+    "summary": "Con número de transferencia, hecha a cuentaDestino. Solo quien lo tomó y con puedeTransferir en true. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -5879,10 +6267,16 @@
           "type": "string",
           "minLength": 3,
           "maxLength": 60
+         },
+         "aCuentaDestino": {
+          "type": "boolean",
+          "const": true,
+          "description": "Confirma que la transferencia fue a cuentaDestino"
          }
         },
         "required": [
-         "transferencia"
+         "transferencia",
+         "aCuentaDestino"
         ]
        }
       }
@@ -5983,7 +6377,7 @@
   "/admin/reembolsos/{id}/reasignar": {
    "post": {
     "operationId": "reasignarReembolso",
-    "summary": "Cambia quién tiene un reembolso en_proceso. Nunca a uno mismo si ya lo tomó antes. Requiere sesión reforzada",
+    "summary": "Cambia quién tiene un reembolso en_proceso. Nunca a uno mismo si ya lo tomó antes. Si necesitaba confirmación, hace falta otra nueva. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -6059,6 +6453,90 @@
     },
     "x-errores": [
      "SIN_PERMISO",
+     "VALIDACION",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/reembolsos/{id}/revisar": {
+   "post": {
+    "operationId": "revisarReembolso",
+    "summary": "Desbloquea un reembolso cuya agencia cambió de cuenta bancaria, tras comprobarlo en el banco. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "agencias.recargar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReembolsoAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "transferido": {
+          "type": "boolean",
+          "description": "Obligatorio si está en_proceso. true: ya se transfirió a la cuenta anterior, que se conserva como destino. false: no se transfirió y el destino pasa a ser la cuenta nueva"
+         },
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
      "VALIDACION",
      "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
@@ -8727,6 +9205,114 @@
     }
    }
   },
+  "/admin/informes/reembolsos": {
+   "get": {
+    "operationId": "listarReembolsosConciliacion",
+    "summary": "Todos los reembolsos con algún paso dado en el periodo, para conciliar con el banco. JSON o CSV",
+    "tags": [
+     "admin"
+    ],
+    "x-apps": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "desde",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "hasta",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ReembolsoConciliacion"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "totalAprobado": {
+           "$ref": "#/components/schemas/Xaf",
+           "description": "Suma de los aprobados dentro del periodo, sin contar la paginación"
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente",
+          "totalAprobado"
+         ]
+        }
+       },
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
   "/admin/aprobaciones": {
    "get": {
     "operationId": "listarAprobaciones",
@@ -8769,7 +9355,9 @@
         "telefono_usuario",
         "alta_superadmin",
         "ascenso",
-        "restablecimiento"
+        "restablecimiento",
+        "cuenta_bancaria",
+        "reembolso"
        ]
       }
      },
@@ -9048,6 +9636,32 @@
     ],
     "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: ver bloqueo.origen; automatico es temporal, no cierra sesiones y no afecta a dispositivos reconocidos; manual cierra sesiones e impide entrar sin plazo. desactivada: baja, solo la revierte un superadmin"
    },
+   "CuentaBancaria": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "banco": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 80
+     },
+     "titular": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "ultimos4": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{4}$",
+      "description": "Últimos 4 caracteres del número"
+     }
+    },
+    "required": [
+     "banco",
+     "titular",
+     "ultimos4"
+    ]
+   },
    "Bloqueo": {
     "type": "object",
     "additionalProperties": false,
@@ -9176,6 +9790,7 @@
      "IDEMPOTENCIA_DISTINTA",
      "OPERACION_EN_CURSO",
      "SALDO_INSUFICIENTE",
+     "SIN_CUENTA_BANCARIA",
      "CAJA_CERRADA",
      "EFECTIVO_INSUFICIENTE",
      "CODIGO_O_IMPORTE",
@@ -9564,6 +10179,17 @@
       "$ref": "#/components/schemas/Xaf",
       "description": "Reembolsos pendientes o en proceso. No está incluido en el saldo"
      },
+     "cuentaBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CuentaBancaria"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Cuenta a la que se pagan sus reembolsos. null si no tiene: no puede pedirlos"
+     },
      "comisionDisponible": {
       "$ref": "#/components/schemas/Xaf"
      },
@@ -9591,6 +10217,7 @@
     "required": [
      "saldo",
      "reembolsosReservados",
+     "cuentaBancaria",
      "comisionDisponible",
      "comisionHoy",
      "caja",
@@ -10242,7 +10869,8 @@
        "codigo_recuperacion",
        "cuenta_bloqueada",
        "reembolso_detenido",
-       "dos_personas"
+       "dos_personas",
+       "comando_servidor"
       ]
      },
      "gravedad": {
@@ -10520,6 +11148,17 @@
       "$ref": "#/components/schemas/Xaf",
       "description": "Reembolsos pendientes o en proceso. No está incluido en el saldo"
      },
+     "cuentaBancaria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CuentaBancaria"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Única cuenta a la que se pagan sus reembolsos. null si no tiene"
+     },
      "efectivo": {
       "$ref": "#/components/schemas/Xaf"
      },
@@ -10588,6 +11227,7 @@
      "activa",
      "saldo",
      "reembolsosReservados",
+     "cuentaBancaria",
      "efectivo",
      "comision",
      "ultimaActividad",
@@ -10673,6 +11313,10 @@
       ],
       "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
      },
+     "enRevision": {
+      "type": "boolean",
+      "description": "La cuenta bancaria cambió después de pedirlo. Está bloqueado hasta que la central lo revise"
+     },
      "creado": {
       "$ref": "#/components/schemas/FechaHora"
      }
@@ -10682,6 +11326,7 @@
      "agencia",
      "importe",
      "estado",
+     "enRevision",
      "creado"
     ]
    },
@@ -10711,6 +11356,13 @@
       ],
       "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
      },
+     "enRevision": {
+      "type": "boolean",
+      "description": "La cuenta bancaria cambió después de pedirlo. Está bloqueado hasta que la central lo revise"
+     },
+     "cuentaDestino": {
+      "$ref": "#/components/schemas/CuentaDestino"
+     },
      "creado": {
       "$ref": "#/components/schemas/FechaHora"
      },
@@ -10736,7 +11388,28 @@
      },
      "tomadoPorMi": {
       "type": "boolean",
-      "description": "Si es true y está en_proceso, quien pregunta puede aprobarlo o rechazarlo"
+      "description": "Si es true y está en_proceso, quien pregunta puede resolverlo"
+     },
+     "confirmacion": {
+      "type": "string",
+      "enum": [
+       "no_necesaria",
+       "pendiente",
+       "confirmada"
+      ],
+      "description": "De otra persona, si el importe alcanza el parámetro reembolso_confirmacion_desde. Con pendiente no se puede transferir. no_necesaria también antes de tomarlo"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "puedeTransferir": {
+      "type": "boolean",
+      "description": "true si está en_proceso, sin revisión pendiente y con la confirmación que necesite"
      },
      "transferencia": {
       "type": [
@@ -10760,11 +11433,166 @@
      "agencia",
      "importe",
      "estado",
+     "enRevision",
+     "cuentaDestino",
      "creado",
      "tomadoPor",
      "tomadoEn",
      "tomadoPorMi",
+     "confirmacion",
+     "confirmadoPor",
+     "puedeTransferir",
      "transferencia",
+     "motivoRechazo"
+    ]
+   },
+   "CuentaDestino": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "banco": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 80
+     },
+     "titular": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "ultimos4": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{4}$",
+      "description": "Últimos 4 caracteres del número"
+     },
+     "numero": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[A-Z0-9]{8,34}$",
+      "description": "Completo solo para quien lo tiene en_proceso. null para los demás"
+     }
+    },
+    "required": [
+     "banco",
+     "titular",
+     "ultimos4",
+     "numero"
+    ]
+   },
+   "ReembolsoConciliacion": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "agencia": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf"
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "en_proceso",
+       "aprobado",
+       "rechazado",
+       "anulado"
+      ],
+      "description": "en_proceso: la central lo tomó y puede haber hecho la transferencia; el agente ya no puede anularlo. anulado: lo anuló el agente"
+     },
+     "enRevision": {
+      "type": "boolean",
+      "description": "La cuenta bancaria cambió después de pedirlo. Está bloqueado hasta que la central lo revise"
+     },
+     "cuentaDestino": {
+      "$ref": "#/components/schemas/CuentaBancaria"
+     },
+     "creado": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "tomadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "tomadoEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "transferencia": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 3,
+      "maxLength": 60
+     },
+     "resueltoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Quien lo aprobó o rechazó, o el agente si lo anuló"
+     },
+     "resueltoEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     }
+    },
+    "required": [
+     "id",
+     "agencia",
+     "importe",
+     "estado",
+     "enRevision",
+     "cuentaDestino",
+     "creado",
+     "tomadoPor",
+     "tomadoEn",
+     "confirmadoPor",
+     "transferencia",
+     "resueltoPor",
+     "resueltoEn",
      "motivoRechazo"
     ]
    },
@@ -11583,6 +12411,109 @@
      "caducaEn"
     ]
    },
+   "CambioCuentaBancaria": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "agencia": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "cuentaAnterior": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CuentaBancaria"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null si es la primera"
+     },
+     "cuentaNueva": {
+      "$ref": "#/components/schemas/CuentaBancaria"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "completado",
+       "rechazado",
+       "caducado"
+      ]
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarlo. null si no está pendiente"
+     }
+    },
+    "required": [
+     "id",
+     "agencia",
+     "nombre",
+     "cuentaAnterior",
+     "cuentaNueva",
+     "motivo",
+     "estado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "rechazadoPor",
+     "motivoRechazo",
+     "caducaEn"
+    ]
+   },
    "Informe": {
     "type": "object",
     "additionalProperties": false,
@@ -11762,12 +12693,14 @@
        "telefono_usuario",
        "alta_superadmin",
        "ascenso",
-       "restablecimiento"
+       "restablecimiento",
+       "cuenta_bancaria",
+       "reembolso"
       ]
      },
      "objeto": {
       "type": "string",
-      "description": "Versión de tarifa, agencia o persona afectada. Nunca un teléfono"
+      "description": "Versión de tarifa, agencia, persona afectada o reembolso. Nunca un teléfono ni un número de cuenta"
      },
      "resultado": {
       "type": "string",
@@ -11779,7 +12712,8 @@
      "solicitadoPor": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 120
+      "maxLength": 120,
+      "description": "En un reembolso, quien lo tomó"
      },
      "solicitadoEn": {
       "$ref": "#/components/schemas/FechaHora"
@@ -11793,9 +12727,13 @@
       "$ref": "#/components/schemas/FechaHora"
      },
      "motivo": {
-      "type": "string",
+      "type": [
+       "string",
+       "null"
+      ],
       "minLength": 4,
-      "maxLength": 300
+      "maxLength": 300,
+      "description": "null en un reembolso"
      },
      "motivoRechazo": {
       "type": [

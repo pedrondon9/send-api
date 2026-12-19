@@ -8,15 +8,15 @@
 
 ## Tablas principales
 
-**Identidad:** `usuario` (tipo cliente, agente o central; `telefono_acceso`; nombre de usuario en la central; hash de contraseña, estado, fallos seguidos, creado_por), `rol`, `usuario_rol`, `credencial_pin` (hash, fallos, bloqueado_hasta), `segundo_factor`, `codigo_recuperacion` (hash, usado_en), `invitacion` (usuario, hash del enlace, caducidad, usada_en, anulada_en), `restablecimiento_acceso`, `nombramiento` (alta o ascenso a superadmin) y `cambio_telefono` (número anterior y nuevo, comprobado_en), las tres con persona afectada, motivo, estado, solicitado_por, confirmado_por, rechazado_por, motivo de rechazo y caducidad, `vinculo_cuentas` (autor, cuenta afectada, tipo: creación, cambio de rol, restablecimiento o teléfono, fecha; solo se añade), `usuario_bloqueo` (origen, motivo, autor, desde, hasta, dispositivo si solo afecta a uno), `intento_acceso` (contadores por IP, por cuenta e IP y por dispositivo), `dispositivo` (usuario, hash de su identificador, reconocido_hasta), `sesion` (hash del token, caducidad), `codigo_verificacion` (hash, propósito, intentos, caducidad).
+**Identidad:** `usuario` (tipo cliente, agente o central; `telefono_acceso`; nombre de usuario en la central; hash de contraseña, estado, fallos seguidos, creado_por, creado_con_comando), `rol`, `usuario_rol`, `credencial_pin` (hash, fallos, bloqueado_hasta), `segundo_factor`, `codigo_recuperacion` (hash, usado_en), `invitacion` (usuario, hash del enlace, caducidad, usada_en, anulada_en), `restablecimiento_acceso`, `nombramiento` (alta o ascenso a superadmin) y `cambio_telefono` (número anterior y nuevo, comprobado_en), las tres con persona afectada, motivo, estado, solicitado_por, confirmado_por, rechazado_por, motivo de rechazo y caducidad, `vinculo_cuentas` (autor, cuenta afectada, tipo: creación, cambio de rol, restablecimiento o teléfono, fecha; solo se añade), `usuario_bloqueo` (origen, motivo, autor, desde, hasta, dispositivo si solo afecta a uno), `intento_acceso` (contadores por IP, por cuenta e IP y por dispositivo), `dispositivo` (usuario, hash de su identificador, reconocido_hasta), `sesion` (hash del token, caducidad), `codigo_verificacion` (hash, propósito, intentos, caducidad).
 
 **Personas:** `cliente` (usuario, nombre, verificado_en, bloqueado), `documento` (tipo, número cifrado, huella HMAC para buscar, últimos 4), `persona_ocasional` (remitentes y destinatarios sin cuenta).
 
-**Agencias:** `ciudad`, `agencia` (nombre, ciudad, dirección, horario, `telefono_publico`, tipo, estado, `master_id` opcional), `agencia_usuario`.
+**Agencias:** `ciudad`, `agencia` (nombre, ciudad, dirección, horario, `telefono_publico`, tipo, estado, `master_id` opcional), `agencia_usuario`, `cuenta_bancaria` (agencia, banco, titular, número cifrado, últimos 4, vigente; no se edita, se añade otra), `cambio_cuenta_bancaria` (agencia, cuenta nueva, motivo, estado, solicitado_por, confirmado_por, rechazado_por, caducidad).
 
 **Tarifas:** `tarifa_version` (estado, motivo, propuesta_por, aprobada_por, vigente_desde, porcentajes), `tarifa_tramo` (hasta, agencia, app).
 
-**Operaciones:** `operacion` (referencia única, tipo, estado, importe, comisión, tarifa_version, agencia_origen, tipo_agente_origen, agencia_pago, ciudad_cobro, remitente, destinatario, cliente, creada_por, pagada_por, fechas), `operacion_codigo` (huella HMAC única, código cifrado, intentos), `anulacion` (motivo, autor, devolución de efectivo confirmada_en), `recarga_agente` (operación, número de ingreso, aceptada_en, anulada_en, anulada_por, motivo de anulación), `reembolso_agente` (operación, estado, tomado_por, tomado_en, transferencia, sin_transferencia, motivo de rechazo, resuelto_por, resuelto_en), `reembolso_toma` (reembolso, persona, asignado_por, motivo, fecha; solo se añade), `idempotencia` (usuario, clave, huella, estado `en_curso` o `completada`, intento, código HTTP, respuesta cifrada, reservada_en, caduca_en).
+**Operaciones:** `operacion` (referencia única, tipo, estado, importe, comisión, tarifa_version, agencia_origen, tipo_agente_origen, agencia_pago, ciudad_cobro, remitente, destinatario, cliente, creada_por, pagada_por, fechas), `operacion_codigo` (huella HMAC única, código cifrado, intentos), `anulacion` (motivo, autor, devolución de efectivo confirmada_en), `recarga_agente` (operación, número de ingreso, aceptada_en, anulada_en, anulada_por, motivo de anulación), `reembolso_agente` (operación, estado, tomado_por, tomado_en, cuenta_bancaria de destino, en_revision, requiere_confirmacion, confirmado_por, confirmado_en, transferencia, sin_transferencia, motivo de rechazo, resuelto_por, resuelto_en), `reembolso_toma` (reembolso, persona, asignado_por, motivo, fecha; solo se añade), `idempotencia` (usuario, clave, huella, estado `en_curso` o `completada`, intento, código HTTP, respuesta cifrada, reservada_en, caduca_en).
 
 **Libro:** `cuenta` (tipo, titular, saldo, versión), `asiento` (operación, tipo, asiento_inverso_de), `movimiento` (asiento, cuenta, importe con signo).
 
@@ -36,6 +36,9 @@
 - `telefono_acceso`: índice único en `usuario`, común a central, agentes y clientes.
 - Una sola invitación vigente, un solo bloqueo abierto y una sola petición pendiente de cada tipo por usuario.
 - `CHECK` en `restablecimiento_acceso`, `nombramiento` y `cambio_telefono`: quien lo pide y quien lo confirma son distintos entre sí y distintos de la persona afectada.
+- Una sola `cuenta_bancaria` vigente por agencia.
+- `CHECK` en `cambio_cuenta_bancaria` y `reembolso_agente`: quien pide o toma y quien confirma son distintos.
+- `CHECK` en `reembolso_agente`: un `aprobado` no está en revisión, y si requiere confirmación tiene `confirmado_por`.
 - `CHECK` en `reembolso_agente`: `en_proceso` y `aprobado` tienen `tomado_por`; `aprobado` tiene transferencia; un rechazo tras tomarlo tiene `sin_transferencia` en verdadero.
 - `CHECK` en `usuario_bloqueo`: uno automático tiene siempre `hasta`, 24 horas después como máximo.
 - `CHECK` de estados y de que `pagada` tenga agencia, usuario y fecha de pago.
@@ -84,7 +87,9 @@
 
 **Anular una recarga de agente** solo cambia su estado y guarda motivo, autor y fecha. Escribir un asiento inverso restaría al agente un saldo que nunca recibió. Una vez aceptada ya no se anula.
 
-**Reembolsos.** La reserva es siempre de la misma agencia que pide. Aprobar nunca falla por saldo: el importe ya está apartado. Cada reembolso tiene el asiento de petición y, como mucho, uno más: el de aprobación o el inverso. Una restricción única lo garantiza.
+**Reembolsos.** La reserva es siempre de la misma agencia que pide. Aprobar nunca falla por saldo: el importe ya está apartado. Cada reembolso tiene el asiento de petición y, como mucho, uno más: el de aprobación o el inverso. Una restricción única lo garantiza. Confirmar y revisar no mueven dinero.
+
+Pedir, tomar y cambiar la cuenta bancaria bloquean primero la fila de la agencia. Así, ningún reembolso se toma con una cuenta que se está cambiando.
 
 ## Invariantes
 1. La suma de todos los movimientos es 0.

@@ -16,6 +16,8 @@ Ninguna abierta. Resueltas en `1.0.0-borrador.5` (Pedro, 2026-12-19):
 
 ## Menores
 
+Se resuelven en la fase 03.
+
 | N.º | Asunto | Propuesta |
 |---|---|---|
 | M1 | Un retiro que nadie cobra no caduca: el saldo queda reservado hasta que el cliente lo anule | Tratarlo junto con P9 |
@@ -34,11 +36,14 @@ Ninguna abierta. Resueltas en `1.0.0-borrador.5` (Pedro, 2026-12-19):
 | M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — |
 | M15 | Plazos provisionales elegidos sin confirmar: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Confirmarlos |
 | M16 | El número de transferencia de un reembolso no es único: podría registrarse el mismo en dos | Índice único, como en el número de ingreso |
-| M17 | No se guarda a qué cuenta bancaria se transfiere un reembolso. Un cambio de cuenta por teléfono sería una vía de fraude | Guardarla en la agencia y cambiarla con dos personas |
-| M18 | Una sola cajera toma y aprueba un reembolso, y podría escribir una transferencia falsa | Conciliar con el banco cada día; decidir si hace falta un tope con segunda persona |
-| M19 | Durante los primeros 30 días nadie puede confirmar nada, tampoco un cambio de teléfono | Crear las cuentas 30 días antes. Lo mismo tras rehacerlas todas con el comando |
-| M20 | Con tres superadmins, dos incidencias en 30 días pueden exigir el comando del servidor | Valorar cuatro superadmins |
+| M17 | Resuelto en `borrador.6`: una sola cuenta bancaria por agencia, registrada con dos personas | — |
+| M18 | Resuelto en `borrador.6`: segunda persona desde un importe, e informe de conciliación diaria | — |
+| M19 | Resuelto en `borrador.6`: las cuentas del comando del servidor confirman desde el primer día | — |
+| M20 | Decidido: se mantienen tres superadmins, más el comando del servidor | — |
 | M21 | Dos cuentas a las que la misma persona cambió el rol no quedan relacionadas entre sí | Valorar contar también el autor común |
 | M22 | Cualquiera con `operaciones.ver` puede cerrar una alerta, también una que hable de su propia acción | Impedir cerrar las alertas propias |
 | M23 | El agente ve que su reembolso se rechazó, pero no el motivo | Decidir si se le muestra |
 | M24 | Al reasignar un reembolso, la comprobación en el banco de quien lo recibe es una norma, no un control | Pedir una confirmación expresa, como al rechazar |
+| M25 | El límite de los reembolsos grandes es un parámetro que cambia un solo superadmin. Podría subirlo, tomar un reembolso y aprobarlo solo | Cambiar ese parámetro con dos personas |
+| M26 | Quien confirma una cuenta bancaria ve solo los últimos 4, así que no puede detectar un error en el resto | Que escriba el número completo y deba coincidir |
+| M27 | El formato del número de cuenta es provisional: de 8 a 34 letras y cifras | Confirmarlo con los bancos |

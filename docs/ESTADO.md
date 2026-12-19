@@ -3,7 +3,7 @@
 Claude Code actualiza este archivo al terminar cada fase.
 
 **Fase en curso:** 00
-**Versión del contrato:** 1.0.0-borrador.5
+**Versión del contrato:** 1.0.0-borrador.6
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
@@ -19,6 +19,9 @@ Claude Code actualiza este archivo al terminar cada fase.
 | 09 Administración en la API | Pendiente | | |
 | 10 Revisión de seguridad | Pendiente | | |
 | 11 Ensayo, despliegue y piloto | Pendiente | | |
+
+## Contrato
+Ronda de borradores cerrada con `1.0.0-borrador.6`. La fase 03 resuelve los asuntos menores de `docs/revision-inicial.md` y publica `1.0.0`.
 
 ## Deuda conocida
 Ninguna todavía.

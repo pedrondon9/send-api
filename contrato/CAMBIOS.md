@@ -1,5 +1,78 @@
 # Cambios del contrato
 
+## 1.0.0-borrador.6
+Sigue siendo un borrador. Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
+
+**Qué archivo copiar, sin editarlo**
+
+| Aplicación | Archivo |
+|---|---|
+| Cliente | `contrato/openapi.cliente.json` |
+| Punto de venta (agente) | `contrato/openapi.agente.json` |
+| Administración | `contrato/openapi.admin.json` |
+
+### Qué rompe respecto a borrador.1
+
+| Aplicación | Qué rompe | Qué hacer |
+|---|---|---|
+| Cliente | Nada | Tratar los errores nuevos: `OPERACION_EN_CURSO`, `TELEFONO_EN_USO` y, al entrar, `CUENTA_BLOQUEADA` y `DEMASIADOS_INTENTOS` |
+| Agente | `POST /acceso/invitacion/completar` exige `codigo` | Pedir antes el SMS con `POST /acceso/invitacion/codigo` |
+| Agente | `POST /agencia/operaciones/{ref}/recibo-sms` exige `Idempotency-Key` | Enviar la clave |
+| Agente | En `RecargaAgente`, `cancelada` pasa a `anulada` | Cambiar el valor |
+| Agente | Pedir un reembolso baja el `saldo` al momento. Antes no bajaba hasta aprobarlo | Mostrar `reembolsosReservados` junto al saldo |
+| Agente | `Reembolso.estado` añade `en_proceso` y `anulado` | Tratar los valores nuevos |
+| Agente | `POST /agencia/reembolsos` responde `SIN_CUENTA_BANCARIA` si la agencia no tiene cuenta registrada | Ocultar la opción si `cuentaBancaria` es `null` y pedir que contacte con la central |
+| Administración | `POST /acceso/invitacion/completar` exige `codigo` | Igual que en Agente |
+| Administración | Exigen `Idempotency-Key`: `POST /admin/agencias`, `POST /admin/usuarios`, `POST /admin/agencias/{id}/pin/desbloquear`, `POST /admin/reembolsos/{id}/rechazar`, `POST /admin/tarifas` y `proponer`, `aprobar` y `rechazar` de una tarifa | Enviar la clave |
+| Administración | `telefono` desaparece de `AgenciaAdmin` y `AgenciaEntrada`: ahora son `telefonoPublico` y `telefonoAcceso` | Dos campos en el formulario |
+| Administración | `PATCH /admin/agencias/{id}` ya no acepta `telefono`, solo `telefonoPublico` | El de acceso, en `POST /admin/agencias/{id}/telefono-acceso` |
+| Administración | `PATCH /admin/agencias/{id}` con `activa: true` solo lo puede hacer un superadmin | Tratar `SIN_PERMISO` |
+| Administración | `POST /admin/usuarios` exige `telefonoAcceso`, y `motivo` si el rol es superadmin | Añadir los campos |
+| Administración | `POST /admin/usuarios` puede devolver `usuario` e `invitacion` en `null`, con un `nombramiento` pendiente | Mostrar que espera confirmación |
+| Administración | `PATCH /admin/usuarios/{id}` ya no acepta `rol: superadmin` | Usar `POST /admin/usuarios/{id}/ascender` |
+| Administración | `POST /admin/agencias` puede responder `SEGUNDO_FACTOR` | Reforzar la sesión y repetir con la misma clave |
+| Administración | `POST /acceso/totp/iniciar` puede responder `SEGUNDO_FACTOR` si ya hay un TOTP activo | Reforzar antes |
+| Administración | Cualquier ruta con sesión puede responder `SEGUNDO_FACTOR_PENDIENTE` | Llevar a configurar el TOTP |
+| Administración | En `UsuarioCentral`, `segundoFactor` pasa a `segundoFactorActivo` | Cambiar el nombre |
+| Administración | `Invitacion.enlace` puede ser `null`; nuevo `enlaceVisible` | Si es `false`, ofrecer generar otro enlace |
+| Administración | Al crear una recarga, `ingreso` pasa a `numeroIngreso`; devuelve `RecargaAdmin`, y `cancelada` pasa a `anulada` | Cambiar los nombres |
+| Administración | `POST /admin/operaciones/{ref}/anular` rechaza las recargas y los reembolsos de agente | Usar `POST /admin/recargas/{id}/anular` o `POST /admin/reembolsos/{id}/rechazar` |
+| Administración | `POST /admin/reembolsos/{id}/aprobar` solo funciona en `en_proceso` y para quien lo tomó | Llamar antes a `POST /admin/reembolsos/{id}/tomar`, **antes de ir al banco** |
+| Administración | `POST /admin/reembolsos/{id}/rechazar` exige `sinTransferencia: true` si está `en_proceso` | Pedir una confirmación expresa de que no se transfirió |
+| Administración | `Reembolso` pasa a `ReembolsoAdmin`, y su estado añade `en_proceso` y `anulado` | Regenerar tipos y tratar los valores nuevos |
+| Administración | Aprobar una tarifa puede responder `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"` | Explicar que debe hacerlo otra persona |
+| Administración | `POST /admin/reembolsos/{id}/aprobar` exige `aCuentaDestino: true` | Pedir que confirme que la transferencia fue a la cuenta mostrada |
+| Administración | Un reembolso grande no se aprueba hasta que otra persona lo confirma | Usar `POST /admin/reembolsos/{id}/confirmar` |
+
+### Novedades respecto a borrador.5
+Cierra la ronda de borradores del contrato.
+
+**Rompe si ya usabas borrador.5**
+- Cliente: nada.
+- Agente: la fila de `SIN_CUENTA_BANCARIA`.
+- Administración: las dos últimas filas de la tabla, y en `Aprobacion` el `motivo` puede ser `null`.
+
+**Agente**
+- `ResumenAgencia` añade `cuentaBancaria`: banco, titular y últimos 4, o `null`.
+- `Reembolso` añade `enRevision`: la cuenta cambió y la central debe revisarlo.
+
+**Administración**
+- **Reembolsos, en orden:** tomar; si `confirmacion` es `pendiente`, que otra persona lo confirme; transferir a `cuentaDestino` solo con `puedeTransferir: true`; y aprobar.
+- `cuentaDestino.numero` llega completo solo a quien lo tiene tomado. No lo guardes en el dispositivo.
+- Si `enRevision` es `true`, ofrece `revisar`. En `en_proceso`, pregunta si ya se transfirió y envía `transferido`.
+- `AgenciaAdmin` añade `cuentaBancaria`. Se cambia con dos personas.
+- El límite es el parámetro `reembolso_confirmacion_desde`.
+- `Aprobacion.tipo` añade `cuenta_bancaria` y `reembolso`. Alerta nueva: `comando_servidor`.
+
+| Ruta nueva | Permiso | Clave | Segundo factor |
+|---|---|---|---|
+| `POST /admin/agencias/{id}/cuenta-bancaria` | `agencias.gestionar` | Sí | Sí |
+| `GET /admin/cambios-cuenta-bancaria` | `agencias.gestionar` | No | No |
+| `POST /admin/cambios-cuenta-bancaria/{id}/confirmar` | `agencias.gestionar` | Sí | Sí |
+| `POST /admin/cambios-cuenta-bancaria/{id}/rechazar` | `agencias.gestionar` | Sí | No |
+| `POST /admin/reembolsos/{id}/confirmar` y `/revisar` | `agencias.recargar` | Sí | Sí |
+| `GET /admin/informes/reembolsos` (JSON o CSV) | `operaciones.ver` | No | No |
+
 ## 1.0.0-borrador.5
 Sigue siendo un borrador. Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 

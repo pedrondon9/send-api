@@ -6,9 +6,10 @@
 |---|---|---|---|---|
 | Ver operaciones e informes | Sí | Sí | Sí | Sí |
 | Anular operaciones | Sí | Sí | No | No |
-| Recargar agentes, anular sus recargas pendientes y tomar, aprobar o rechazar reembolsos | Sí | No | Sí | No |
+| Recargar agentes, anular sus recargas pendientes y tomar, confirmar, revisar, aprobar o rechazar reembolsos | Sí | No | Sí | No |
 | Reasignar un reembolso en proceso | Sí | No | No | No |
 | Crear y desactivar agentes | Sí | Sí | No | No |
+| Pedir y confirmar la cuenta bancaria de un agente | Sí | Sí | No | No |
 | Bloquear y desbloquear agentes, y confirmar cambios de su teléfono de acceso | Sí | Sí | No | No |
 | Volver a activar a un agente dado de baja | Sí | No | No | No |
 | Bloquear clientes | Sí | Sí | No | No |
@@ -27,6 +28,8 @@ Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces
 |---|---|---|
 | Proponer y aprobar una tarifa | `tarifas.proponer` | `tarifas.aprobar` |
 | Cambiar el teléfono de acceso de un agente | `agencias.gestionar` | `agencias.gestionar` |
+| Registrar o cambiar la cuenta bancaria de una agencia | `agencias.gestionar` | `agencias.gestionar` |
+| Transferir un reembolso grande (quien pide es quien lo tomó) | `agencias.recargar` | `agencias.recargar` |
 | Cambiar el teléfono de acceso de alguien de la central | `usuarios.gestionar` | `usuarios.gestionar` |
 | Crear un superadmin o ascender a alguien a superadmin | `usuarios.gestionar` | `usuarios.gestionar` |
 | Restablecer el acceso de un superadmin | `usuarios.gestionar` | `usuarios.gestionar` |
@@ -34,7 +37,7 @@ Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces
 **Quién puede confirmar.** Se comprueba en el momento de confirmar, dentro de la transacción:
 1. Es distinta de quien lo pidió y de la persona afectada.
 2. Ninguna de las dos creó, ascendió, restableció ni cambió el teléfono de la otra en los últimos 30 días, en cualquier sentido.
-3. Su cuenta tiene al menos 30 días.
+3. Su cuenta tiene al menos 30 días, salvo las que creó el comando del servidor. A estas sí se les aplica la regla 2.
 
 Si fallan la 2 o la 3, se responde `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"`.
 
@@ -43,7 +46,7 @@ Si fallan la 2 o la 3, se responde `SIN_PERMISO` con `detalle.motivo = "relacion
 - Rechazar no exige las reglas 2 y 3: no cambia nada.
 - Cada acción resuelta deja **una** entrada de auditoría con ambas personas y aparece en el informe de aprobaciones. Cada una aprobada, y cada intento rechazado por `relacion_reciente`, crea una alerta.
 
-**Durante los primeros 30 días nadie puede confirmar.** Las cuentas de la central, también las del comando del servidor, se crean con esa antelación a la apertura.
+En la apertura pueden confirmar los superadmins creados con el comando del servidor. Las demás cuentas, al cumplir 30 días.
 
 Detalle y riesgo que queda en `docs/06-seguridad.md`.
 
@@ -128,7 +131,12 @@ El número de ingreso es único entre las recargas no anuladas. Al anular una, p
 El agente pasa su comisión ganada a su saldo.
 
 ### Reembolso de un agente
-El agente cambia saldo por una transferencia a su banco.
+El agente cambia saldo por una **transferencia bancaria**. No se paga en efectivo ni por otro medio.
+
+**Cuenta bancaria.** Cada agencia tiene una sola: banco, titular y número.
+- Registrarla o cambiarla necesita a dos personas. Al aplicarse, avisa por SMS al agente, con los últimos 4.
+- Todos ven solo los últimos 4 del número, salvo quien tiene tomado un reembolso suyo.
+- Los reembolsos solo se transfieren a esa cuenta. Sin ella no se pueden pedir: `SIN_CUENTA_BANCARIA`.
 
 ```
 pendiente ──> en_proceso ──> aprobado
@@ -138,12 +146,19 @@ pendiente ──> en_proceso ──> aprobado
 ```
 
 1. **Pedir.** El importe sale del saldo del agente y queda reservado. Si no alcanza, `SALDO_INSUFICIENTE` y no se crea nada.
-2. **Tomar.** Quien va a transferir lo toma **antes** de ir al banco, con sesión reforzada. Solo una persona puede tomarlo. Desde ese momento el agente ya no puede anularlo.
-3. **Aprobar.** Solo quien lo tomó, con el número de la transferencia. No puede fallar por saldo.
-4. **Rechazar.** Con motivo; el importe vuelve al saldo del agente. Si está `pendiente`, cualquiera con `agencias.recargar`. Si está `en_proceso`, solo quien lo tomó y confirmando expresamente que no transfirió el dinero.
-5. **Anular.** El agente, solo mientras está `pendiente`. El importe vuelve a su saldo.
+2. **Tomar.** Quien va a transferir lo toma **antes** de ir al banco, con sesión reforzada, y recibe la cuenta de destino completa. Solo una persona puede tomarlo. Desde ese momento el agente ya no puede anularlo.
+3. **Confirmar, si es grande.** Si el importe es igual o mayor que el parámetro `reembolso_confirmacion_desde` (provisional: 1.000.000 XAF), otra persona lo confirma **antes** de transferir, con las reglas de dos personas. El límite se fija al tomarlo: cambiar el parámetro después no le afecta. Si no lo ve correcto, no lo confirma y quien lo tomó lo rechaza.
+4. **Aprobar.** Solo quien lo tomó, con el número de la transferencia y confirmando que fue a la cuenta de destino. No puede fallar por saldo.
+5. **Rechazar.** Con motivo; el importe vuelve al saldo del agente. Si está `pendiente`, cualquiera con `agencias.recargar`. Si está `en_proceso`, solo quien lo tomó y confirmando expresamente que no transfirió el dinero.
+6. **Anular.** El agente, solo mientras está `pendiente`. El importe vuelve a su saldo.
 
-**Reasignar.** Si quien lo tomó no está disponible, un superadmin se lo asigna a otra persona activa con `agencias.recargar`, con motivo y sesión reforzada. Nunca a sí mismo si fue quien lo pidió o lo tomó en algún momento. **Antes de transferir, la persona nueva comprueba en el banco que no se hizo ya.**
+**Reasignar.** Si quien lo tomó no está disponible, un superadmin se lo asigna a otra persona activa con `agencias.recargar`, con motivo y sesión reforzada. Nunca a sí mismo si fue quien lo pidió o lo tomó en algún momento. **Antes de transferir, la persona nueva comprueba en el banco que no se hizo ya.** Si el importe necesita confirmación, hace falta otra nueva.
+
+**Si cambia la cuenta bancaria** con reembolsos en `pendiente` o `en_proceso`, quedan bloqueados para la central. Solo se pueden reasignar, o anular por el agente si siguen en `pendiente`. Alguien con `agencias.recargar` lo comprueba en el banco y los desbloquea, con motivo y sesión reforzada:
+- `pendiente`, o `en_proceso` sin transferir: el destino pasa a ser la cuenta nueva. Si el importe necesita confirmación, hace falta otra nueva.
+- `en_proceso` ya transferido: conserva la cuenta anterior como destino y se aprueba con ella.
+
+**Conciliación diaria.** La contable tiene un informe con todos los reembolsos del periodo, su cuenta de destino con los últimos 4, quién los tomó, confirmó y resolvió, y el total aprobado, para compararlo con el extracto del banco.
 
 **48 horas en `en_proceso`** sin resolver crean una alerta. No se libera solo, porque la transferencia podría estar hecha. Reasignarlo no reinicia el plazo.
 
@@ -190,6 +205,7 @@ El tipo del agente que **envía** se fija al crear. El del que **paga**, al paga
 | Saldo máximo del cliente | 500.000 XAF |
 | Aviso de saldo bajo del cliente | 10.000 XAF |
 | Aviso de saldo bajo del agente | 100.000 XAF |
+| Reembolso que necesita confirmación, desde | 1.000.000 XAF |
 
 Son configurables. Los topes legales están pendientes de confirmar.
 
@@ -197,10 +213,11 @@ Son configurables. Los topes legales están pendientes de confirmar.
 - Verificación del teléfono al crear la cuenta, acceso desde un dispositivo nuevo, recuperación y cambio de teléfono.
 - Activación de cuentas de agentes y personal, también tras restablecer el acceso.
 - Aviso al titular cuando se usa uno de sus códigos de recuperación y cuando su cuenta se bloquea sola.
+- Aviso al agente al registrar o cambiar su cuenta bancaria.
 - Cambio del teléfono de acceso: código al número nuevo y aviso al anterior.
 - Avisos de envío, cobro, recarga, retiro y anulación.
 - **El SMS al destinatario no lleva el código de cobro.** Solo lo recibe quien envía, en pantalla, en el recibo o, si lo pide, por SMS.
 - Nunca se envían contraseñas ni PIN.
 
 ## Alertas
-Saldo bajo de agente, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso, y acción de dos personas aprobada o intentada con una relación reciente.
+Saldo bajo de agente, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso o bloqueado por un cambio de cuenta bancaria, uso del comando del servidor, y acción de dos personas aprobada o intentada con una relación reciente.
