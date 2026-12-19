@@ -264,8 +264,6 @@ Dinero de Send disponible para su propia red. Las ganancias de Send nunca van di
 
 Se puede rechazar antes de transferir. Ya confirmada, solo quien la confirmó y declarando que no transfirió.
 
-La salida de «Fondos por devolver» tiene sus propias reglas sobre quién transfiere, en su apartado.
-
 **Cuentas de destino de Send.** Una retirada de ganancias, un pago de IVA o una devolución de capital solo van a una cuenta registrada antes para ese fin: banco, titular y número.
 - Registrarla o cambiarla es una acción de dos personas. Quien confirma escribe el número completo, como en «Cuenta bancaria» de un master.
 - La salida guarda su cuenta al pedirla. Si esa cuenta deja de estar vigente antes de confirmarla, no se puede confirmar: se rechaza y se pide otra.
@@ -311,7 +309,7 @@ Cuando el banco devuelve una salida ya transferida, sea cual sea: reembolso, cob
 Con una reclamación abierta no se puede pedir su salida: `RECLAMACION_ABIERTA`. Antes se compensa o se declara incobrable. Lo mismo con una incidencia sin cubrir, que antes se resuelve.
 
 1. Se registra una cuenta bancaria nueva, posterior a la devolución, distinta de la que falló y a nombre del mismo titular. Con dos personas, como cualquier otra.
-2. Una persona pide la salida, siempre de todo el saldo, que queda apartado. Es una «Salida bancaria»: otra la confirma antes de transferir, sea cual sea el importe; quien la pidió transfiere con su justificante, y otra persona la concilia.
+2. Una persona pide la salida, siempre de todo el saldo, que queda apartado. Es una «Salida bancaria»: otra la confirma antes de transferir, sea cual sea el importe; quien la confirmó la transfiere, con su justificante, y una tercera persona la concilia.
 3. Con una salida sin terminar no se puede cambiar la cuenta bancaria ni pedir otra.
 
 Mientras quede saldo, o una salida sin transferir, hay una alerta grave que no se puede cerrar a mano. Si el banco devuelve también esa salida, el importe vuelve a `fondos_por_devolver`.
@@ -464,6 +462,7 @@ Solo puede haber una petición pendiente por reclamación. Una reclamación abie
 ## Cliente bloqueado
 - No entra ni crea operaciones, y sus sesiones se cierran.
 - **Sus retiros pendientes quedan detenidos.** Buscarlos o confirmarlos responde `CUENTA_BLOQUEADA` hasta que la central lo revise: lo desbloquea, y vuelven a poder cobrarse, o los anula, y el dinero vuelve a su saldo.
+- **Ninguna recarga suya se confirma,** tampoco las pedidas antes: `CUENTA_BLOQUEADA` al buscarla o confirmarla. Sigue pendiente y caduca a las 24 horas, como siempre.
 - **Sus envíos a otras personas se siguen pudiendo cobrar**, salvo que la central retenga uno concreto, con `operaciones.anular`, motivo y sesión reforzada. Uno retenido sigue `pendiente` y responde `ESTADO_NO_VALIDO` con `detalle.motivo = "retenido"` al buscarlo, con el código correcto, o al pagarlo.
 - La retención no mueve dinero. Termina cuando la central la quita, con motivo, o anula el envío. Desbloquear al cliente no la quita.
 

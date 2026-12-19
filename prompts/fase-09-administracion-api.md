@@ -1,6 +1,6 @@
 # Fase 09 — Administración en la API
 
-**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Reclamaciones contra un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20, 39, 40, 41, 48, 52 y 54, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
+**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Reclamaciones contra un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19, P20, 39, 40, 41, 48, 52, 54 y 55, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
 **Depende de:** 08.
 
 ## Objetivo
@@ -41,7 +41,7 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 - Un superadmin solo no cambia un parámetro protegido, ni mezclándolo con otros.
 - Durante la espera de un master: ni pide ni se le toma un reembolso, y sus recargas a puntos de venta no se aceptan. El reembolso que la central pide en su liquidación sí se toma.
 - Verificar, aceptar y anular a la vez una recarga: un solo resultado. Quien la registró no puede verificarla.
-- Salida de Send: sin cuenta de destino registrada, o con una que dejó de estar vigente, no avanza. Quien la pidió no la transfiere. Ni quien la pidió ni quien la transfirió la concilia. Solo ven el número completo quienes indica `docs/02`.
+- Salida de Send, y de fondos por devolver: sin cuenta de destino registrada, o con una que dejó de estar vigente, no avanza. Quien la pidió no la transfiere. Ni quien la pidió ni quien la transfirió la concilia. Solo ven el número completo quienes indica `docs/02`.
 - Confirmar una cuenta bancaria, de un master o de Send, con otro número que acaba en los mismos 4: no cambia nada.
 - Reembolso por debajo del mínimo: se rechaza. El de una liquidación con un resto de 1 XAF, no.
 - Dos retiradas de ganancias a la vez que juntas superan el saldo: una se rechaza.

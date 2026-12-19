@@ -145,7 +145,7 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 
 ## Datos
 - Número de documento, número de cuenta bancaria, código de cobro y respuestas guardadas de idempotencia cifrados (AES-256-GCM), con claves fuera de la base e identificador de clave para poder rotarlas.
-- El número de cuenta bancaria no aparece en registros, errores, auditoría, informes ni SMS: solo los últimos 4. Completo, únicamente para quien tiene tomado un reembolso de ese master. El de una cuenta de destino de Send, para quien puede confirmar la salida, la transfiere o la concilia. Quien confirma una cuenta nueva no lo ve: lo escribe. Cada vez que se muestra queda en la auditoría.
+- El número de cuenta bancaria no aparece en registros, errores, auditoría, informes ni SMS: solo los últimos 4. Completo, únicamente para quien tiene tomado un reembolso de ese master. El de una cuenta de destino de Send, o el de una salida de fondos por devolver, para quien puede confirmar la salida, la transfiere o la concilia. Quien confirma una cuenta nueva no lo ve: lo escribe. Cada vez que se muestra queda en la auditoría.
 - Las respuestas de idempotencia pueden contener códigos de cobro y números de cuenta: se borran a las 24 horas y solo se devuelven al mismo usuario, con su sesión.
 - Conservación de operaciones e identificación: 10 años como valor provisional, pendiente de asesoría legal.
 - Datos reales nunca en local ni en ensayo.

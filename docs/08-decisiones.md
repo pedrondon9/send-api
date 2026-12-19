@@ -56,6 +56,9 @@
 52. Quien confirma una cuenta bancaria escribe el número completo. Amplía la 17 (Pedro, 2026-12-19).
 53. Al bloquear a un cliente se detienen sus retiros pendientes hasta que la central lo revise. Sus envíos se siguen cobrando, salvo que la central retenga uno concreto con motivo (Pedro, 2026-12-19).
 54. Importe mínimo de 1.000 XAF, configurable, en recargas, retiros y reembolsos. Una anulación puede superar el saldo máximo del cliente (Pedro, 2026-12-19).
+55. Los fondos por devolver siguen la regla de las salidas de Send: transfiere quien confirma y concilia una tercera persona. Amplía la 37 y la 48 (Pedro, 2026-12-19).
+56. Mientras un cliente está bloqueado no se confirma ninguna de sus recargas, tampoco las pedidas antes: siguen pendientes y caducan como siempre. Amplía la 53 (Pedro, 2026-12-19).
+57. Confirmadas todas las interpretaciones de `docs/revision-inicial.md`. La fase 00 queda cerrada definitivamente: las dudas nuevas se anotan allí con su fase y se preguntan al llegar a ella (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.

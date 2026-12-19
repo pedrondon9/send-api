@@ -2,23 +2,25 @@
 
 Resultado de la fase 00, hecho sobre el contrato `1.0.0-borrador.9`. Todavía no hay código: se ha comprobado el diseño, no un programa.
 
-**Conclusión.** Pedro cerró la fase 00 el 2026-12-19. Una revisión posterior, sobre el commit `a163f56`, encontró tres problemas graves y tres medios que este documento no recogía o daba por menores. Todos están decididos, pero **`1.0.0-borrador.9` todavía no los incluye**: los aplica la fase 03 antes de publicar `1.0.0`. Quedan seis preguntas, y ninguna impide empezar la fase 01.
+**Conclusión.** Pedro cerró definitivamente la fase 00 el 2026-12-19. Una revisión posterior, sobre el commit `a163f56`, encontró tres problemas graves y tres medios que este documento no recogía o daba por menores. Todos están decididos, pero **`1.0.0-borrador.9` todavía no los incluye**: los aplica la fase 03 antes de publicar `1.0.0`. No queda ninguna pregunta de la fase 00. Las dudas de otras fases están en la tabla siguiente.
 
-## Preguntas para Pedro, por importancia
+## Dudas para fases posteriores
+La fase 00 no admite más preguntas. Una duda nueva se añade aquí con la fase en la que hay que decidirla, y se pregunta a Pedro al llegar a ella, antes de programarla.
 
-| N.º | Pregunta | Mientras tanto |
+| Duda | Fase | Mientras tanto |
 |---|---|---|
-| 1 | ¿El banco cobra comisión al devolver una transferencia? Entonces llegaría menos importe del que salió | Solo se admite el importe exacto |
-| 2 | ¿Son correctos los valores de las anulaciones y entregas sin SMS? (P24) | 3 al día y 300.000 XAF contando ambas juntas; alerta desde la segunda en 7 días |
-| 3 | ¿Qué se hace con un envío que nadie cobra (P9) y con un retiro que nadie recoge (M1)? | Alerta a los 30 días; el retiro no caduca |
-| 4 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | Sí |
-| 5 | Plazos elegidos sin confirmar: M15 | Los de `docs/02` |
-| 6 | ¿Son correctas las interpretaciones sin confirmar? Tres de `borrador.9`, seis de los cambios posteriores y las de la última revisión, todas en este documento | Se aplican como están escritas |
+| ¿Son correctos 60 segundos para recuperar una clave de idempotencia abandonada? (M15) | 04 | 60 segundos |
+| ¿Son correctas 72 horas para confirmar una petición de dos personas? (M15) | 05 | 72 horas |
+| ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | 06 | Sí |
+| ¿Son correctos los valores de las anulaciones y entregas sin SMS? (P24) | 07 | 3 al día y 300.000 XAF contando ambas juntas; alerta desde la segunda en 7 días |
+| ¿Qué se hace con un retiro que nadie recoge? (M1) | 08 | No caduca |
+| ¿El banco cobra comisión al devolver una transferencia? Entonces llegaría menos importe del que salió | 09 | Solo se admite el importe exacto |
+| ¿Qué se hace con un envío que nadie cobra? (P9) | 11, antes del piloto | Alerta a los 30 días |
 
 Antes de abrir al público siguen pendientes P2, P3, P10 y P11, que no dependen del código.
 
 ## Interpretaciones de las decisiones de `borrador.9`
-Cosas que las decisiones no decían y hubo que concretar. Pedro confirmó el 2026-12-19 las de reasignar, entregas, incidencias, espera, suma, PIN del cliente, teléfono del remitente, fondos por devolver y reclamaciones. Siguen sin confirmar la de «devoluciones de su red», la de parámetros protegidos y la del redondeo.
+Cosas que las decisiones no decían y hubo que concretar. Pedro las confirmó todas el 2026-12-19.
 - **Tope de recargas con una reclamación.** Suma las de todos los puntos del master y se comprueba también al aceptarlas, incluidas las creadas antes.
 - **Reclamación y salidas de la central.** El bloqueo vale también para el reembolso de la liquidación y la salida de fondos por devolver. Si no, el dinero saldría antes de cobrar.
 - **Reembolsos pedidos antes de la reclamación.** Siguen su curso.
@@ -202,7 +204,7 @@ Resueltas después, sin cambiar de versión, tras la revisión del commit `8050a
 | G19 | El master podía retirar dinero entre abrir una incidencia sin cubrir y resolverla | Bloqueo y tope desde que se abre |
 | G20 | No había un orden de bloqueo común a master, agencia, operación y cuentas | Orden único en `docs/03` |
 
-**Interpretaciones sin confirmar de estos cambios:**
+**Interpretaciones de estos cambios, confirmadas por Pedro el 2026-12-19:**
 - Las incidencias de cobro valen para envíos de agencia y de la app, no para retiros.
 - La devolución de un cobro se entrega al destinatario, con su documento y un SMS a su teléfono.
 - El documento de quien cobró se muestra con su tipo y los últimos 4, nunca completo.
@@ -227,16 +229,16 @@ De la misma revisión, también decididas y pendientes de la fase 03.
 | D2 | Antes M26. Quien confirmaba una cuenta bancaria veía solo los últimos 4 | Escribe el número completo, que debe coincidir |
 | D3 | Un retiro pedido antes de bloquear a un cliente se podía cobrar | Queda detenido. Un envío concreto se puede retener |
 
-**Interpretaciones sin confirmar de esta revisión:**
+**Interpretaciones de esta revisión, confirmadas por Pedro el 2026-12-19:**
 - Transfiere una salida quien la confirmó. Si pudiera hacerlo cualquiera, dos personas podrían transferirla a la vez. Ya no puede conciliarla: hacen falta tres personas.
-- Los fondos por devolver no cambian: los sigue transfiriendo quien los pidió, porque la decisión no los nombra. Su cuenta ya se registra entre dos personas.
+- Los fondos por devolver siguen la misma regla: transfiere quien confirma y concilia una tercera persona (ajuste de Pedro).
 - Hay una cuenta de destino vigente por uso: ganancias, IVA y capital.
 - En una incidencia de cobro, quien puede pedir que se reabra es el destinatario. Los 30 días cuentan desde que se resolvió.
 - La reabre quien no participó en la primera, y no la resuelve ni quien la reabre ni quien resolvió la primera.
 - «Que la central lo revise» significa desbloquear al cliente o anular el retiro.
 - Retener un envío lo hace una sola persona, con `operaciones.anular`.
 - El mínimo de recarga vale para las tres clases de recarga. El de reembolso no se aplica a una liquidación ni a los fondos por devolver, para no impedir una baja.
-- Sin decidir: si se puede confirmar una recarga pedida antes de bloquear al cliente. Se resuelve antes de la fase 08.
+- Mientras un cliente está bloqueado no se confirma ninguna recarga suya, tampoco las pedidas antes. Siguen pendientes y caducan como siempre (decisión de Pedro).
 
 ## Menores
 
@@ -258,7 +260,7 @@ Se resuelven en la fase 03.
 | M12 | El titular de dos puntos de venta, o un master o agente que quiera ser cliente, necesita dos números | Confirmarlo con el negocio |
 | M13 | Un solo superadmin puede bloquear, dar de baja o bajar de rol a todos los demás | Exigir también dos personas |
 | M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — |
-| M15 | Plazos provisionales elegidos sin confirmar: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Confirmarlos (pregunta 5) |
+| M15 | Plazos provisionales: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Preguntarlos en las fases 05 y 04 |
 | M16 | Resuelto en `borrador.9`: número único entre todas las entradas y entre todas las salidas | — |
 | M17 | Resuelto en `borrador.6`: una sola cuenta bancaria, registrada con dos personas. Desde `borrador.7` es del master | — |
 | M18 | Resuelto en `borrador.6`: segunda persona desde un importe, e informe de conciliación diaria | — |
