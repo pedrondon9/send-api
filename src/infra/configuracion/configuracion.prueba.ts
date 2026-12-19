@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { leerConfiguracion, type Configuracion, type Proceso } from './configuracion.js';
+import { ErrorDeConfiguracion } from './error-de-configuracion.js';
+
+const URL_LOCAL = 'postgresql://usuario:contrasena-secreta@servidor.ejemplo:5433/base';
+const PROCESOS: Proceso[] = ['api', 'trabajador', 'migracion'];
+
+function variables(proceso: Proceso, cambios: Record<string, string | undefined> = {}) {
+  const url = proceso === 'migracion' ? 'BD_URL_MIGRACION' : 'BD_URL_APLICACION';
+  return { APP_NAME: 'Prueba', ENTORNO: 'local', [url]: URL_LOCAL, ...cambios };
+}
+
+function conUrl(proceso: Proceso, entorno: string, url: string) {
+  const variable = proceso === 'migracion' ? 'BD_URL_MIGRACION' : 'BD_URL_APLICACION';
+  return variables(proceso, { ENTORNO: entorno, [variable]: url });
+}
+
+function problemas(leer: () => Configuracion): readonly string[] {
+  try {
+    leer();
+  } catch (error) {
+    if (error instanceof ErrorDeConfiguracion) return error.problemas;
+    throw error;
+  }
+  return [];
+}
+
+describe('variables', () => {
+  it('lee los valores y aplica los de por defecto', () => {
+    const c = leerConfiguracion(
+      'api',
+      variables('api', { PROXIES_DE_CONFIANZA: '10.0.0.1, 10.1.0.0/16' }),
+    );
+    expect(c).toMatchObject({
+      nombreApp: 'Prueba',
+      entorno: 'local',
+      zonaHoraria: 'Africa/Malabo',
+      proxiesDeConfianza: ['10.0.0.1', '10.1.0.0/16'],
+      base: {
+        conexion: {
+          host: 'servidor.ejemplo',
+          puerto: 5433,
+          usuario: 'usuario',
+          contrasena: 'contrasena-secreta',
+          baseDeDatos: 'base',
+          tls: false,
+        },
+        poolMaximo: 10,
+        esperaTransaccionMs: 30_000,
+      },
+    });
+  });
+
+  it.each(['APP_NAME', 'ENTORNO', 'BD_URL_APLICACION'])(
+    'sin %s no arranca y la nombra',
+    (nombre) => {
+      for (const valor of [undefined, '', '  ']) {
+        const p = problemas(() => leerConfiguracion('api', variables('api', { [nombre]: valor })));
+        expect(p).toContain(`${nombre} es obligatoria`);
+      }
+    },
+  );
+
+  it('nombra todos los problemas a la vez', () => {
+    const p = problemas(() => leerConfiguracion('migracion', { ENTORNO: 'otro', PUERTO: '-1' }));
+    expect(p.map((texto) => texto.split(' ')[0])).toEqual([
+      'APP_NAME',
+      'ENTORNO',
+      'PUERTO',
+      'BD_URL_MIGRACION',
+    ]);
+  });
+
+  it.each([
+    ['BD_ESPERA_TRANSACCION_MS', '60000'],
+    ['BD_ESPERA_CONSULTA_MS', '0'],
+    ['BD_POOL_MAXIMO', '1.5'],
+    ['ZONA_HORARIA', 'Africa/Inventada'],
+    ['PROXIES_DE_CONFIANZA', '0.0.0.0/0'],
+    ['PROXIES_DE_CONFIANZA', 'todos'],
+  ])('rechaza %s=%s', (nombre, valor) => {
+    const p = problemas(() => leerConfiguracion('api', variables('api', { [nombre]: valor })));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain(nombre);
+  });
+
+  it('una transacción puede durar hasta justo antes de 60 segundos', () => {
+    const c = leerConfiguracion('api', variables('api', { BD_ESPERA_TRANSACCION_MS: '59999' }));
+    expect(c.base.esperaTransaccionMs).toBe(59_999);
+  });
+});
+
+describe('URL de la base', () => {
+  const casos = PROCESOS.flatMap((proceso) =>
+    ['ensayo', 'produccion'].flatMap((entorno) =>
+      ['', 'disable', 'allow', 'prefer', 'require', 'verify-ca', 'no-verify', 'VERIFY-FULL'].map(
+        (modo) => [proceso, entorno, modo] as const,
+      ),
+    ),
+  );
+
+  it.each(casos)('%s en %s no arranca con sslmode «%s»', (proceso, entorno, modo) => {
+    const url = modo === '' ? URL_LOCAL : `${URL_LOCAL}?sslmode=${modo}`;
+    const p = problemas(() => leerConfiguracion(proceso, conUrl(proceso, entorno, url)));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('sslmode=verify-full');
+    expect(p[0]).not.toContain('contrasena-secreta');
+    expect(p[0]).not.toContain('servidor.ejemplo');
+  });
+
+  it.each([
+    'sslmode=verify-full&sslmode=disable',
+    'sslmode=verify-full&uselibpqcompat=true',
+    'sslmode=verify-full&ssl=0',
+    'sslmode=verify-full&host=otro.ejemplo',
+    'sslmode=verify-full&sslrootcert=otra.pem',
+    'sslmode=verify-full&options=-c%20transaction_timeout=0',
+  ])('rechaza parámetros que cambiarían la conexión: %s', (parametros) => {
+    const url = `${URL_LOCAL}?${parametros}`;
+    expect(
+      problemas(() => leerConfiguracion('api', conUrl('api', 'produccion', url))),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    'no es una url con contrasena-secreta',
+    'mysql://usuario:contrasena-secreta@servidor.ejemplo/base',
+    'postgresql://usuario:contrasena-secreta@%2Fvar%2Frun/base',
+    'postgresql://usuario:contrasena-secreta@servidor.ejemplo/',
+    'postgresql://:contrasena-secreta@servidor.ejemplo/base',
+    'postgresql://usuario@servidor.ejemplo/base',
+    'postgresql://usuario:contrasena-secreta%@servidor.ejemplo/base',
+    'postgresql://usuario:contrasena-secreta@servidor.ejemplo/base#x',
+  ])('rechaza una URL mal formada sin mostrarla', (url) => {
+    const p = problemas(() => leerConfiguracion('api', conUrl('api', 'local', url)));
+    expect(p.length).toBeGreaterThan(0);
+    expect(p.join()).not.toContain('contrasena-secreta');
+  });
+
+  it('con verify-full usa TLS y las CA del sistema', () => {
+    const url = `${URL_LOCAL}?sslmode=verify-full`;
+    const { base } = leerConfiguracion('api', conUrl('api', 'produccion', url));
+    expect(base.conexion.tls).toBe(true);
+    expect(base.ca?.length).toBeGreaterThan(0);
+  });
+
+  it('nombra BD_CA_ARCHIVO si no existe o no es un certificado', () => {
+    const url = `${URL_LOCAL}?sslmode=verify-full`;
+    for (const archivo of ['no-existe.pem', 'package.json']) {
+      const v = { ...conUrl('api', 'ensayo', url), BD_CA_ARCHIVO: archivo };
+      expect(problemas(() => leerConfiguracion('api', v)).join()).toContain('BD_CA_ARCHIVO');
+    }
+  });
+});
+
+describe('URL de migración', () => {
+  it.each(['api', 'trabajador'] as const)(
+    '%s no arranca si la recibe fuera de local',
+    (proceso) => {
+      const url = `${URL_LOCAL}?sslmode=verify-full`;
+      const v = { ...conUrl(proceso, 'produccion', url), BD_URL_MIGRACION: url };
+      expect(problemas(() => leerConfiguracion(proceso, v))).toEqual([
+        'BD_URL_MIGRACION es solo para las migraciones: este proceso no debe recibirla',
+      ]);
+    },
+  );
+
+  it('en local se ignora', () => {
+    const v = variables('api', { BD_URL_MIGRACION: 'cualquier cosa' });
+    expect(problemas(() => leerConfiguracion('api', v))).toEqual([]);
+  });
+});
