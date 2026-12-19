@@ -29,8 +29,8 @@ const PALABRAS_SENSIBLES = new Set([
   'numerobancario',
 ]);
 
-/** Códigos que no son secretos: el de un error de la API y el de PostgreSQL. */
-const PERMITIDOS = new Set(['codigoError', 'codigoPostgres']);
+/** Códigos que no son secretos: el de un error de la API y el de PostgreSQL o del sistema. */
+const PERMITIDOS = new Set(['codigoError', 'codigoCausa']);
 
 function esSensible(campo: string): boolean {
   if (PERMITIDOS.has(campo)) return false;
@@ -77,7 +77,7 @@ function describirError(error: Error, profundidad: number): Record<string, unkno
     pila: (error.stack ?? '').split('\n').filter((linea) => /^\s+at /.test(linea)),
   };
   for (const [origen, destino] of [
-    ['code', 'codigoPostgres'],
+    ['code', 'codigoCausa'],
     ['table', 'tabla'],
     ['constraint', 'restriccion'],
   ] as const) {

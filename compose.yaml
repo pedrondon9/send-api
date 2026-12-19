@@ -1,0 +1,25 @@
+# PostgreSQL para desarrollo, en este ordenador. Ensayo y producción usan una base externa.
+# Las contraseñas son públicas a propósito: el puerto solo se abre para esta máquina.
+services:
+  base:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: api
+      POSTGRES_PASSWORD: solo-local
+      CLAVE_MIGRACION: solo-local
+      CLAVE_APLICACION: solo-local
+    ports:
+      - '127.0.0.1:${BD_PUERTO_LOCAL:-5432}:5432'
+    volumes:
+      - datos:/var/lib/postgresql
+      - ./config/base-de-datos/roles.sql:/roles.sql:ro
+      - ./config/base-de-datos/crear-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck:
+      # Por TCP: mientras se inicializa, PostgreSQL solo atiende por el socket local
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'api']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  datos:

@@ -39,6 +39,8 @@ export default tseslint.config(
         'error',
         { 'ts-ignore': 'allow-with-description', 'ts-expect-error': 'allow-with-description' },
       ],
+      // NestJS declara como clases sus opciones, pero se le pasan como objetos
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       // Los módulos de NestJS son clases sin contenido
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
     },

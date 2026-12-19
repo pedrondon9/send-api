@@ -18,7 +18,10 @@
     "lint": "eslint . --max-warnings 0 && pnpm lint:dependencias",
     "lint:dependencias": "depcruise --config .dependency-cruiser.js src",
     "prueba": "vitest run --project unitarias",
-    "prueba:integracion": "pnpm compilar && vitest run --project integracion"
+    "prueba:integracion": "pnpm compilar && vitest run --project integracion",
+    "base:local": "docker compose up -d --wait",
+    "migrar": "pnpm compilar && node --env-file-if-exists=.env dist/migrar.js",
+    "migracion:nueva": "drizzle-kit generate"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",

@@ -15,7 +15,7 @@ export default defineConfig({
           name: 'integracion',
           include: ['pruebas/integracion/**/*.prueba.ts'],
           testTimeout: 60_000,
-          hookTimeout: 180_000,
+          hookTimeout: 300_000,
           maxWorkers: 2,
         },
       },

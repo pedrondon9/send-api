@@ -76,7 +76,7 @@ describe('datos sensibles', () => {
       r.error({ error: deDrizzle }, 'b');
     });
     expect(texto).not.toMatch(/María|12x4/);
-    expect(texto).toContain('"codigoPostgres":"23505"');
+    expect(texto).toContain('"codigoCausa":"23505"');
     expect(texto).toContain('"tabla":"cliente"');
   });
 
