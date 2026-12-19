@@ -59,9 +59,13 @@ Con la tarifa inicial y masters `capital_propio`. Cada asiento suma cero, y ning
 | Su pago | envios_pendientes −10.000 · agente +10.000 | −10.000 |
 | Anularlo | Inverso exacto de la reserva | — |
 | Incidencia de 100.000; la agencia tiene 30.000 y su master, 700, 2.300 y 40.000 | agente −30.000 · comision_agencia −700 · comision_master −2.300 · master −40.000 · incidencias_reservadas +73.000 | — |
-| Se resuelve a favor del remitente | incidencias_reservadas −73.000 · ingresos_send −27.000 · devoluciones_pendientes +100.000 | — |
+| Se resuelve a favor de quien reclama | incidencias_reservadas −73.000 · ingresos_send −27.000 · devoluciones_pendientes +100.000 | — |
 | O a favor de la agencia | Inverso: cada cuenta recupera lo suyo | — |
 | La misma, con el master de baja | ingresos_send −100.000 · devoluciones_pendientes +100.000 | — |
+| Incidencia por la entrega de una comisión de 2.000, con saldo | agente −2.000 · incidencias_reservadas +2.000 | — |
+| Se resuelve a favor del remitente | incidencias_reservadas −2.000 · devoluciones_pendientes +2.000 | — |
+| Incidencia de cobro de 100.000; la agencia que pagó tiene 60.000, y su red, 700 | agente −60.000 · comision_agencia −700 · incidencias_reservadas +60.700 | — |
+| Se resuelve a favor del destinatario | incidencias_reservadas −60.700 · ingresos_send −39.300 · devoluciones_pendientes +100.000 | — |
 | Transferencia devuelta de 300.000 | banco_respaldo −300.000 · master +300.000 | — |
 | La misma, con el master de baja | banco_respaldo −300.000 · fondos_por_devolver +300.000 | — |
 | Compensar 20.000 de los 27.000 que adelantó Send | master −20.000 · ingresos_send +20.000 | — |
@@ -72,6 +76,11 @@ Con la tarifa inicial y masters `capital_propio`. Cada asiento suma cero, y ning
 Además:
 - Los 182 casos válidos de `config/casos-comisiones.json` coinciden con la tarifa y las reglas.
 - En 300.000 repartos al azar, con porcentajes válidos, la parte de los agentes más el IVA nunca supera la comisión.
+
+## Estado del repositorio y secretos
+- **Sin código anterior, no se crea `v0-anterior`** ni la rama `reescritura`: este repositorio empezó vacío de código.
+- **Búsqueda de secretos** en todo el historial, hasta el commit `8050a0e`, por patrones habituales: claves de AWS, identificadores y claves de Twilio, cadenas de conexión de MongoDB, claves privadas y tokens JWT. **Ninguna coincidencia.** `.env.example` no lleva valores secretos y ningún `.env` se ha subido nunca. No sustituye a la herramienta que añade la fase 01.
+- Esto no cubre el repositorio del sistema anterior: sus claves se dan por comprometidas (`docs/06-seguridad.md`).
 
 ## Cruce de rutas, tablas y permisos
 237 operaciones. Todas declaran permiso y aplicación, y todas tienen tablas en `docs/04`. «Libro» son `cuenta`, `asiento` y `movimiento`.
@@ -90,7 +99,7 @@ Además:
 | Central: cambios de teléfono y de cuenta | 15 | `agencias.gestionar`, `masters.gestionar`, `usuarios.gestionar` | `cambio_telefono`, `cambio_cuenta_bancaria`, `cuenta_bancaria`, `vinculo_cuentas` |
 | Central: masters, liquidación y baja | 20 | `masters.gestionar`, `masters.recargar`, `operaciones.ver` | `master`, `baja_master`, `recarga_master`, `reembolso_master`, `cambio_telefono`, `cambio_cuenta_bancaria`, libro |
 | Central: recargas y reembolsos | 12 | `masters.recargar`, `operaciones.ver`, `reembolsos.reasignar` | `recarga_master`, `reembolso_master`, `reembolso_toma`, `operacion_bancaria`, libro |
-| Central: banco | 11 | `banco.operar`, `banco.verificar` | `operacion_bancaria`, `justificante`, `verificacion_bancaria`, `transferencia_devuelta`, libro |
+| Central: banco | 11 | `banco.operar`, `banco.verificar` | `operacion_bancaria`, `numero_bancario`, `justificante`, `verificacion_bancaria`, `transferencia_devuelta`, libro |
 | Central: reclamaciones | 6 | `masters.gestionar`, `operaciones.ver` | `reclamacion_master`, `peticion_reclamacion`, libro |
 | Central: fondos por devolver | 6 | `masters.recargar` | `salida_fondos`, `cuenta_bancaria`, `operacion_bancaria`, libro |
 | Central: tesorería e IVA | 12 | `ganancias.retirar`, `iva.pagar`, `masters.recargar`, `tesoreria.ver` | `movimiento_central`, `recarga_master`, `operacion_bancaria`, libro |
@@ -181,6 +190,25 @@ Resueltas en `1.0.0-borrador.9`, tras las dos revisiones de la fase 00 (Pedro, 2
 | G13 | La parte del agente en recargas y retiros podía superar lo cobrado | Se calcula sobre la comisión y se valida |
 | G14 | Con el master de baja o sin saldo, el remitente de una incidencia no cobraba, y una transferencia devuelta no tenía dónde registrarse | Send adelanta lo que falte, y cuenta `fondos_por_devolver` |
 
+Resueltas después, sin cambiar de versión, tras la revisión del commit `8050a0e` (Pedro, 2026-12-19):
+
+| N.º | Problema | Solución |
+|---|---|---|
+| G15 | En espera, un punto de venta podía vaciar su saldo con recargas de monedero | Comparten tope con los envíos |
+| G16 | Una agencia podía marcar como pagado un envío que el destinatario no cobró, sin procedimiento | Incidencias de cobro y dos alertas. El riesgo que queda está en `docs/06` |
+| G17 | El índice de un asiento de cada tipo por operación impedía completar una incidencia o abrir otra | Unicidad por incidencia y por devolución |
+| G18 | Una incidencia sobre la entrega de una comisión se habría pagado por el importe del envío | El importe es el de la devolución reclamada |
+| G19 | El master podía retirar dinero entre abrir una incidencia sin cubrir y resolverla | Bloqueo y tope desde que se abre |
+| G20 | No había un orden de bloqueo común a master, agencia, operación y cuentas | Orden único en `docs/03` |
+
+**Interpretaciones sin confirmar de estos cambios:**
+- Las incidencias de cobro valen para envíos de agencia y de la app, no para retiros.
+- La devolución de un cobro se entrega al destinatario, con su documento y un SMS a su teléfono.
+- El documento de quien cobró se muestra con su tipo y los últimos 4, nunca completo.
+- El bloqueo por una incidencia sin cubrir incluye el reembolso de la liquidación y los fondos por devolver, igual que una reclamación.
+- El pago entre agencias de la misma red avisa, pero no se impide. Vale también para la red de la empresa.
+- Los números de las transferencias devueltas cuentan como entradas.
+
 ## Menores
 
 Se resuelven en la fase 03.
@@ -202,7 +230,7 @@ Se resuelven en la fase 03.
 | M13 | Un solo superadmin puede bloquear, dar de baja o bajar de rol a todos los demás | Exigir también dos personas |
 | M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — |
 | M15 | Plazos provisionales elegidos sin confirmar: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Confirmarlos (pregunta 5) |
-| M16 | El número de transferencia de un reembolso no es único: podría registrarse el mismo en dos | Índice único, como en el número de ingreso |
+| M16 | Resuelto en `borrador.9`: número único entre todas las entradas y entre todas las salidas | — |
 | M17 | Resuelto en `borrador.6`: una sola cuenta bancaria, registrada con dos personas. Desde `borrador.7` es del master | — |
 | M18 | Resuelto en `borrador.6`: segunda persona desde un importe, e informe de conciliación diaria | — |
 | M19 | Resuelto en `borrador.6`: las cuentas del comando del servidor confirman desde el primer día | — |
@@ -227,3 +255,5 @@ Se resuelven en la fase 03.
 | M38 | Anular desde la app no pide PIN, y en un envío el cliente pierde la comisión | Pedirlo |
 | M39 | El master desbloquea el PIN de un punto de venta sin introducir el suyo | Pedirlo |
 | M40 | Bloquear a un cliente, dar de baja a alguien de la central o cambiar un producto no llevan `Idempotency-Key`. Repetirlos no duplica nada | Igualarlos con M9 |
+| M41 | Si ninguna agencia de la empresa está operativa, y la reclamada es de otra red, no hay quién entregue el dinero de una incidencia | Permitir también entonces otra red, o mantener siempre dos propias |
+| M42 | Nada exige comprobar que el ordenante de un ingreso sea el master que lo reclama | Comprobarlo al verificar y declararlo en la petición |

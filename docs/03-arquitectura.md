@@ -48,13 +48,23 @@ Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman
    - `completada`: devolver la respuesta guardada, con su código HTTP.
 4. Abrir la transacción principal.
 5. Comprobar el PIN. Los fallos se cuentan en una transacción aparte, para que no se pierdan al revertir.
-6. Bloquear operación y cuentas (`FOR UPDATE`), siempre en orden de id.
+6. Bloquear las filas afectadas (`FOR UPDATE`) en el orden de «Orden de bloqueo».
 7. Comprobar estado, producto, límites, saldo y caja **después** del bloqueo.
 8. Escribir operación, asiento, caja, auditoría y mensajes de salida.
 9. Marcar la clave como `completada` y guardar la respuesta cifrada, **dentro de la misma transacción principal** y solo si la fila sigue `en_curso` con el mismo intento. Si no se actualiza ninguna fila, revertir todo.
 10. Confirmar. El trabajador envía los SMS después.
 
 Si algo falla antes de confirmar, se revierte la transacción principal y se libera la clave en otra transacción corta, solo si sigue siendo del mismo intento.
+
+**Orden de bloqueo.** Es único para toda la API y evita interbloqueos. Cada operación bloquea solo lo que necesita, siempre en este orden, y dentro de cada grupo por id:
+1. `master`
+2. `agencia`
+3. `operacion`
+4. `devolucion_efectivo`, `incidencia` y `reclamacion_master`, en ese orden
+5. La petición de dos personas
+6. `cuenta`
+
+Para saber qué master o agencia bloquear se lee antes la operación sin bloqueo, y tras bloquearla se comprueba que no ha cambiado. Nunca se bloquea una fila de un grupo anterior. Si aun así PostgreSQL detecta un interbloqueo, la transacción se revierte entera y se reintenta.
 
 **Por qué el paso 9 va dentro.** El dinero y la clave se confirman juntos. Si la conexión se corta justo después, el cliente puede ver un 5xx, pero la clave ya está consumida y el reintento devuelve el resultado en vez de repetir la operación.
 

@@ -43,6 +43,12 @@
 39. Con una reclamación abierta, un master no puede pedir reembolsos ni cobros de comisión, pero sigue operando. Se cobra por compensación desde su saldo, su comisión recogida o sus fondos por devolver, o se declara incobrable; siempre con dos personas. Cierra P25 (Pedro, 2026-12-19).
 40. La compensación puede tomar también el saldo y la comisión por recoger de los puntos de venta de ese master. Mientras haya una reclamación abierta, sus recargas a puntos tienen un tope diario de 500.000 XAF, provisional y configurable con dos personas (Pedro, 2026-12-19).
 41. Contra el master de la empresa no se crean reclamaciones, ni hay bloqueo ni tope: lo que falte en una incidencia de sus agencias es una pérdida de Send. Cierra P26 (Pedro, 2026-12-19).
+42. Durante la espera de un punto de venta, sus envíos y sus recargas de monedero comparten el tope de 200.000 XAF. Amplía la 29 (Pedro, 2026-12-19).
+43. Se admiten incidencias sobre envíos pagados, durante 30 días desde el pago. Responden la agencia que pagó, su master y, si no alcanza o es el de la empresa, Send, con las reglas de reclamación. Alertas si origen y pago son de la misma red, y con 2 o más incidencias de cobro en 30 días en una agencia. La incidencia muestra el documento registrado al pagar. Amplía la 36 (Pedro, 2026-12-19).
+44. El número de operación bancaria es único entre todas las entradas, y entre todas las salidas (Pedro, 2026-12-19).
+45. El bloqueo de reembolsos y el tope de recargas de un master empiezan al abrirse una incidencia sin cubrir, no solo con la reclamación. Amplía la 39 y la 40 (Pedro, 2026-12-19).
+46. Si la única agencia operativa de la empresa es la reclamada en una incidencia, entrega otra agencia operativa de otra red, con dos personas. El piloto exige al menos dos agencias propias (Pedro, 2026-12-19).
+47. La espera de 24 horas de un master no afecta al reembolso que la central pide en su liquidación (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.

@@ -7,7 +7,7 @@
 Saldo del cliente: recargar, enviar, retirar y anular.
 
 ## Haz
-1. Tabla `producto` y comprobación en cada operación. `monedero` apagado por defecto en producción.
+1. Producto `monedero`, en la tabla `producto` de la fase 07, comprobado en cada operación. `monedero` apagado por defecto en producción.
 2. Recarga con caducidad de 24 horas, verificación del documento en la primera y límite de saldo comprobado **al confirmar**.
 3. Retiro con reserva. Envío desde la app con PIN y tarifa de app.
 4. Pago en agencia de envíos de la app, con el reparto correspondiente.
@@ -23,6 +23,7 @@ Saldo del cliente: recargar, enviar, retirar y anular.
 - Recarga caducada. Anular mientras la agencia paga.
 - Recarga y retiro con comisión configurada distinta de 0: la parte del agente sale de la comisión.
 - Durante la espera, ni enviar ni retirar, tampoco pagar un retiro pedido antes. Anular sí.
+- Durante la espera de un punto de venta, 20 envíos y recargas mezclados a la vez no superan juntos el tope. Pagar retiros sigue funcionando.
 - Un cliente no puede ver ni anular lo de otro.
 
 ## Contrato

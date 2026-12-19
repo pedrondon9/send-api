@@ -18,7 +18,7 @@ Un duplicado de la SIM permite recuperar la contraseña y pasar el segundo facto
 - El PIN no se puede cambiar sin el actual. Solo lo desbloquea otra persona, salvo el del cliente.
 - Tras recuperar la contraseña, desbloquear el PIN o cambiar el teléfono, las salidas de dinero esperan 24 horas y se avisa por SMS. Reglas en `docs/02-reglas-de-negocio.md`.
 
-**Riesgo que queda.** El aviso llega al mismo número, que quizá ya controla otro. Un punto de venta puede perder hasta el tope de envíos de la espera. Al cliente solo lo protege la espera, porque él mismo recupera su PIN con SMS.
+**Riesgo que queda.** El aviso llega al mismo número, que quizá ya controla otro. Un punto de venta puede perder hasta el tope de la espera, que suma envíos y recargas de monedero. Al cliente solo lo protege la espera, porque él mismo recupera su PIN con SMS.
 
 ## Intentos fallidos
 Valores iniciales, configurables. Los límites se aplican en este orden:
@@ -111,7 +111,7 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 ## Códigos
 - Aleatorios con el generador criptográfico. Nunca `Math.random`.
 - Verificación por SMS: 6 cifras, 5 minutos, 5 intentos, un solo uso, ligados a propósito y teléfono.
-- Códigos al remitente, para anular o recibir una devolución: las mismas reglas, ligados a la operación y a la agencia.
+- Códigos al remitente, para anular, y a quien recibe una devolución: las mismas reglas, ligados a la operación y a la agencia.
 - Código de cobro: 10 cifras. Se guarda su HMAC para buscar y el valor cifrado para que quien envía pueda volver a verlo.
 - Intentos de cobro limitados por agencia, por usuario y por código. Cada fallo se audita.
 
@@ -120,6 +120,15 @@ El agente conoce el código de cobro, porque lo imprime. Por eso solo vale para 
 
 **Riesgo que queda.** Dentro de ese tope, un agente que espere un minuto puede anular o entregar sin el remitente. No puede escribir como teléfono del remitente el de acceso de nadie de Send, pero sí otro número suyo o de un conocido. Se detecta con la alerta por teléfono repetido, el informe, la alerta por anulaciones sin SMS, el comprobante que falta y la reclamación del remitente. La pérdida la cubren la agencia y su master, y Send solo si no alcanza.
 
+## Cobro por quien no es el destinatario
+La agencia de origen conoce el código de cobro y el importe. Con otra agencia de la ciudad de cobro podría marcar el envío como pagado sin entregarlo. Se limita así:
+- La agencia que creó el envío no puede pagarlo, y el pago registra un documento.
+- Alerta si ambas son de la misma red, y si una agencia acumula 2 o más incidencias de cobro en 30 días.
+- El destinatario puede reclamar durante 30 días. Responden la agencia que pagó, su master y, si no alcanza, Send.
+
+**Riesgo que queda.** El documento registrado al pagar lo escribe el agente y puede ser inventado. Dos agencias de redes distintas de acuerdo no crean la primera alerta. También puede reclamar de mala fe quien sí cobró: por eso decide otra persona, con los documentos a la vista.
+
+## Teléfonos de personal de Send
 `TELEFONO_NO_VALIDO` permite a un agente saber que un número es de alguien de Send, pero no de quién. Solo se responde después de comprobar el PIN, y cada caso se audita.
 
 ## Abuso del registro

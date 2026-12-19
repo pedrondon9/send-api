@@ -9,7 +9,7 @@
 3. Copias cifradas fuera del servidor, WAL, justificantes y un **ensayo real de restauración** en otra máquina, con tiempo medido.
 4. Vigilancia: servicio caído, disco, copias, cola de SMS y libro descuadrado.
 5. Manuales cortos: central, caída, sospecha de fraude y cambio de claves.
-6. Plan de piloto: dos agencias, límites bajos, monedero apagado, conciliación diaria y criterios para parar.
+6. Plan de piloto: al menos dos agencias propias, del master de la empresa, para que una pueda entregar lo que se reclame a la otra, límites bajos, monedero apagado, conciliación diaria y criterios para parar.
 7. Solo si P12 dice que sí: importación en seco de datos antiguos, informe de diferencias y saldos iniciales con su asiento.
 
 ## Pruebas obligatorias

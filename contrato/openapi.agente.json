@@ -1164,7 +1164,7 @@
   "/agencia/envios": {
    "post": {
     "operationId": "crearEnvioAgencia",
-    "summary": "Envío en efectivo. Durante una espera, hasta el tope de Yo.espera. TELEFONO_NO_VALIDO si el teléfono del remitente no se admite: hay que usar otro suyo",
+    "summary": "Envío en efectivo. Durante una espera, hasta el tope de Yo.espera, que comparte con las recargas de monedero. TELEFONO_NO_VALIDO si el teléfono del remitente no se admite: hay que usar otro suyo",
     "tags": [
      "agencia"
     ],
@@ -1501,7 +1501,7 @@
   "/agencia/monedero/{ref}/confirmar": {
    "post": {
     "operationId": "confirmarOperacionMonedero",
-    "summary": "Confirma la recarga o el retiro. SALIDA_EN_ESPERA en un retiro, si el cliente está en espera",
+    "summary": "Confirma la recarga o el retiro. SALIDA_EN_ESPERA en un retiro, si el cliente está en espera, y en una recarga, si el punto de venta está en espera y supera el tope de Yo.espera, que comparte con los envíos",
     "tags": [
      "agencia"
     ],
@@ -1993,7 +1993,7 @@
   "/agencia/devoluciones": {
    "get": {
     "operationId": "listarDevoluciones",
-    "summary": "Efectivo por entregar a remitentes, de envíos propios o asignados por la central",
+    "summary": "Efectivo por entregar a remitentes, o a destinatarios tras la incidencia de un cobro, de envíos propios o asignados por la central",
     "tags": [
      "agencia"
     ],
@@ -2034,7 +2034,7 @@
   "/agencia/devoluciones/{id}/confirmar": {
    "post": {
     "operationId": "confirmarDevolucion",
-    "summary": "Efectivo entregado al remitente. El importe pasa al saldo de esta agencia y sale de su caja. Avisa por SMS al remitente",
+    "summary": "Efectivo entregado a quien indica beneficiario. El importe pasa al saldo de esta agencia y sale de su caja. Le avisa por SMS",
     "tags": [
      "agencia"
     ],
@@ -2089,7 +2089,7 @@
         "properties": {
          "documento": {
           "$ref": "#/components/schemas/DocumentoEntrada",
-          "description": "Del remitente. Debe coincidir con el del envío"
+          "description": "De quien recibe el dinero. Si es el remitente, debe coincidir con el del envío. Si es el destinatario, se registra y el agente comprueba su nombre"
          },
          "prueba": {
           "$ref": "#/components/schemas/PruebaEntrega"
@@ -2301,7 +2301,7 @@
   "/agencia/devoluciones/{id}/codigo": {
    "post": {
     "operationId": "pedirCodigoDevolucion",
-    "summary": "Envía al teléfono del remitente el código SMS para recibir su dinero. Es siempre el primer paso",
+    "summary": "Envía al teléfono de quien recibe el dinero, remitente o destinatario según beneficiario, el código SMS para recibir su dinero. Es siempre el primer paso",
     "tags": [
      "agencia"
     ],
@@ -3320,7 +3320,8 @@
      "persona": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 120
+      "maxLength": 120,
+      "description": "A quién se entrega"
      },
      "importe": {
       "$ref": "#/components/schemas/Xaf",
@@ -3348,6 +3349,14 @@
      "autorizada": {
       "type": "boolean",
       "description": "La central permite entregarla sin código SMS por encima del tope"
+     },
+     "beneficiario": {
+      "type": "string",
+      "enum": [
+       "remitente",
+       "destinatario"
+      ],
+      "description": "A quién se entrega. destinatario: solo si viene de la incidencia de un cobro"
      }
     },
     "required": [
@@ -3358,7 +3367,8 @@
      "motivo",
      "creada",
      "alternativaDesde",
-     "autorizada"
+     "autorizada",
+     "beneficiario"
     ]
    },
    "TipoMaster": {
@@ -3415,7 +3425,7 @@
         "type": "null"
        }
       ],
-      "description": "Solo en un punto de venta: suma de importes que puede enviar durante la espera. null en los demás: no pueden sacar nada"
+      "description": "Solo en un punto de venta: suma de importes que puede enviar o recargar a monederos durante la espera. null en los demás: no pueden sacar nada"
      },
      "disponible": {
       "anyOf": [
@@ -3426,7 +3436,7 @@
         "type": "null"
        }
       ],
-      "description": "Lo que queda del tope. null si no hay tope"
+      "description": "Lo que queda del tope, para envíos y recargas de monedero juntos. null si no hay tope"
      }
     },
     "required": [
@@ -3507,7 +3517,7 @@
      "importe",
      "telefonoSoporte"
     ],
-    "description": "Para imprimir y que lo firme el remitente"
+    "description": "Para imprimir y que lo firme quien recibe el dinero"
    },
    "PruebaAnulacion": {
     "oneOf": [
@@ -3630,7 +3640,7 @@
         "type": "null"
        }
       ],
-      "description": "Solo si se entregó sin código SMS: imprímelo para que lo firme el remitente"
+      "description": "Solo si se entregó sin código SMS: imprímelo para que lo firme quien recibe el dinero"
      }
     },
     "required": [

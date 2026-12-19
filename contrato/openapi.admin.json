@@ -2935,7 +2935,7 @@
   "/admin/reembolsos/{id}/tomar": {
    "post": {
     "operationId": "tomarReembolso",
-    "summary": "Lo pasa a en_proceso, antes de transferir, y devuelve la cuenta de destino completa. Desde entonces el master no puede anularlo. Si confirmacion es pendiente, espera a que otra persona lo confirme. Nunca quien lo pidió. SALIDA_EN_ESPERA antes de tomableDesde o si el master está en espera. Requiere sesión reforzada",
+    "summary": "Lo pasa a en_proceso, antes de transferir, y devuelve la cuenta de destino completa. Desde entonces el master no puede anularlo. Si confirmacion es pendiente, espera a que otra persona lo confirme. Nunca quien lo pidió. SALIDA_EN_ESPERA antes de tomableDesde o si el master está en espera. La espera del master no afecta al reembolso que la central pide en su liquidación. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -3104,7 +3104,8 @@
          "transferencia": {
           "type": "string",
           "minLength": 3,
-          "maxLength": 60
+          "maxLength": 60,
+          "description": "Único entre todas las salidas bancarias. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "aCuentaDestino": {
           "type": "boolean",
@@ -8082,7 +8083,8 @@
          "numeroIngreso": {
           "type": "string",
           "minLength": 3,
-          "maxLength": 60
+          "maxLength": 60,
+          "description": "Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "justificantes": {
           "type": "array",
@@ -8568,7 +8570,7 @@
           "type": "string",
           "minLength": 3,
           "maxLength": 60,
-          "description": "Obligatorio en una aportación de capital"
+          "description": "Obligatorio en una aportación de capital. Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "justificantes": {
           "type": "array",
@@ -8713,7 +8715,8 @@
          "transferencia": {
           "type": "string",
           "minLength": 3,
-          "maxLength": 60
+          "maxLength": 60,
+          "description": "Único entre todas las salidas bancarias. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "justificantes": {
           "type": "array",
@@ -9102,7 +9105,8 @@
          "transferencia": {
           "type": "string",
           "minLength": 3,
-          "maxLength": 60
+          "maxLength": 60,
+          "description": "Único entre todas las salidas bancarias. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "justificantes": {
           "type": "array",
@@ -9906,7 +9910,7 @@
    },
    "post": {
     "operationId": "recargarPuntoRed",
-    "summary": "De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla. LIMITE_SUPERADO si tiene una reclamación abierta y supera el tope diario",
+    "summary": "De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla. LIMITE_SUPERADO si tiene una reclamación abierta, o una incidencia abierta sin cubrir, y supera el tope diario",
     "tags": [
      "master"
     ],
@@ -10864,7 +10868,8 @@
          "numeroIngreso": {
           "type": "string",
           "minLength": 3,
-          "maxLength": 60
+          "maxLength": 60,
+          "description": "Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "justificantes": {
           "type": "array",
@@ -11068,7 +11073,7 @@
    },
    "post": {
     "operationId": "pedirReembolso",
-    "summary": "Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación",
+    "summary": "Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir",
     "tags": [
      "master"
     ],
@@ -11885,7 +11890,7 @@
   "/admin/masters/{id}/liquidacion/reembolsar": {
    "post": {
     "operationId": "pedirReembolsoLiquidacion",
-    "summary": "Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación. Requiere sesión reforzada",
+    "summary": "Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -12559,7 +12564,7 @@
   "/admin/devoluciones": {
    "get": {
     "operationId": "listarDevolucionesAdmin",
-    "summary": "Efectivo que las agencias deben entregar a remitentes",
+    "summary": "Efectivo que las agencias deben entregar a remitentes, o a destinatarios tras la incidencia de un cobro",
     "tags": [
      "admin"
     ],
@@ -12956,7 +12961,7 @@
   "/admin/incidencias": {
    "get": {
     "operationId": "listarIncidencias",
-    "summary": "Reclamaciones de remitentes que no recibieron su dinero",
+    "summary": "Reclamaciones de remitentes o destinatarios que no recibieron su dinero",
     "tags": [
      "admin"
     ],
@@ -13052,7 +13057,7 @@
    },
    "post": {
     "operationId": "abrirIncidencia",
-    "summary": "Aparta el importe reclamado del saldo de la agencia y, si no alcanza, de la comisión y el saldo de su master. También con el master en liquidación o de baja. Requiere sesión reforzada",
+    "summary": "Sobre una anulación, una entrega o un envío ya pagado, en los 30 días siguientes. Aparta el importe reclamado del saldo de la agencia y, si no alcanza, de la comisión y el saldo de su master. También con el master en liquidación o de baja. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -13098,11 +13103,12 @@
         "additionalProperties": false,
         "properties": {
          "referencia": {
-          "$ref": "#/components/schemas/Referencia"
+          "$ref": "#/components/schemas/Referencia",
+          "description": "Si el envío está pagado y no se envía devolucion, la incidencia es de su cobro"
          },
          "devolucion": {
           "$ref": "#/components/schemas/Id",
-          "description": "Obligatorio si la reclamación es de una entrega"
+          "description": "Obligatorio si la reclamación es de una entrega. La incidencia es por el importe de esa devolución"
          },
          "motivo": {
           "type": "string",
@@ -13129,7 +13135,7 @@
   "/admin/incidencias/{id}/resolver": {
    "post": {
     "operationId": "resolverIncidencia",
-    "summary": "A favor del remitente: crea una devolución en otra agencia por todo el importe. Si lo apartado no alcanza, Send adelanta el resto, con alerta y una reclamación contra el master, salvo el de la empresa. Ni quien la abrió ni alguien con relación reciente. Requiere sesión reforzada",
+    "summary": "A favor de quien reclama (el remitente o, en un cobro, el destinatario): crea una devolución en otra agencia por todo el importe reclamado. Si lo apartado no alcanza, Send adelanta el resto, con alerta y una reclamación contra el master, salvo el de la empresa. Ni quien la abrió ni alguien con relación reciente. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -13184,7 +13190,7 @@
         "properties": {
          "agenciaDevolucion": {
           "$ref": "#/components/schemas/Id",
-          "description": "Del master de la empresa, operativa y distinta de la reclamada"
+          "description": "Operativa y distinta de la reclamada. Del master de la empresa, salvo que la reclamada sea su única agencia operativa: entonces, de cualquier otra red. Si no, VALIDACION"
          },
          "resolucion": {
           "type": "string",
@@ -13439,7 +13445,8 @@
          "numero": {
           "type": "string",
           "minLength": 3,
-          "maxLength": 60
+          "maxLength": 60,
+          "description": "Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "fechaValor": {
           "type": "string",
@@ -14131,7 +14138,7 @@
    },
    "post": {
     "operationId": "pedirSalidaFondos",
-    "summary": "Pide transferir todo el saldo de un master a su cuenta bancaria nueva, y lo aparta. Siempre la confirma otra persona. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación. Requiere sesión reforzada",
+    "summary": "Pide transferir todo el saldo de un master a su cuenta bancaria nueva, y lo aparta. Siempre la confirma otra persona. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -14318,7 +14325,8 @@
          "transferencia": {
           "type": "string",
           "minLength": 3,
-          "maxLength": 60
+          "maxLength": 60,
+          "description": "Único entre todas las salidas bancarias. Si se repite, VALIDACION con detalle.motivo numero_repetido"
          },
          "justificantes": {
           "type": "array",
@@ -15472,8 +15480,11 @@
        "devolucion_sin_codigo",
        "transferencia_devuelta",
        "incidencia_sin_saldo",
-       "telefono_repetido"
-      ]
+       "telefono_repetido",
+       "pago_misma_red",
+       "incidencias_cobro_repetidas"
+      ],
+      "description": "pago_misma_red: la agencia de origen y la que pagó son del mismo master. incidencias_cobro_repetidas: una agencia acumula 2 o más incidencias de cobro en 30 días"
      },
      "gravedad": {
       "type": "string",
@@ -17888,7 +17899,7 @@
       "type": "string",
       "minLength": 3,
       "maxLength": 60,
-      "description": "De ingreso o de transferencia"
+      "description": "De ingreso o de transferencia. Único dentro de su sentido, entrada o salida"
      },
      "master": {
       "anyOf": [
@@ -18050,7 +18061,7 @@
       ],
       "minLength": 3,
       "maxLength": 60,
-      "description": "Único entre recargas y aportaciones sin rechazar ni anular. null si es de tesorería"
+      "description": "Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido. null si es de tesorería"
      },
      "operacionBancaria": {
       "anyOf": [
@@ -18447,7 +18458,11 @@
         "type": "null"
        }
       ],
-      "description": "Lo que aún puede recargar hoy a sus puntos de venta con una reclamación abierta. null si no tiene ninguna"
+      "description": "Lo que aún puede recargar hoy a sus puntos de venta con una reclamación abierta o una incidencia abierta sin cubrir. null si no tiene ninguna"
+     },
+     "incidenciasSinCubrir": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Lo que falta por apartar en sus incidencias abiertas. Si no es 0, tiene el mismo bloqueo de reembolsos y el mismo tope de recargas que con una reclamación. 0 en el master de la empresa"
      }
     },
     "required": [
@@ -18465,7 +18480,8 @@
      "recargasPorAceptar",
      "alertas",
      "reclamacionPendiente",
-     "recargasDisponiblesHoy"
+     "recargasDisponiblesHoy",
+     "incidenciasSinCubrir"
     ]
    },
    "OperacionRed": {
@@ -18964,7 +18980,7 @@
      },
      "puedeReembolsar": {
       "type": "boolean",
-      "description": "Todo está concentrado en su saldo, tiene cuenta bancaria y ninguna reclamación abierta"
+      "description": "Todo está concentrado en su saldo, tiene cuenta bancaria, ninguna reclamación abierta y ninguna incidencia sin cubrir"
      },
      "puedeDarDeBaja": {
       "type": "boolean",
@@ -18973,6 +18989,10 @@
      "reclamacionPendiente": {
       "$ref": "#/components/schemas/Xaf",
       "description": "Lo que debe a Send por reclamaciones abiertas. Si no es 0, no se puede pedir el reembolso: antes se compensa o se declara incobrable"
+     },
+     "incidenciasSinCubrir": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Lo que falta por apartar en sus incidencias abiertas. Si no es 0, tiene el mismo bloqueo de reembolsos y el mismo tope de recargas que con una reclamación. 0 en el master de la empresa"
      }
     },
     "required": [
@@ -18985,7 +19005,8 @@
      "salidasSinConciliar",
      "puedeReembolsar",
      "puedeDarDeBaja",
-     "reclamacionPendiente"
+     "reclamacionPendiente",
+     "incidenciasSinCubrir"
     ]
    },
    "Espera": {
@@ -19012,7 +19033,7 @@
         "type": "null"
        }
       ],
-      "description": "Solo en un punto de venta: suma de importes que puede enviar durante la espera. null en los demás: no pueden sacar nada"
+      "description": "Solo en un punto de venta: suma de importes que puede enviar o recargar a monederos durante la espera. null en los demás: no pueden sacar nada"
      },
      "disponible": {
       "anyOf": [
@@ -19023,7 +19044,7 @@
         "type": "null"
        }
       ],
-      "description": "Lo que queda del tope. null si no hay tope"
+      "description": "Lo que queda del tope, para envíos y recargas de monedero juntos. null si no hay tope"
      }
     },
     "required": [
@@ -19200,7 +19221,8 @@
      "remitente": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 120
+      "maxLength": 120,
+      "description": "El del envío. Quién recibe el dinero lo dice beneficiario"
      },
      "importe": {
       "$ref": "#/components/schemas/Xaf",
@@ -19270,6 +19292,14 @@
         "type": "null"
        }
       ]
+     },
+     "beneficiario": {
+      "type": "string",
+      "enum": [
+       "remitente",
+       "destinatario"
+      ],
+      "description": "A quién se entrega. destinatario: solo si viene de la incidencia de un cobro"
      }
     },
     "required": [
@@ -19284,7 +19314,8 @@
      "autorizada",
      "estado",
      "creada",
-     "entregada"
+     "entregada",
+     "beneficiario"
     ]
    },
    "EfectivoDevuelto": {
@@ -19401,7 +19432,7 @@
         "type": "null"
        }
       ],
-      "description": "null si es de una anulación de la propia agencia"
+      "description": "La devolución reclamada. Solo en una de tipo entrega; null en las demás"
      },
      "agencia": {
       "type": "object",
@@ -19419,11 +19450,12 @@
       "required": [
        "id",
        "nombre"
-      ]
+      ],
+      "description": "La reclamada: la que anuló, la que entregó o, en un cobro, la que pagó"
      },
      "importe": {
       "$ref": "#/components/schemas/Xaf",
-      "description": "Lo que el remitente dice que no recibió"
+      "description": "Lo que quien reclama dice que no recibió: el importe del envío o, en una de tipo entrega, el de esa devolución"
      },
      "apartado": {
       "$ref": "#/components/schemas/Xaf",
@@ -19439,8 +19471,10 @@
       "enum": [
        "abierta",
        "a_favor_remitente",
-       "a_favor_agencia"
-      ]
+       "a_favor_agencia",
+       "a_favor_destinatario"
+      ],
+      "description": "a_favor_destinatario: solo en una de tipo cobro"
      },
      "abiertaPor": {
       "type": "string",
@@ -19485,7 +19519,7 @@
         "type": "null"
        }
       ],
-      "description": "La que entrega el dinero al remitente, si se resolvió a su favor"
+      "description": "La que entrega el dinero al remitente, o al destinatario en un cobro, si se resolvió a su favor"
      },
      "pagos": {
       "type": "object",
@@ -19505,7 +19539,7 @@
        },
        "send": {
         "$ref": "#/components/schemas/Xaf",
-        "description": "Adelantado por Send al resolverla a favor del remitente. 0 hasta entonces"
+        "description": "Adelantado por Send al resolverla a favor de quien reclama. 0 hasta entonces"
        }
       },
       "required": [
@@ -19526,6 +19560,56 @@
        }
       ],
       "description": "Reclamación contra el master por lo que adelantó Send. null si no adelantó nada, o si el master es el de la empresa: entonces pagos.send es una pérdida"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "anulacion",
+       "entrega",
+       "cobro"
+      ],
+      "description": "anulacion: el remitente no recibió el efectivo al anular la agencia. entrega: no se entregó una devolución. cobro: el envío figura pagado y el destinatario dice que no lo cobró"
+     },
+     "documentoPago": {
+      "anyOf": [
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "tipo": {
+          "type": "string",
+          "enum": [
+           "dip",
+           "pasaporte",
+           "residencia"
+          ]
+         },
+         "ultimos4": {
+          "type": "string",
+          "maxLength": 4
+         }
+        },
+        "required": [
+         "tipo",
+         "ultimos4"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "El que registró la agencia al pagar, para compararlo con el de quien reclama. null si no es de un cobro"
+     },
+     "pagadaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Cuándo se pagó el envío. null si no es de un cobro"
      }
     },
     "required": [
@@ -19544,7 +19628,10 @@
      "resolucion",
      "nuevaDevolucion",
      "pagos",
-     "reclamacion"
+     "reclamacion",
+     "tipo",
+     "documentoPago",
+     "pagadaEn"
     ]
    },
    "TransferenciaDevuelta": {

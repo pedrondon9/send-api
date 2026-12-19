@@ -30,6 +30,8 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 - La baja con una salida sin conciliar se rechaza. Transferencia devuelta antes y después de conciliar, y dos veces a la vez: un asiento.
 - Transferencia devuelta con el master de baja: sigue de baja y la alerta no se puede cerrar. La salida exige una cuenta nueva del mismo titular y otra persona. Dos salidas a la vez: una. Si el banco la devuelve, el dinero vuelve a `fondos_por_devolver`.
 - Con una reclamación abierta: pedir un reembolso o un cobro de comisión, reembolsar en la liquidación y sacar fondos por devolver dan `RECLAMACION_ABIERTA`. Recargar puntos, recoger comisión y operar siguen funcionando. Al cerrarse, vuelve a poder pedir.
+- Incidencia sin cubrir: desde que se abre, el master recibe `RECLAMACION_ABIERTA` y el tope de recargas, también si pide el reembolso a la vez. Cubierta del todo, no. Al resolverla a favor de la agencia, terminan.
+- El mismo número bancario en dos entradas o en dos salidas de tipos distintos, también a la vez: una se rechaza. Entre una entrada y una salida, se admite. Tras rechazar una entrada, se puede usar otra vez.
 - Compensar desde cada origen, en varias veces, por más de lo pendiente y sin saldo al confirmar. Dos confirmaciones a la vez: un asiento. Quien la pidió no la confirma. El SMS sale una vez.
 - Compensar desde un punto de venta: avisa por SMS a los dos, no cambia su caja, y con un punto de otra red se rechaza.
 - Tope de recargas a puntos: 20 recargas creadas o aceptadas a la vez no lo superan, tampoco las creadas antes de la reclamación. Se reinicia a medianoche de `Africa/Malabo` y desaparece al cerrarla. Un superadmin solo no lo cambia.
@@ -37,7 +39,7 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 - Compensar y declarar incobrable a la vez: una sola petición pendiente. Incobrable no crea asiento, y el informe cuadra: importe = compensado + pendiente + pérdida.
 - Diez reembolsos pequeños que juntos alcanzan el tope: el que lo alcanza necesita a otra persona, también si se toman a la vez. Saldo y comisión suman juntos.
 - Un superadmin solo no cambia un parámetro protegido, ni mezclándolo con otros.
-- Durante la espera de un master: ni pide ni se le toma un reembolso, y sus recargas a puntos de venta no se aceptan.
+- Durante la espera de un master: ni pide ni se le toma un reembolso, y sus recargas a puntos de venta no se aceptan. El reembolso que la central pide en su liquidación sí se toma.
 - Verificar, aceptar y anular a la vez una recarga: un solo resultado. Quien la registró no puede verificarla.
 - Dos retiradas de ganancias a la vez que juntas superan el saldo: una se rechaza.
 - Archivos: extensión falsa, imagen con ubicación, imagen gigante, PDF con JavaScript, más de 10 MB, sexto archivo, archivo repetido y descarga desde otra red.

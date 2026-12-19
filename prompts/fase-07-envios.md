@@ -8,7 +8,7 @@ Crear, buscar, pagar, consultar y anular envíos en agencia, con la caja del age
 
 ## Haz
 1. Carga de la tarifa inicial desde `config/comisiones-iniciales.json` como versión vigente.
-2. Tablas `operacion`, `operacion_codigo`, `anulacion`, `devolucion_efectivo`, `devolucion_asignacion`, `devolucion_comision`, `incidencia`, `reclamacion_master`, `persona_ocasional`, `documento`, `caja_sesion` y `caja_movimiento`.
+2. Tablas `operacion`, `operacion_codigo`, `anulacion`, `devolucion_efectivo`, `devolucion_asignacion`, `devolucion_comision`, `incidencia`, `reclamacion_master`, `persona_ocasional`, `documento`, `producto`, `caja_sesion` y `caja_movimiento`. Cada operación comprueba que su producto está activo.
 3. Abrir y cerrar caja, con efectivo contado y diferencia.
 4. Crear envío, buscar cobro (permiso de 5 minutos), pagar, consultar por referencia, anular por el agente dentro de plazo con la prueba del remitente, y por la central. Devoluciones de efectivo: asignar, autorizar y entregar. Incidencias e informe de efectivo devuelto.
 5. Resumen y movimientos de la agencia, con su comisión en cada operación.
@@ -22,6 +22,9 @@ Crear, buscar, pagar, consultar y anular envíos en agencia, con la caja del age
 - Anular desde la central no sube el saldo de ninguna agencia. Entregar dos veces a la vez: una. Asignar y entregar a la vez: gana una.
 - Con la agencia de origen no operativa, anular sin asignar otra se rechaza.
 - Incidencia con saldo, con saldo parcial y sin saldo, y con el master en liquidación o de baja: el remitente siempre cobra todo. Lo que pone Send coincide con la reclamación y la alerta; con el master de la empresa hay alerta y pérdida, pero no reclamación. Quien la abrió no la resuelve a favor del remitente.
+- Incidencia de cobro sobre un envío pagado, de agencia y de la app: responden la agencia que pagó y su master, nunca los de origen. El envío sigue `pagada`. A los 31 días del pago, o con una ya abierta, se rechaza. Muestra los últimos 4 del documento y nunca el número completo. Se entrega al destinatario.
+- Pagar un envío de la misma red crea una alerta y no impide el pago. La segunda incidencia de cobro en 30 días en la agencia que pagó crea otra; a los 31 días, no.
+- Incidencia con la única agencia operativa de la empresa reclamada: entrega otra red. Con otra de la empresa operativa, elegir otra red se rechaza.
 - Crear un envío con el teléfono de acceso de un agente, un master o alguien de la central, también de baja o con otro formato del mismo número: `TELEFONO_NO_VALIDO`, con la misma respuesta en todos los casos y sin mover nada.
 - La tercera anulación con el mismo teléfono en 30 días crea una alerta; en otra agencia, o a los 31 días, no.
 - Durante la espera, 20 envíos a la vez no superan el tope. Pagar sigue funcionando.

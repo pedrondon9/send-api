@@ -1,7 +1,7 @@
 # Cambios del contrato
 
 ## 1.0.0-borrador.9
-Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con teléfonos no válidos, incidencias que cubre Send, reclamaciones y fondos por devolver: solo añade rutas, campos de respuesta y valores. Si copiaste el archivo antes, vuelve a copiarlo. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
+Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con teléfonos no válidos, incidencias que cubre Send, reclamaciones y fondos por devolver: solo añade rutas, campos de respuesta y valores. Si copiaste el archivo antes, vuelve a copiarlo: hubo varios contenidos con este mismo número. **El bueno es el que tiene `topeEnvios` descrito como «enviar o recargar a monederos»**, en los tres archivos. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 
 **Qué archivo copiar, sin editarlo**
 
@@ -87,6 +87,15 @@ Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con tel�
 - **Master de baja:** lo que devuelve el banco queda en `/admin/fondos-por-devolver`. Se registra una cuenta bancaria nueva, se pide la salida, otra persona la confirma y quien la pidió la transfiere. `Tesoreria` añade `fondosPorDevolver`. Su alerta no se puede cerrar a mano.
 - Tipo nuevo `devolucion_fondos` en operaciones, banco y aprobaciones; `compensacion_reclamacion` en operaciones y aprobaciones, y `reclamacion_incobrable` en aprobaciones. El filtro de `GET /admin/banco/operaciones` admite `devuelta`.
 - **Masters:** `POST /yo/pin` exige `pinActual`. Durante una espera, pedir un reembolso o recargar un punto de venta responde `SALIDA_EN_ESPERA`.
+
+**Última ampliación (2026-12-19).** Solo añade campos de respuesta, valores y descripciones:
+- **Cliente:** nada que cambiar.
+- **Punto de venta, espera:** las recargas de monedero comparten el tope de `Yo.espera.disponible` con los envíos. `POST /agencia/monedero/{ref}/confirmar` puede responder `SALIDA_EN_ESPERA` también en una recarga.
+- **Punto de venta, devoluciones:** `Devolucion.beneficiario` dice si el dinero es para el `remitente` o el `destinatario`. Muéstralo: el documento y el SMS son los de esa persona.
+- **Administración, incidencias de cobro:** `POST /admin/incidencias` admite un envío pagado. `Incidencia` añade `tipo`, `documentoPago` y `pagadaEn`, y el estado `a_favor_destinatario`. `DevolucionAdmin` añade `beneficiario`.
+- **Administración, alertas nuevas:** `pago_misma_red` e `incidencias_cobro_repetidas`.
+- **Administración, masters:** `ResumenMaster` y `Liquidacion` añaden `incidenciasSinCubrir`. Si no es 0, se aplica lo mismo que con una reclamación: `RECLAMACION_ABIERTA` y el tope de recargas.
+- **Administración, banco:** un número repetido entre entradas, o entre salidas, responde `VALIDACION` con `detalle.motivo = "numero_repetido"`.
 
 | Ruta nueva | Aplicación | Permiso | Clave | Segundo factor |
 |---|---|---|---|---|

@@ -2532,7 +2532,7 @@
         "type": "null"
        }
       ],
-      "description": "Solo en un punto de venta: suma de importes que puede enviar durante la espera. null en los demás: no pueden sacar nada"
+      "description": "Solo en un punto de venta: suma de importes que puede enviar o recargar a monederos durante la espera. null en los demás: no pueden sacar nada"
      },
      "disponible": {
       "anyOf": [
@@ -2543,7 +2543,7 @@
         "type": "null"
        }
       ],
-      "description": "Lo que queda del tope. null si no hay tope"
+      "description": "Lo que queda del tope, para envíos y recargas de monedero juntos. null si no hay tope"
      }
     },
     "required": [

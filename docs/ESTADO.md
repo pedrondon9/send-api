@@ -21,7 +21,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 | 11 Ensayo, despliegue y piloto | Pendiente | | |
 
 ## Contrato
-Último borrador: `1.0.0-borrador.9`, con las decisiones de la revisión de la fase 00. La fase 03 resuelve los asuntos menores de `docs/revision-inicial.md` y publica `1.0.0`.
+Último borrador: `1.0.0-borrador.9`, con las decisiones de la revisión de la fase 00 y las correcciones posteriores (decisiones 42 a 47). La fase 03 resuelve los asuntos menores de `docs/revision-inicial.md` y publica `1.0.0`.
 
 ## Deuda conocida
 - Sin código, ninguna. Hay cinco preguntas abiertas en `docs/revision-inicial.md`. P24 se necesita en la fase 07.
