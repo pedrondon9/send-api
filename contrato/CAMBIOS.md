@@ -1,6 +1,6 @@
 # Cambios del contrato
 
-## 1.0.0-borrador.7
+## 1.0.0-borrador.8
 Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 
 **Qué archivo copiar, sin editarlo**
@@ -28,7 +28,8 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | Agente | `POST /acceso/invitacion/completar` exige `codigo` | Pedir antes el SMS con `POST /acceso/invitacion/codigo` |
 | Agente | `POST /agencia/operaciones/{ref}/recibo-sms` exige `Idempotency-Key` | Enviar la clave |
 | Agente | En `RecargaAgente`, `cancelada` pasa a `anulada` | Cambiar el valor |
-| Administración | `TipoAgente` pasa a `TipoMaster`, sin `financiado` | Regenerar tipos |
+| Administración | `TipoAgente` pasa a `TipoMaster`, sin `financiado`. El tipo no se elige: lo deduce la API | Regenerar tipos y quitarlo de los formularios |
+| Administración | `EstadoCuenta` añade `bloqueada` y `en_liquidacion` | Tratarlos |
 | Administración | `Comisiones.agentes` solo lleva `capital_propio` | Quitar los demás del formulario. El `interno` es siempre 0 % |
 | Administración | Desaparece `POST /admin/agencias`: cada master crea sus puntos de venta | Usar `POST /master/puntos` |
 | Administración | Desaparece `POST /admin/agencias/{id}/recargas` | La central recarga masters en `POST /admin/masters/{id}/recargas`; el master, sus puntos |
@@ -40,7 +41,7 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | Administración | `POST /admin/reembolsos/{id}/aprobar` exige haberlo tomado antes, `aCuentaDestino: true` y `justificantes` | Tomar, transferir, subir el justificante y aprobar |
 | Administración | Un reembolso grande necesita la confirmación de otra persona antes de transferir | Usar `POST /admin/reembolsos/{id}/confirmar` |
 | Administración | `POST /admin/reembolsos/{id}/rechazar` exige `sinTransferencia: true` si está `en_proceso` | Pedir una confirmación expresa |
-| Administración | `POST /admin/operaciones/{ref}/anular` devuelve solo el importe, y rechaza recargas, reembolsos y movimientos de la central | Para un error de Send, `devolverComision: true` |
+| Administración | `POST /admin/operaciones/{ref}/anular` devuelve solo el importe, y rechaza recargas, reembolsos y movimientos de la central | Para un error de Send, `POST /admin/operaciones/{ref}/devolver-comision`, que confirma otra persona |
 | Administración | `POST /acceso/invitacion/completar` exige `codigo` | Igual que en Agente |
 | Administración | Exigen `Idempotency-Key`: `POST /admin/usuarios`, `POST /admin/agencias/{id}/pin/desbloquear`, `POST /admin/reembolsos/{id}/rechazar`, `POST /admin/tarifas` y `proponer`, `aprobar` y `rechazar` de una tarifa | Enviar la clave |
 | Administración | `POST /admin/usuarios` exige `telefonoAcceso`, y `motivo` si el rol es superadmin. Puede devolver `usuario` e `invitacion` en `null`, con un `nombramiento` pendiente | Añadir los campos y mostrar que espera confirmación |
@@ -49,6 +50,37 @@ Sigue siendo un borrador. **Los masters entran en la versión 1.** Si vienes de 
 | Administración | En `UsuarioCentral`, `segundoFactor` pasa a `segundoFactorActivo`, y `rol` usa `RolCentral` | Cambiar los nombres |
 | Administración | `Invitacion.enlace` puede ser `null`; nuevo `enlaceVisible` | Si es `false`, ofrecer generar otro enlace |
 | Administración | Aprobar una tarifa puede responder `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"` | Explicar que debe hacerlo otra persona |
+
+### Novedades respecto a borrador.7
+**Cliente y punto de venta:** no cambia ninguna ruta, campo ni valor de los que usan; solo descripciones.
+
+**Administración. Rompe si ya usabas borrador.7:**
+- `tipo` desaparece de `MasterEntrada` y de `PATCH /admin/masters/{id}`. Se sigue leyendo en `Master.tipo`.
+- `activo` desaparece de `PATCH /admin/masters/{id}`. La baja tiene su propio proceso y es definitiva.
+- `devolverComision` desaparece de `POST /admin/operaciones/{ref}/anular`. Es una petición aparte que confirma otra persona. Puede responder `SALDO_INSUFICIENTE`: no se anula y queda una alerta.
+- `EstadoCuenta` añade `en_liquidacion`.
+- `POST /admin/reembolsos/{id}/tomar` puede responder `SIN_PERMISO` a quien lo pidió. `ReembolsoAdmin` añade `pedidoPor`.
+- `Aprobacion.tipo` añade `devolucion_comision`, `liquidacion_master` y `baja_master`. Alerta nueva: `devolucion_sin_saldo`.
+
+**Baja de un master:** pedir la liquidación, confirmarla otra persona, concentrar el dinero, reembolsarlo, pedir la baja y confirmarla otra persona. `GET /admin/masters/{id}/liquidacion` dice qué falta, con `puedeReembolsar` y `puedeDarDeBaja`.
+
+| Ruta nueva | Permiso | Clave | Segundo factor |
+|---|---|---|---|
+| `POST /admin/operaciones/{ref}/devolver-comision` | `operaciones.anular` | Sí | Sí |
+| `GET /admin/devoluciones-comision` | `operaciones.anular` | No | No |
+| `POST /admin/devoluciones-comision/{id}/confirmar` | `operaciones.anular` | Sí | Sí |
+| `POST /admin/devoluciones-comision/{id}/rechazar` | `operaciones.anular` | Sí | No |
+| `GET /admin/masters/{id}/liquidacion` | `operaciones.ver` | No | No |
+| `POST /admin/masters/{id}/liquidacion` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/masters/{id}/liquidacion/concentrar` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/masters/{id}/liquidacion/reembolsar` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/masters/{id}/baja` | `masters.gestionar` | Sí | Sí |
+| `GET /admin/bajas-master` | `masters.gestionar` | No | No |
+| `POST /admin/bajas-master/{id}/confirmar` | `masters.gestionar` | Sí | Sí |
+| `POST /admin/bajas-master/{id}/rechazar` | `masters.gestionar` | Sí | No |
+
+## 1.0.0-borrador.7
+Sustituido por `borrador.8`, que incluye la tabla completa respecto a `borrador.1`.
 
 ### Novedades respecto a borrador.6
 

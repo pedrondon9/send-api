@@ -56,9 +56,10 @@ Se resuelven en la fase 03.
 | M25 | El límite de los reembolsos grandes es un parámetro que cambia un solo superadmin. Podría subirlo, tomar un reembolso y aprobarlo solo | Cambiar ese parámetro con dos personas |
 | M26 | Quien confirma una cuenta bancaria ve solo los últimos 4, así que no puede detectar un error en el resto | Que escriba el número completo y deba coincidir |
 | M27 | El formato del número de cuenta es provisional: de 8 a 34 letras y cifras | Confirmarlo con los bancos |
-| M28 | Cambiar el tipo de un master de `interno` a `capital_propio` le da un 35 % de comisión y lo hace una sola persona, mientras que cambiar una tarifa exige dos | Exigir dos personas |
-| M29 | «Devolver comisión» la decide una sola persona. Con un agente cómplice, crear y anular envíos así daría comisión a un master a cargo de Send | Crear una alerta o exigir dos personas |
+| M28 | Resuelto en `borrador.8`: el tipo se deduce y no se edita | — |
+| M29 | Resuelto en `borrador.8`: dos personas, y la parte de quien envía se revierte | — |
 | M30 | Si quien pidió una salida de la central ya confirmada no está disponible, nadie puede transferirla ni rechazarla | Añadir una reasignación, como en los reembolsos |
 | M31 | Una retirada de ganancias, un pago de IVA o una devolución de capital no guardan la cuenta bancaria de destino | Registrar las cuentas de destino de Send con dos personas |
-| M32 | No está definido qué pasa al dar de baja a un master con saldo o comisión | Exigir antes el reembolso, o definir quién lo pide |
+| M32 | Resuelto en `borrador.8`: liquidación y baja definitiva | — |
 | M33 | Anular una recarga de master ya verificada deja en el banco un dinero sin registrar hasta que se registre de nuevo | Crear una alerta, o no permitir anularla ya verificada |
+| M34 | Tras la baja de un master, un envío en agencia de su red que nadie cobra no se puede anular: no hay agencia que entregue el efectivo | Decidir quién devuelve el dinero al cliente, o exigir que no queden envíos pendientes para la baja |

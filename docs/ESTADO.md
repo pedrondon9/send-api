@@ -3,7 +3,7 @@
 Claude Code actualiza este archivo al terminar cada fase.
 
 **Fase en curso:** 00
-**Versión del contrato:** 1.0.0-borrador.7
+**Versión del contrato:** 1.0.0-borrador.8
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 | 11 Ensayo, despliegue y piloto | Pendiente | | |
 
 ## Contrato
-Ronda de borradores cerrada con `1.0.0-borrador.7`, que incorpora los masters. La fase 03 resuelve los asuntos menores de `docs/revision-inicial.md` y publica `1.0.0`.
+Ronda de borradores cerrada con `1.0.0-borrador.8`. La fase 03 resuelve los asuntos menores de `docs/revision-inicial.md` y publica `1.0.0`.
 
 ## Deuda conocida
 Ninguna todavía.

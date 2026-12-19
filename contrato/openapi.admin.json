@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Send API · admin",
-  "version": "1.0.0-borrador.7",
+  "version": "1.0.0-borrador.8",
   "description": "Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.\n\n**Respuesta perdida.** Si una petición con `Idempotency-Key` se queda sin respuesta, reenvía la misma petición con la misma clave. No hay una ruta aparte para consultarlo.\n- Si la primera terminó bien, la API devuelve su resultado con el mismo código HTTP y no la ejecuta otra vez.\n- Si la primera sigue en curso, responde 409 `OPERACION_EN_CURSO` sin esperar. Espera y reenvía con la misma clave.\n- Si la clave ya se consumió o está en curso con un cuerpo distinto, responde 409 `IDEMPOTENCIA_DISTINTA`. El PIN, las contraseñas y los códigos no cuentan como parte del cuerpo.\n\n**Cuándo se consume la clave.** Solo con una respuesta 2xx. Cualquier error la deja libre: corrige el dato, por ejemplo el PIN, y repite con la misma clave. Ante un 5xx o un corte no supongas que falló: reenvía lo mismo con la misma clave, nunca con una nueva.\n\n**Duración.** La clave se recuerda 24 horas. Pasado ese plazo, la misma petición se ejecutaría otra vez: no reenvíes automáticamente y consulta antes si la operación existe.\n\n**Segundo factor.** `SEGUNDO_FACTOR` tampoco consume la clave. Refuerza la sesión y repite la misma petición con la misma clave: se ejecuta una sola vez.\n\n**Enlaces de un solo uso.** Es la única diferencia al repetir: la respuesta trae el mismo recurso, pero con `enlaceVisible: false` y sin el enlace.\n\n**Segundo factor sin configurar.** Una sesión iniciada con un código de recuperación, o de personal que aún no activó su TOTP, solo puede configurarlo o salir. Cualquier otra ruta con sesión responde 403 `SEGUNDO_FACTOR_PENDIENTE`.\n\n**Segunda persona rechazada.** En una acción de dos personas, `SIN_PERMISO` con `detalle.motivo = \"relacion_reciente\"` significa que una de las dos creó, ascendió, restableció o cambió el teléfono de la otra en los últimos 30 días, o que la cuenta de quien confirma tiene menos de 30 días (salvo las creadas con el comando del servidor). Debe confirmarlo otra persona.\n\n**Demasiados intentos.** `DEMASIADOS_INTENTOS` lleva en `detalle.esperaSegundos` cuánto falta para poder repetir.\n\n**Masters.** Usan la app de administración con el rol `master` y las rutas `/master/…`. La API los limita siempre a su red. No usan TOTP: entran con contraseña y SMS, y confirman con su PIN de 6 cifras."
  },
  "servers": [
@@ -1363,7 +1363,7 @@
   "/admin/operaciones/{ref}/anular": {
    "post": {
     "operationId": "anularOperacionAdmin",
-    "summary": "Devuelve solo el importe de un envío, salvo con devolverComision. Recargas, reembolsos y movimientos de la central tienen sus propias rutas: responde ESTADO_NO_VALIDO con detalle.ruta. Requiere sesión reforzada",
+    "summary": "Devuelve solo el importe de un envío. Para devolver también la comisión, /admin/operaciones/{ref}/devolver-comision. Recargas, reembolsos y movimientos de la central tienen sus propias rutas: responde ESTADO_NO_VALIDO con detalle.ruta. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -1420,11 +1420,6 @@
           "type": "string",
           "minLength": 4,
           "maxLength": 300
-         },
-         "devolverComision": {
-          "type": "boolean",
-          "default": false,
-          "description": "Solo en un envío y si el error es de Send. La comisión completa la pone Send"
          }
         },
         "required": [
@@ -2917,7 +2912,7 @@
   "/admin/reembolsos/{id}/tomar": {
    "post": {
     "operationId": "tomarReembolso",
-    "summary": "Lo pasa a en_proceso, antes de transferir, y devuelve la cuenta de destino completa. Desde entonces el master no puede anularlo. Si confirmacion es pendiente, espera a que otra persona lo confirme. Requiere sesión reforzada",
+    "summary": "Lo pasa a en_proceso, antes de transferir, y devuelve la cuenta de destino completa. Desde entonces el master no puede anularlo. Si confirmacion es pendiente, espera a que otra persona lo confirme. Nunca quien lo pidió. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -2963,6 +2958,7 @@
      }
     },
     "x-errores": [
+     "SIN_PERMISO",
      "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR",
      "OPERACION_EN_CURSO"
@@ -6076,7 +6072,10 @@
         "aportacion_capital",
         "devolucion_capital",
         "retirada_ganancias",
-        "pago_iva"
+        "pago_iva",
+        "devolucion_comision",
+        "liquidacion_master",
+        "baja_master"
        ]
       }
      },
@@ -6449,7 +6448,7 @@
    },
    "patch": {
     "operationId": "cambiarMaster",
-    "summary": "Nombre, titular, tipo, límite o estado. El tipo nuevo solo afecta a operaciones nuevas; el del master de la empresa no cambia. Un límite menor que los puntos que ya tiene solo impide crear más. Volver a activar, solo un superadmin. Requiere sesión reforzada",
+    "summary": "Nombre, titular o límite. El tipo no se edita y la baja tiene su propio proceso. Un límite menor que los puntos que ya tiene solo impide crear más. Requiere sesión reforzada",
     "tags": [
      "admin"
     ],
@@ -6509,15 +6508,9 @@
           "minLength": 1,
           "maxLength": 120
          },
-         "tipo": {
-          "$ref": "#/components/schemas/TipoMaster"
-         },
          "limitePuntos": {
           "type": "integer",
           "minimum": 0
-         },
-         "activo": {
-          "type": "boolean"
          },
          "motivo": {
           "type": "string",
@@ -6533,8 +6526,6 @@
      }
     },
     "x-errores": [
-     "SIN_PERMISO",
-     "ESTADO_NO_VALIDO",
      "SEGUNDO_FACTOR"
     ]
    }
@@ -11326,6 +11317,878 @@
      }
     }
    }
+  },
+  "/admin/operaciones/{ref}/devolver-comision": {
+   "post": {
+    "operationId": "pedirDevolucionComision",
+    "summary": "Pide anular un envío pendiente por un error de Send y devolver también la comisión. No cambia nada hasta que otra persona lo confirme; mientras, el envío se puede cobrar. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.anular",
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Referencia"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DevolucionComision"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/devoluciones-comision": {
+   "get": {
+    "operationId": "listarDevolucionComision",
+    "summary": "Anulaciones con devolución de la comisión, para confirmar las pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.anular",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/DevolucionComision"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/devoluciones-comision/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarDevolucionComision",
+    "summary": "Anula el envío y devuelve importe y comisión. SALDO_INSUFICIENTE si el master ya no tiene la parte de quien envía: no se anula y se crea una alerta. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.anular",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DevolucionComision"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/devoluciones-comision/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarDevolucionComision",
+    "summary": "Con motivo. No cambia nada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.anular",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DevolucionComision"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/liquidacion": {
+   "get": {
+    "operationId": "obtenerLiquidacion",
+    "summary": "Qué falta para dar de baja a un master",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "operaciones.ver",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Liquidacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "operationId": "pedirLiquidacion",
+    "summary": "Pide empezar la liquidación de un master. No cambia nada hasta que otra persona lo confirme. ESTADO_NO_VALIDO con el master de la empresa. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BajaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/liquidacion/concentrar": {
+   "post": {
+    "operationId": "concentrarLiquidacion",
+    "summary": "Solo en liquidación. Abona las recargas ya verificadas, retira el saldo de cada punto de venta, recoge las comisiones y lo pasa todo al saldo del master. Se puede repetir. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Liquidacion"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/liquidacion/reembolsar": {
+   "post": {
+    "operationId": "pedirReembolsoLiquidacion",
+    "summary": "Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada. Sigue el proceso normal y no puede tomarlo quien lo pide. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReembolsoAdmin"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SIN_CUENTA_BANCARIA",
+     "SALDO_INSUFICIENTE",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/masters/{id}/baja": {
+   "post": {
+    "operationId": "pedirBajaMaster",
+    "summary": "Pide la baja definitiva de un master en liquidación. ESTADO_NO_VALIDO, con lo que falta en detalle, si queda algo pendiente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BajaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/bajas-master": {
+   "get": {
+    "operationId": "listarBajaMaster",
+    "summary": "Liquidaciones y bajas, para confirmar las pendientes",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "estado",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pendiente",
+        "completado",
+        "rechazado",
+        "caducado"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "elementos": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/BajaMaster"
+           }
+          },
+          "siguiente": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "elementos",
+          "siguiente"
+         ]
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/bajas-master/{id}/confirmar": {
+   "post": {
+    "operationId": "confirmarBajaMaster",
+    "summary": "Empieza la liquidación o da la baja definitiva, que se comprueba de nuevo. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BajaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "x-errores": [
+     "SIN_PERMISO",
+     "ESTADO_NO_VALIDO",
+     "SEGUNDO_FACTOR",
+     "OPERACION_EN_CURSO"
+    ]
+   }
+  },
+  "/admin/bajas-master/{id}/rechazar": {
+   "post": {
+    "operationId": "rechazarBajaMaster",
+    "summary": "Con motivo. No cambia nada",
+    "tags": [
+     "admin"
+    ],
+    "x-permiso": "masters.gestionar",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Id"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Idempotencia"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Correcto",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BajaMaster"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "motivo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "motivo"
+        ]
+       }
+      }
+     }
+    },
+    "x-errores": [
+     "ESTADO_NO_VALIDO",
+     "OPERACION_EN_CURSO"
+    ]
+   }
   }
  },
  "components": {
@@ -11428,9 +12291,10 @@
      "invitada",
      "activa",
      "bloqueada",
+     "en_liquidacion",
      "desactivada"
     ],
-    "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: ver bloqueo.origen; automatico es temporal, no cierra sesiones y no afecta a dispositivos reconocidos; master y central cierran sesiones e impiden entrar sin plazo. desactivada: baja, solo la revierte un superadmin"
+    "description": "invitada: aún no se ha activado, o se restableció su acceso. bloqueada: ver bloqueo.origen; automatico es temporal, no cierra sesiones y no afecta a dispositivos reconocidos; master y central cierran sesiones e impiden entrar sin plazo. en_liquidacion: solo un master; no opera, su red está bloqueada y la central le devuelve su dinero. desactivada: baja; la de un punto de venta o del personal solo la revierte un superadmin, la de un master es definitiva"
    },
    "CuentaBancaria": {
     "type": "object",
@@ -11839,7 +12703,8 @@
        "comando_servidor",
        "no_en_banco",
        "conciliacion_vencida",
-       "justificante_repetido"
+       "justificante_repetido",
+       "devolucion_sin_saldo"
       ]
      },
      "gravedad": {
@@ -12346,6 +13211,15 @@
      "creado": {
       "$ref": "#/components/schemas/FechaHora"
      },
+     "pedidoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Quien lo pidió, si fue la central en una liquidación. null si lo pidió el master"
+     },
      "tomadoPor": {
       "type": [
        "string",
@@ -12441,6 +13315,7 @@
      "enRevision",
      "cuentaDestino",
      "creado",
+     "pedidoPor",
      "tomadoPor",
      "tomadoEn",
      "tomadoPorMi",
@@ -13712,7 +14587,10 @@
        "aportacion_capital",
        "devolucion_capital",
        "retirada_ganancias",
-       "pago_iva"
+       "pago_iva",
+       "devolucion_comision",
+       "liquidacion_master",
+       "baja_master"
       ]
      },
      "objeto": {
@@ -13780,7 +14658,7 @@
      "interno",
      "capital_propio"
     ],
-    "description": "interno: su parte de la comisión es siempre 0 %"
+    "description": "Se deduce, no se edita: el master de la empresa es interno (su parte de la comisión es 0 %) y todos los demás son capital_propio"
    },
    "TipoOperacionCliente": {
     "type": "string",
@@ -13847,7 +14725,7 @@
      },
      "empresa": {
       "type": "boolean",
-      "description": "El master interno de la empresa. Único; lo crea el comando del servidor, no cambia de tipo y es el único que recibe saldo de la tesorería"
+      "description": "El master de la empresa, de tipo interno. Único; lo crea el comando del servidor y es el único que recibe saldo de la tesorería. No se puede dar de baja"
      },
      "limitePuntos": {
       "type": "integer",
@@ -13858,7 +14736,8 @@
       "minimum": 0
      },
      "activo": {
-      "type": "boolean"
+      "type": "boolean",
+      "description": "false en liquidación o de baja"
      },
      "estadoCuenta": {
       "$ref": "#/components/schemas/EstadoCuenta"
@@ -13958,9 +14837,6 @@
      "telefonoAcceso": {
       "$ref": "#/components/schemas/Telefono"
      },
-     "tipo": {
-      "$ref": "#/components/schemas/TipoMaster"
-     },
      "limitePuntos": {
       "type": "integer",
       "minimum": 0
@@ -13970,7 +14846,6 @@
      "nombre",
      "titular",
      "telefonoAcceso",
-     "tipo",
      "limitePuntos"
     ]
    },
@@ -15018,6 +15893,227 @@
      "generada",
      "recogida",
      "porRecoger"
+    ]
+   },
+   "DevolucionComision": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "referencia": {
+      "$ref": "#/components/schemas/Referencia"
+     },
+     "importe": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Importe del envío"
+     },
+     "comision": {
+      "$ref": "#/components/schemas/Xaf",
+      "description": "Comisión que se devolvería"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "completado",
+       "rechazado",
+       "caducado"
+      ]
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarlo. null si no está pendiente"
+     }
+    },
+    "required": [
+     "id",
+     "referencia",
+     "importe",
+     "comision",
+     "motivo",
+     "estado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "rechazadoPor",
+     "motivoRechazo",
+     "caducaEn"
+    ]
+   },
+   "BajaMaster": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "liquidacion",
+       "baja"
+      ],
+      "description": "liquidacion: empieza el proceso. baja: lo cierra"
+     },
+     "master": {
+      "$ref": "#/components/schemas/MasterResumen"
+     },
+     "motivo": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "estado": {
+      "type": "string",
+      "enum": [
+       "pendiente",
+       "completado",
+       "rechazado",
+       "caducado"
+      ]
+     },
+     "solicitadoPor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "solicitadoEn": {
+      "$ref": "#/components/schemas/FechaHora"
+     },
+     "confirmadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "rechazadoPor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "motivoRechazo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 4,
+      "maxLength": 300
+     },
+     "caducaEn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FechaHora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Plazo para confirmarlo. null si no está pendiente"
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "master",
+     "motivo",
+     "estado",
+     "solicitadoPor",
+     "solicitadoEn",
+     "confirmadoPor",
+     "rechazadoPor",
+     "motivoRechazo",
+     "caducaEn"
+    ]
+   },
+   "Liquidacion": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "master": {
+      "$ref": "#/components/schemas/Master"
+     },
+     "enviosPendientes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "De su red, sin cobrar. No impiden la baja y se siguen cobrando en otras agencias"
+     },
+     "recargasPendientes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "De la central al master, sin cerrar"
+     },
+     "reembolsosPendientes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Sin resolver"
+     },
+     "puedeReembolsar": {
+      "type": "boolean",
+      "description": "Todo está concentrado en su saldo y tiene cuenta bancaria"
+     },
+     "puedeDarDeBaja": {
+      "type": "boolean",
+      "description": "Todas sus cuentas y las de su red están a cero, sin recargas ni reembolsos pendientes"
+     }
+    },
+    "required": [
+     "master",
+     "enviosPendientes",
+     "recargasPendientes",
+     "reembolsosPendientes",
+     "puedeReembolsar",
+     "puedeDarDeBaja"
     ]
    }
   }

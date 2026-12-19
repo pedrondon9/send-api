@@ -42,8 +42,8 @@ Se mitiga con la auditoría, que no se puede editar y guarda a ambas personas; c
 
 ## Masters
 - Los permisos `red.…` son solo del rol `master` y no existen para la central. Cada consulta filtra por el master de la sesión, en la base de datos, no solo en la ruta.
-- El teléfono, el tipo, el límite y la cuenta bancaria de un master solo los cambia la central.
-- La tesorería solo recarga al master de la empresa. La marca la pone el comando del servidor y no se puede cambiar: así, cambiar el tipo de un master externo a `interno` no le da acceso a dinero de Send.
+- El teléfono, el límite y la cuenta bancaria de un master solo los cambia la central.
+- La tesorería solo recarga al master de la empresa. La marca la pone el comando del servidor y no se puede cambiar. De ella sale también el tipo, así que ninguna ruta puede convertir a un master en otro.
 - Un master ve la actividad de su red sin datos personales de los clientes.
 
 ## Justificantes bancarios

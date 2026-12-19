@@ -17,8 +17,9 @@ Crear, buscar, pagar, consultar y anular envíos en agencia, con la caja del age
 
 ## Pruebas obligatorias
 - F05, F06, F07, F08, F09, F10, F11, F15, F21 y F23.
-- Anular un envío no devuelve la comisión; con «devolver comisión», sí, a cargo de Send. También con la comisión ya recogida.
-- El tipo del master se fija al crear y al pagar: cambiarlo entre medias no altera lo ya fijado.
+- Anular un envío no devuelve la comisión; con «devolver comisión», sí, entre dos personas. También con la comisión ya recogida. Sin saldo del master no se anula y la alerta queda creada.
+- El tipo del master se guarda en la operación al crear y al pagar.
+- Pagar un envío y confirmar a la vez su devolución con comisión: gana una.
 - Pagar y anular a la vez la misma operación: gana una.
 - Ciudad equivocada, misma agencia, caja cerrada, efectivo insuficiente, producto inactivo, y agencia desactivada o master bloqueado a mitad del proceso. Un envío pendiente de una red bloqueada se cobra en otra.
 - Cambiar la tarifa con un envío pendiente: al pagarlo se usa la suya.

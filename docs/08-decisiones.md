@@ -21,11 +21,13 @@
 17. Los reembolsos se pagan solo por transferencia a la única cuenta bancaria registrada del master, que se registra y cambia con dos personas (Pedro, 2026-12-19).
 18. Un reembolso grande necesita otra persona antes de transferirlo. La contable concilia todos a diario (Pedro, 2026-12-19).
 19. **Los masters entran en la versión 1.** Anula P6. Cada punto de venta pertenece a un único master para siempre. Los masters no fijan comisiones (Pedro, 2026-12-19).
-20. Solo hay dos tipos de master: `interno` y `capital_propio`. Desaparece `financiado`. Como nadie recibe saldo adelantado, no hay deudas de masters con Send (Pedro, 2026-12-19).
+20. Solo hay dos tipos de master: `interno` y `capital_propio`. Desaparece `financiado`. El tipo se deduce de la marca del servidor y no se edita: solo el master de la empresa es `interno`. Como nadie recibe saldo adelantado, no hay deudas de masters con Send (Pedro, 2026-12-19).
 21. La comisión de un punto de venta es de su master, que la recoge cuando quiere. Los puntos de venta no la cobran ni piden reembolsos (Pedro, 2026-12-19).
-22. **Al anular un envío, la comisión no se devuelve.** La parte de quien iba a pagar queda para Send. La central puede devolverla entera, a cargo de Send, si el error es suyo. Un retiro anulado devuelve todo. Es lo que hacía el sistema anterior (`cancellTransfer.js`), salvo el destino de la parte de quien paga (Pedro, 2026-12-19).
+22. **Al anular un envío, la comisión no se devuelve.** La parte de quien iba a pagar queda para Send. Si el error es de Send, la central puede devolverla entera, entre dos personas: la parte de quien envía se revierte y el resto lo pone Send. Un retiro anulado devuelve todo. Es lo que hacía el sistema anterior (`cancellTransfer.js`), salvo el destino de la parte de quien paga (Pedro, 2026-12-19).
 23. Las ganancias de Send nunca van a un master: se retiran al banco o se reinvierten en la tesorería central. Esta solo recarga al master de la empresa (Pedro, 2026-12-19).
 24. Toda operación con el banco lleva justificante, guardado en el servidor propio, y la verifica otra persona (Pedro, 2026-12-19).
+25. Un master se da de baja en dos pasos, liquidación y baja definitiva, cada uno con dos personas. La baja exige todas sus cuentas a cero (Pedro, 2026-12-19).
+26. La fase 09 se entrega en dos partes (Pedro, 2026-12-19).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.

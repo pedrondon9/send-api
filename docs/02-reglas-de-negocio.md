@@ -8,9 +8,9 @@
 | Anular operaciones | Sí | Sí | No | No |
 | Registrar, anular y rechazar recargas de masters, y tomar, confirmar, revisar, aprobar o rechazar reembolsos | Sí | No | Sí | No |
 | Reasignar un reembolso en proceso | Sí | No | No | No |
-| Crear y editar masters: tipo, límite, bloqueo, teléfono y cuenta bancaria. Recoger su comisión | Sí | Sí | No | No |
+| Crear y editar masters: límite, bloqueo, teléfono y cuenta bancaria. Recoger su comisión. Liquidarlos y darlos de baja | Sí | Sí | No | No |
 | Puntos de venta: bloquear por encima del master, dar de baja y cambiar su teléfono de acceso | Sí | Sí | No | No |
-| Volver a activar a un master o punto de venta dado de baja | Sí | No | No | No |
+| Volver a activar a un punto de venta dado de baja | Sí | No | No | No |
 | Subir y ver justificantes de las operaciones a las que se tiene acceso | Sí | No | Sí | Sí |
 | Verificar operaciones en el banco | Sí | No | No | Sí |
 | Ver la tesorería | Sí | No | No | Sí |
@@ -36,6 +36,9 @@ Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces
 | Cambiar el teléfono de acceso de un punto de venta | `agencias.gestionar` | `agencias.gestionar` |
 | Cambiar el teléfono de acceso de un master | `masters.gestionar` | `masters.gestionar` |
 | Registrar o cambiar la cuenta bancaria de un master | `masters.gestionar` | `masters.gestionar` |
+| Anular un envío con «devolver comisión» | `operaciones.anular` | `operaciones.anular` |
+| Empezar la liquidación de un master | `masters.gestionar` | `masters.gestionar` |
+| Dar la baja definitiva a un master | `masters.gestionar` | `masters.gestionar` |
 | Transferir un reembolso grande (quien pide es quien lo tomó) | `masters.recargar` | `masters.recargar` |
 | Recarga grande de la tesorería al master de la empresa | `masters.recargar` | `masters.recargar` |
 | Reinvertir o retirar ganancias, y aportar o devolver capital | `ganancias.retirar` | `ganancias.retirar` |
@@ -75,7 +78,8 @@ Vale para masters, puntos de venta y personal de la central.
 | `invitada` | Aún no se ha activado, o se restableció su acceso |
 | `activa` | Uso normal |
 | `bloqueada` | No puede entrar por un tiempo (automático) o hasta que alguien lo quite (manual). Sus datos y su saldo no cambian |
-| `desactivada` | Baja. No entra ni puede operar. Solo la revierte un superadmin |
+| `en_liquidacion` | Solo un master. No entra ni opera, y toda su red queda bloqueada mientras la central le devuelve su dinero |
+| `desactivada` | Baja. No entra ni puede operar. Solo la revierte un superadmin. La de un master es definitiva |
 
 | | Automático | Manual |
 |---|---|---|
@@ -93,7 +97,7 @@ Vale para masters, puntos de venta y personal de la central.
 
 **Red de un master.**
 - Su master y la central pueden bloquear un punto de venta. Son dos bloqueos distintos: cada uno quita el suyo, y con cualquiera de ellos el punto no opera. El master no puede quitar el de la central.
-- **Bloquear a un master a mano detiene toda su red**, sin cambiar el estado propio de cada punto de venta. Al desbloquearlo, cada uno vuelve al suyo. Lo mismo con la baja.
+- **Bloquear a un master a mano detiene toda su red**, sin cambiar el estado propio de cada punto de venta. Al desbloquearlo, cada uno vuelve al suyo. La liquidación y la baja también detienen toda la red, sin vuelta atrás.
 - Una red detenida no entra, no opera y sus sesiones se cierran. Sus envíos pendientes se pueden cobrar en otras agencias.
 
 **Desbloqueo a mano:** a un punto de venta, su master o quien tenga `agencias.gestionar`; a un master, quien tenga `masters.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con motivo y nunca uno mismo. En la central, además, con sesión reforzada. Recuperar la contraseña no quita un bloqueo.
@@ -101,15 +105,15 @@ Vale para masters, puntos de venta y personal de la central.
 El bloqueo del PIN es distinto: solo impide confirmar operaciones y se rige por `docs/06-seguridad.md`.
 
 ## Masters y puntos de venta
-Un **master** tiene nombre, titular, teléfono de acceso, tipo, límite de puntos de venta, estado y una cuenta bancaria. Gestiona su red: no hace envíos ni toca efectivo.
+Un **master** tiene nombre, titular, teléfono de acceso, límite de puntos de venta, estado y una cuenta bancaria. Gestiona su red: no hace envíos ni toca efectivo.
 
-**Tipos:** `interno` y `capital_propio`. El tipo determina su parte de la comisión. La del `interno` es siempre 0 % y no se configura.
+**Tipos:** `interno` y `capital_propio`. **El tipo no se elige ni se edita:** se deduce de la marca del servidor. El master de la empresa es siempre `interno`; todos los demás, siempre `capital_propio`. El tipo determina su parte de la comisión. La del `interno` es siempre 0 % y no se configura.
 
 - Cada master crea sus puntos de venta, hasta su límite, con invitación y código SMS.
 - **Todo punto de venta pertenece a un único master desde que se crea y nunca cambia.** No hay ruta ni operación para hacerlo, y la base de datos lo impide.
 - Un punto de venta no tiene tipo propio: es el de su master.
-- El tipo se fija en la operación, con la versión de tarifa: el de quien envía, al crearla; el de quien paga, al pagarla. Cambiar el tipo de un master solo afecta a operaciones nuevas.
-- **Master de la empresa.** Hay uno, de tipo `interno`, creado por el comando del servidor. De él cuelgan las agencias propias. Lo gestiona la central y funciona como los demás, salvo que no cambia de tipo y es el único que recibe saldo de la tesorería.
+- El tipo se fija en la operación, con la versión de tarifa: el de quien envía, al crearla; el de quien paga, al pagarla.
+- **Master de la empresa.** Hay uno, de tipo `interno`, creado por el comando del servidor. De él cuelgan las agencias propias. Lo gestiona la central y funciona como los demás, salvo que es el único que recibe saldo de la tesorería y no se puede dar de baja.
 - Nadie recibe saldo adelantado: no hay deudas de masters con Send.
 
 **Dinero del master**
@@ -123,6 +127,20 @@ Un **master** tiene nombre, titular, teléfono de acceso, tipo, límite de punto
 | Cobrar comisión o pedir reembolso de saldo | Comisión o saldo | Su banco | Con el proceso de reembolso |
 
 Pasar saldo entre puntos de venta se hace a través del master. Toda acción con dinero lleva su PIN de 6 cifras e `Idempotency-Key`.
+
+### Baja de un master
+```
+activa o bloqueada ──> en_liquidacion ──> desactivada (definitiva)
+```
+
+1. **Empezar.** Dos personas, con motivo y sesión reforzada. El master deja de entrar y de operar, y toda su red queda bloqueada. Se anulan sus recargas a puntos de venta sin aceptar, que no habían movido dinero. Sus envíos pendientes se siguen cobrando en otras agencias.
+2. **Concentrar.** La central, con motivo, lleva todo al saldo del master: abona las recargas bancarias ya verificadas, que él ya no puede aceptar; retira el saldo de cada punto de venta; recoge las comisiones, y pasa la comisión del master a su saldo. Se puede repetir si después entra algo más.
+3. **Devolver.** La central pide el reembolso de todo el saldo a su cuenta bancaria registrada. Sigue el proceso normal, con justificante y verificación bancaria, y no lo puede tomar quien lo pidió. Sin cuenta registrada, antes hay que registrarla.
+4. **Baja definitiva.** Dos personas. Solo con todas sus cuentas y las de sus agencias a cero, y sin recargas ni reembolsos pendientes. Se comprueba al pedirla y otra vez al confirmarla.
+
+- Los envíos pendientes no impiden la baja: su dinero está en `envios_pendientes`, no en el master.
+- Si se anula uno durante la liquidación, el importe vuelve al saldo de su agencia y hay que concentrar otra vez.
+- **Después de la baja, un envío en agencia de esa red solo se puede cobrar, no anular:** su agencia ya no existe para entregar el efectivo (regla provisional; ver M34 en `docs/revision-inicial.md`).
 
 ## Operaciones
 Con clientes: `envio_agencia`, `envio_app`, `recarga_monedero`, `retiro_monedero`.
@@ -191,7 +209,7 @@ Dinero de Send disponible para su propia red. Las ganancias de Send nunca van di
 | Retirada de ganancias | Ganancias de Send | Banco | Salida bancaria. Hasta el saldo de las ganancias |
 | Pago de IVA | IVA por pagar | Banco | Salida bancaria |
 
-**A ningún otro master se le recarga desde la tesorería**, aunque sea `interno`: solo con su propio ingreso bancario.
+**A ningún otro master se le recarga desde la tesorería:** solo con su propio ingreso bancario.
 
 **Salida bancaria**, siempre en este orden, para que el dinero no salga sin estar apartado ni confirmado:
 1. Una persona la pide. El importe queda apartado.
@@ -236,7 +254,7 @@ pendiente ──> en_proceso ──> aprobado
 ```
 
 1. **Pedir.** El importe sale del saldo o de la comisión recogida, según elija, y queda reservado. Si no alcanza, `SALDO_INSUFICIENTE` y no se crea nada.
-2. **Tomar.** Quien va a transferir lo toma **antes** de ir al banco, con sesión reforzada, y recibe la cuenta de destino completa. Solo una persona puede tomarlo. Desde ese momento el master ya no puede anularlo.
+2. **Tomar.** Quien va a transferir, nunca quien lo pidió, lo toma **antes** de ir al banco, con sesión reforzada, y recibe la cuenta de destino completa. Solo una persona puede tomarlo. Desde ese momento el master ya no puede anularlo.
 3. **Confirmar, si es grande.** Si el importe es igual o mayor que el parámetro `reembolso_confirmacion_desde` (provisional: 1.000.000 XAF), otra persona lo confirma **antes** de transferir, con las reglas de dos personas. El límite se fija al tomarlo: cambiar el parámetro después no le afecta. Si no lo ve correcto, no lo confirma y quien lo tomó lo rechaza.
 4. **Aprobar.** Solo quien lo tomó, con el número de la transferencia, su justificante y confirmando que fue a la cuenta de destino. No puede fallar por saldo. Queda pendiente de que otra persona lo concilie.
 5. **Rechazar.** Con motivo; el importe vuelve a su origen. Si está `pendiente`, cualquiera con `masters.recargar`. Si está `en_proceso`, solo quien lo tomó y confirmando expresamente que no transfirió el dinero.
@@ -260,7 +278,10 @@ Aprobar, rechazar, anular y reasignar a la vez: gana la primera que bloquee la o
   - La parte de quien envía ya está ganada desde que se crea el envío y no se toca, aunque el master la haya recogido o cobrado.
   - El IVA se mantiene.
   - La parte de quien iba a pagar, que nunca se ganó, queda para Send.
-- **Excepción.** Si el error es de Send, la central puede anular con «devolver comisión», con motivo y sesión reforzada. La comisión completa la pone Send; no cambia lo que ganó el master ni el IVA.
+- **Excepción: «devolver comisión».** Si el error es de Send, la central puede anular y devolver también la comisión completa. Exige **dos personas**, motivo y sesión reforzada, y aparece en el informe de aprobaciones. Hasta que se confirma no cambia nada, y el envío se puede seguir cobrando.
+  - La parte de quien envía también se revierte. Se toma, en este orden y hasta donde alcance cada una: de la comisión por recoger de ese punto de venta, de la comisión recogida de su master y del saldo de su master.
+  - Si entre las tres no alcanza, la anulación **no se hace**: `SALDO_INSUFICIENTE`, nada cambia y se crea una alerta para revisarla.
+  - Lo que falte hasta la comisión completa lo pone Send. El IVA no se toca.
 - **Un retiro del monedero anulado devuelve todo**, importe y comisión.
 - Las recargas, los reembolsos y los movimientos de la central siguen sus propias reglas, descritas arriba.
 - Cliente: sus propias operaciones. Agente: envíos de su agencia durante 30 minutos. Después, gestor o superadmin con motivo.
@@ -330,4 +351,4 @@ Son configurables. Los topes legales están pendientes de confirmar.
 - Nunca se envían contraseñas ni PIN.
 
 ## Alertas
-Saldo bajo de un punto de venta o de un master, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso o bloqueado por un cambio de cuenta bancaria, uso del comando del servidor, operación que no aparece en el banco, salida sin conciliar en plazo, justificante repetido, y acción de dos personas aprobada o intentada con una relación reciente.
+Saldo bajo de un punto de venta o de un master, envíos sin cobrar desde hace más de 30 días, PIN bloqueados, operaciones en ráfaga, diferencia en un cierre de caja, SMS fallidos, libro descuadrado, código de recuperación usado, cuenta bloqueada por fallos, reembolso con más de 48 horas en proceso o bloqueado por un cambio de cuenta bancaria, uso del comando del servidor, operación que no aparece en el banco, salida sin conciliar en plazo, justificante repetido, devolución de comisión sin saldo, y acción de dos personas aprobada o intentada con una relación reciente.

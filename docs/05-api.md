@@ -39,7 +39,7 @@ El funcionamiento interno está en `docs/03-arquitectura.md`.
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 189 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 201 operaciones. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
@@ -49,12 +49,13 @@ Están en `contrato/openapi.json`, con 189 operaciones. Extensiones propias:
 
 ## Notas
 - **Masters.** Sus rutas empiezan por `/master` y van en la app de administración. El master sale de la sesión; un id de otra red responde `NO_ENCONTRADO`. Entra con teléfono, contraseña y SMS, sin TOTP ni sesión reforzada: confirma con su PIN.
-- Un punto de venta no tiene tipo: se lee en `master.tipo`. `operativa` es `false` si está de baja o bloqueado, o si lo está su master. Un punto de una red detenida recibe `CUENTA_BLOQUEADA`.
+- El tipo de un master no se envía nunca: la API lo deduce. Un punto de venta no tiene tipo: se lee en `master.tipo`. `operativa` es `false` si está de baja o bloqueado, o si lo está su master. Un punto de una red detenida recibe `CUENTA_BLOQUEADA`.
 - `origen` de un bloqueo es `automatico`, `master` o `central`. Si lo puso la central, el master ve `motivo: null` y no puede quitarlo.
 - **Justificantes.** Primero se sube el archivo (`multipart/form-data`) y después se usa su id al registrar la operación. Un archivo no usado en 24 horas se descarta; uno usado no se borra. Registrar sin ninguno responde `VALIDACION`.
 - **Bandeja «Por verificar»:** `admin/banco/operaciones?estado=por_verificar`. `puedeVerificar` indica si le toca a quien pregunta, y `repetidoEn` avisa de un archivo ya usado.
 - `admin/tesoreria/movimientos` y `admin/iva/pagos` siguen el mismo orden: pedir, confirmar, transferir y conciliar. `puedeTransferir` indica cuándo.
-- **Anular un envío no devuelve la comisión.** `devolucion` dice cuánto recibe el cliente, antes y después de anular. `devolverComision` es solo para la central.
+- **Anular un envío no devuelve la comisión.** `devolucion` dice cuánto recibe el cliente, antes y después de anular. Para devolver también la comisión, la central lo pide en `admin/operaciones/{ref}/devolver-comision` y otra persona lo confirma en `admin/devoluciones-comision/{id}/confirmar`.
+- **Baja de un master:** `admin/masters/{id}/liquidacion` (pedir), `admin/bajas-master/{id}/confirmar`, `liquidacion/concentrar`, `liquidacion/reembolsar` y, cuando `puedeDarDeBaja` es `true`, `admin/masters/{id}/baja`, que se confirma en la misma bandeja.
 - `cobros/buscar` devuelve un permiso de pago de 5 minutos, ligado a agencia y usuario. `pagar` lo exige.
 - `comisionVista` es la comisión que vio la persona. Si no coincide con la vigente, responde `ESTADO_NO_VALIDO` con la nueva en `detalle.comision` y no mueve dinero.
 - Las acciones sensibles de administración piden una sesión reforzada en los últimos 5 minutos. Si falta, responden `SEGUNDO_FACTOR` sin consumir la `Idempotency-Key`.

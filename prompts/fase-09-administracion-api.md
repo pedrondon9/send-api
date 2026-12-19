@@ -1,16 +1,19 @@
 # Fase 09 — Administración en la API
 
-**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19 y P20, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
+**Lee:** `docs/02-reglas-de-negocio.md` (Versiones, Masters, Baja de un master, Recarga de un master, Tesorería, Justificantes, Verificación bancaria, Reembolso de un master, Alertas), `docs/06-seguridad.md` (Justificantes), `docs/05-api.md` (Administración), decisiones P5, P18, P19 y P20, fallos F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
 **Depende de:** 08.
 
 ## Objetivo
-Todo lo que la central y los masters necesitan. **Es una fase grande: propón dividirla en dos entregas,** primero banco, recargas y reembolsos, y después tarifas, informes y lo demás.
+Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al terminar la primera, para y espera aprobación.
+- **Entrega A:** puntos 1 y 2, con las tareas nocturnas y alertas que necesitan.
+- **Entrega B:** puntos 3 a 8.
 
 ## Haz
 1. Masters y su red, con las rutas `/master/…`: recargar y retirar saldo, recoger comisión, pasarla a saldo, operaciones, movimientos e informe por punto de venta.
 2. Banco: justificantes en el volumen cifrado, recarga de master (solicitar, registrar, verificar, aceptar y anular), verificación, bandeja e informe de conciliación.
    Reembolsos y cobros de comisión: cuenta bancaria, pedir, tomar, confirmar desde el límite, revisar tras un cambio de cuenta, reasignar, aprobar con justificante, rechazar, anular y conciliar.
-   Tesorería: reinversión, aportación, devolución, retirada de ganancias, pago de IVA y recarga al master de la empresa. Completa en `libro:verificar` los invariantes 6 a 11.
+   Tesorería: reinversión, aportación, devolución, retirada de ganancias, pago de IVA y recarga al master de la empresa. Completa en `libro:verificar` los invariantes 6 a 12.
+   Liquidación y baja de un master: empezar, concentrar, reembolsar y baja definitiva.
 3. Tarifas: borrador, simulación con `dominio`, propuesta, aprobación por otra persona, entrada en vigor programada, rechazo e historial con diferencias.
 4. Productos, parámetros y límites, con auditoría.
 5. Buscador de operaciones con filtros y detalle con asientos.
@@ -20,7 +23,8 @@ Todo lo que la central y los masters necesitan. **Es una fase grande: propón di
 
 ## Pruebas obligatorias
 - F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.
-- Ningún camino lleva dinero de `ingresos_send` o `tesoreria_central` a un master que no sea el de la empresa, tampoco cambiándole el tipo.
+- Ningún camino lleva dinero de `ingresos_send` o `tesoreria_central` a un master que no sea el de la empresa.
+- Baja de un master: con un franco en cualquiera de sus cuentas, una recarga o un reembolso pendiente, se rechaza, también si aparece entre la petición y la confirmación. Concentrar dos veces a la vez mueve el dinero una. Un envío pendiente de su red se cobra en otra agencia.
 - Verificar, aceptar y anular a la vez una recarga: un solo resultado. Quien la registró no puede verificarla.
 - Dos retiradas de ganancias a la vez que juntas superan el saldo: una se rechaza.
 - Archivos: extensión falsa, imagen con ubicación, imagen gigante, PDF con JavaScript, más de 10 MB, sexto archivo, archivo repetido y descarga desde otra red.

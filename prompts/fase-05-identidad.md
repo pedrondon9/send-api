@@ -33,6 +33,7 @@ Acceso del personal de la central, de los masters y de los agentes, con permisos
 - Durante el bloqueo, la contraseña correcta, la incorrecta y una cuenta inexistente dan la misma respuesta.
 - F28. Un master recibe 404 en cada recurso de otra red y 403 en cada ruta de la central, recorriendo todas las rutas.
 - Bloquear y desbloquear un master devuelve a cada punto de venta su estado anterior. El master no quita un bloqueo de la central.
+- Un master en liquidación no entra, ni su red. No se puede reactivar.
 - Dos altas a la vez con un solo hueco en el límite: entra una.
 - El bloqueo manual no caduca y cierra las sesiones. Nadie se desbloquea a sí mismo.
 - Fijación de sesión, petición con `Origin` ajeno y cookie manipulada.
