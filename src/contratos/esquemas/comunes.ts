@@ -342,10 +342,10 @@ export const Invitacion = z.strictObject({
   enlaceVisible: z.boolean().meta({
     description: 'false al repetir la petición con la misma clave: el enlace ya se mostró',
   }),
-  enlace: z
-    .url()
-    .nullable()
-    .meta({ description: 'Un solo uso. Se muestra una vez; null si enlaceVisible es false' }),
+  enlace: z.url().nullable().meta({
+    description:
+      'Un solo uso. Se muestra una vez; null si enlaceVisible es false. Forma: https://<origen>/activar#t=<token>, con el origen de la app de la cuenta: el de administración para la central y los masters, el del punto de venta para los agentes. El token va tras #, así que el navegador no lo envía a ningún servidor: la app lo lee y lo manda como token en acceso/invitacion/codigo y completar',
+  }),
   caduca: FechaHora,
 });
 registrar(Invitacion, 'Invitacion');

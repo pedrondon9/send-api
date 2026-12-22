@@ -1,7 +1,8 @@
 /** Datos del documento publicado. La versión sigue docs/10-contrato-y-repositorios.md. */
 export const VERSION_DEL_CONTRATO = '1.0.0-borrador.9';
 
-export const TITULO_DEL_CONTRATO = 'Send API';
+// Sin el nombre comercial, que es provisional (APP_NAME)
+export const TITULO_DEL_CONTRATO = 'Contrato de la API';
 
 export const DESCRIPCION_DEL_CONTRATO = [
   'Contrato entre la API y sus aplicaciones. Lo publica el repositorio de la API; los demás lo copian sin editarlo.',
