@@ -8,7 +8,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
 | 00 Revisar y preparar el repositorio | Terminada | 2026-12-19 | Cerrada definitivamente por Pedro. Resultado en `docs/revision-inicial.md`. Solo diseño: aún no hay código ni comandos `pnpm` |
-| 01 Base | Pendiente de revisión | 2026-12-19 | Rama `fase-01`. Arranca, se prueba y se compila, sin negocio |
+| 01 Base | Pendiente de revisión | 2026-12-22 | Rama `fase-01`. Arranca, se prueba y se compila, sin negocio. Corregida la primera revisión |
 | 02 Dinero y comisiones | Pendiente | | |
 | 03 Contrato publicado | Pendiente | | |
 | 04 Libro de movimientos | Pendiente | | |
@@ -25,6 +25,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 
 ## Deuda conocida
 - **Fase 03:** añadir al contrato los códigos de la decisión 60 y decidir el de las respuestas 501.
+- **Fase 04:** `BD_ESPERA_TRANSACCION_MS` más `BD_ESPERA_CONEXION_MS` no puede superar el plazo de 60 s para recuperar una clave de idempotencia abandonada: hoy cada una se valida por separado y juntas pueden pasarlo. La configuración debe rechazar la suma, y el plazo de la clave dejar de ser fijo.
 - **Fase 05:** crear las tablas de `pg-boss` en el paso de migración, y la comprobación de `Origin`.
 - **Fase 11:** la imagen de producción necesita los certificados de CA del sistema si no se indica `BD_CA_ARCHIVO`.
 - **Fase 11:** los contenedores de la API y del trabajador llevan `init: true` (o un init equivalente como PID 1), para que SIGTERM llegue a Node y el trabajador se cierre limpio.
