@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { registrar } from './registro.js';
 
 /** Código de error de la API y su estado HTTP. Tabla en docs/05-api.md. */
 /* eslint-disable propias/importes-sin-number -- son estados HTTP, aunque el código nombre un importe */
@@ -45,6 +46,7 @@ export type CodigoError = keyof typeof ESTADO_HTTP_DE_ERROR;
 export const esquemaCodigoError = z.enum(
   Object.keys(ESTADO_HTTP_DE_ERROR) as [CodigoError, ...CodigoError[]],
 );
+registrar(esquemaCodigoError, 'CodigoError');
 
 export const esquemaError = z.strictObject({
   codigo: esquemaCodigoError,
@@ -52,5 +54,6 @@ export const esquemaError = z.strictObject({
   detalle: z.record(z.string(), z.unknown()),
   peticion: z.string(),
 });
+registrar(esquemaError, 'Error');
 
 export type RespuestaDeError = z.infer<typeof esquemaError>;

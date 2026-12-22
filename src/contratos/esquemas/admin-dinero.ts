@@ -1,0 +1,97 @@
+import { z } from 'zod';
+import { FechaHora, Id, JustificanteCentral, MasterResumen, Xaf, XafConSigno } from './comunes.js';
+import { registrar, fecha } from '../registro.js';
+
+export const Tesoreria = z.strictObject({
+  tesoreriaCentral: Xaf,
+  ingresosSend: XafConSigno,
+  ivaPorPagar: Xaf,
+  salidasReservadas: Xaf.meta({
+    description: 'Retiradas, pagos de IVA y devoluciones pedidas y aún sin transferir',
+  }),
+  fondosPorDevolver: Xaf.meta({
+    description:
+      'Dinero de masters de baja, devuelto por el banco. No es de Send: solo vuelve a su titular o compensa una reclamación contra él',
+  }),
+});
+registrar(Tesoreria, 'Tesoreria');
+
+export const MovimientoCentral = z.strictObject({
+  id: Id,
+  tipo: z.enum([
+    'reinversion',
+    'aportacion_capital',
+    'devolucion_capital',
+    'retirada_ganancias',
+    'pago_iva',
+  ]),
+  importe: Xaf,
+  estado: z
+    .enum([
+      'por_confirmar',
+      'por_verificar',
+      'por_transferir',
+      'completado',
+      'rechazado',
+      'caducado',
+    ])
+    .meta({
+      description:
+        'por_verificar: aportación confirmada, pendiente del banco. por_transferir: salida confirmada, ya se puede transferir. Una salida completada aún debe conciliarse: ver operacionBancaria',
+    }),
+  motivo: z.string().min(4).max(300),
+  numero: z
+    .string()
+    .min(3)
+    .max(60)
+    .nullable()
+    .meta({ description: 'De ingreso o de transferencia' }),
+  solicitadoPor: z.string().min(1).max(120),
+  solicitadoEn: FechaHora,
+  confirmadoPor: z.string().min(1).max(120).nullable(),
+  confirmadoEn: FechaHora.nullable(),
+  puedeTransferir: z
+    .boolean()
+    .meta({ description: 'true si está por_transferir y lo pidió quien pregunta' }),
+  rechazadoPor: z.string().min(1).max(120).nullable(),
+  motivoRechazo: z.string().min(4).max(300).nullable(),
+  operacionBancaria: Id.nullable().meta({
+    description: 'null en una reinversión, o si aún no pasó por el banco',
+  }),
+  caducaEn: FechaHora.nullable().meta({
+    description: 'Plazo para confirmarlo. null si no está por_confirmar',
+  }),
+});
+registrar(MovimientoCentral, 'MovimientoCentral');
+
+export const TransferenciaDevuelta = z.strictObject({
+  id: Id,
+  operacionBancaria: Id.meta({ description: 'La salida que el banco devolvió' }),
+  tipo: z.enum([
+    'reembolso_master',
+    'comision_efectivo',
+    'retirada_ganancias',
+    'pago_iva',
+    'devolucion_capital',
+    'devolucion_fondos',
+  ]),
+  master: MasterResumen.nullable(),
+  importe: Xaf.meta({ description: 'El mismo de la salida' }),
+  numero: z.string().min(3).max(60).meta({ description: 'Del abono en el extracto' }),
+  fechaValor: fecha(),
+  justificantes: z.array(JustificanteCentral),
+  motivo: z.string().min(4).max(300),
+  estado: z.enum(['pendiente', 'completado', 'rechazado', 'caducado']),
+  solicitadoPor: z.string().min(1).max(120),
+  solicitadoEn: FechaHora,
+  confirmadoPor: z.string().min(1).max(120).nullable(),
+  rechazadoPor: z.string().min(1).max(120).nullable(),
+  motivoRechazo: z.string().min(4).max(300).nullable(),
+  caducaEn: FechaHora.nullable().meta({
+    description: 'Plazo para confirmarlo. null si no está pendiente',
+  }),
+  aFondosPorDevolver: z.boolean().meta({
+    description: 'true: el master está de baja y el importe queda apartado en fondos_por_devolver',
+  }),
+});
+registrar(TransferenciaDevuelta, 'TransferenciaDevuelta');

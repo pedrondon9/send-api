@@ -21,7 +21,8 @@
     "prueba:integracion": "pnpm compilar && vitest run --project integracion",
     "base:local": "docker compose up -d --wait",
     "migrar": "pnpm compilar && node --env-file-if-exists=.env dist/migrar.js",
-    "migracion:nueva": "drizzle-kit generate"
+    "migracion:nueva": "drizzle-kit generate",
+    "contrato:exportar": "pnpm compilar && node dist/exportar-contrato.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",

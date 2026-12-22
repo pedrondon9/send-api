@@ -1,0 +1,301 @@
+import { z } from 'zod';
+import { ESTADO_HTTP_DE_ERROR } from './errores.js';
+import { esquemasRegistrados, nombreDe } from './registro.js';
+import type { App, DefinicionDeRuta } from './ruta.js';
+
+/** Un objeto del documento: un esquema JSON, una operación o una respuesta. */
+export interface EsquemaJson {
+  [clave: string]: unknown;
+  $ref?: string;
+  $schema?: unknown;
+  $id?: unknown;
+  type?: unknown;
+  format?: unknown;
+  pattern?: unknown;
+  minimum?: unknown;
+  maximum?: unknown;
+  examples?: unknown;
+  contentMediaType?: unknown;
+  contentEncoding?: unknown;
+  parameters?: unknown;
+  content?: unknown;
+  responses?: unknown;
+  security?: unknown;
+  requestBody?: unknown;
+  default?: unknown;
+}
+
+export interface DocumentoOpenApi {
+  openapi: string;
+  info: { title: string; version: string; description: string };
+  servers: { url: string }[];
+  security: Record<string, never[]>[];
+  paths: Record<string, Record<string, EsquemaJson>>;
+  components: {
+    securitySchemes: Record<string, EsquemaJson>;
+    parameters: Record<string, EsquemaJson>;
+    responses: Record<string, EsquemaJson>;
+    schemas: Record<string, EsquemaJson>;
+  };
+}
+
+export interface OpcionesDeContrato {
+  readonly version: string;
+  readonly titulo: string;
+  readonly descripcion: string;
+  /** Sin ella, el contrato completo. */
+  readonly app?: App;
+}
+
+const PREFIJO_REF = '#/components/schemas/';
+const ID_TEMPORAL = '__operacion__';
+
+/** Errores que no figuran en `x-errores` pero puede dar cualquier ruta de su clase. */
+function estadosDeError(ruta: DefinicionDeRuta): string[] {
+  const estados = new Set<number>((ruta.errores ?? []).map((c) => ESTADO_HTTP_DE_ERROR[c]));
+  if (ruta.permiso !== 'publica') {
+    estados.add(ESTADO_HTTP_DE_ERROR.NO_AUTENTICADO);
+    estados.add(ESTADO_HTTP_DE_ERROR.SIN_PERMISO);
+  }
+  if (ruta.parametros ?? ruta.consulta ?? ruta.cuerpo ?? ruta.archivo ?? ruta.idempotente) {
+    estados.add(ESTADO_HTTP_DE_ERROR.VALIDACION);
+  }
+  estados.add(ESTADO_HTTP_DE_ERROR.DEMASIADOS_INTENTOS);
+  return [...estados].sort((a, b) => a - b).map(String);
+}
+
+const ENTERO_SEGURO = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Ajustes al JSON Schema de Zod, en todo el árbol: los formatos sin el patrón que Zod añade (el
+ * formato ya lo dice), los enteros sin los límites de JavaScript que Zod añade por su cuenta, y los
+ * archivos como `binary`, que es como los describe OpenAPI.
+ */
+function ajustar(valor: unknown): void {
+  if (Array.isArray(valor)) {
+    valor.forEach(ajustar);
+    return;
+  }
+  if (typeof valor !== 'object' || valor === null) return;
+  const esquema = valor as EsquemaJson;
+  if (typeof esquema.format === 'string' && esquema.pattern !== undefined) delete esquema.pattern;
+  if (esquema.type === 'integer') {
+    if (esquema.maximum === ENTERO_SEGURO) delete esquema.maximum;
+    if (esquema.minimum === -ENTERO_SEGURO) delete esquema.minimum;
+  }
+  if (esquema.contentMediaType !== undefined || esquema.contentEncoding !== undefined) {
+    delete esquema.contentMediaType;
+    delete esquema.contentEncoding;
+    esquema.type = 'string';
+    esquema.format = 'binary';
+  }
+  Object.values(esquema).forEach(ajustar);
+}
+
+interface Conversion {
+  readonly componentes: Record<string, EsquemaJson>;
+  readonly operaciones: Map<z.ZodType, EsquemaJson>;
+}
+
+/** Convierte de una vez los esquemas con nombre y los propios de cada operación. */
+function convertir(sueltos: readonly z.ZodType[]): Conversion {
+  const registro = z.registry<{ id: string }>();
+  for (const [nombre, esquema] of esquemasRegistrados()) registro.add(esquema, { id: nombre });
+  const temporales = new Map<string, z.ZodType>();
+  for (const esquema of sueltos) {
+    if (nombreDe(esquema) !== undefined || registro.has(esquema)) continue;
+    const id = `${ID_TEMPORAL}${String(temporales.size)}`;
+    temporales.set(id, esquema);
+    registro.add(esquema, { id });
+  }
+  const { schemas } = z.toJSONSchema(registro, {
+    io: 'input',
+    target: 'draft-2020-12',
+    uri: (id) => `${PREFIJO_REF}${id}`,
+  }) as { schemas: Record<string, EsquemaJson> };
+  ajustar(schemas);
+
+  const componentes: Record<string, EsquemaJson> = {};
+  const operaciones = new Map<z.ZodType, EsquemaJson>();
+  for (const [id, esquema] of Object.entries(schemas)) {
+    delete esquema.$schema;
+    delete esquema.$id;
+    const suelto = temporales.get(id);
+    if (suelto) operaciones.set(suelto, esquema);
+    else componentes[id] = esquema;
+  }
+  for (const [nombre, esquema] of esquemasRegistrados()) {
+    // Zod no pasa los ejemplos de un codec al lado de entrada
+    const ejemplos: unknown = z.globalRegistry.get(esquema)?.['examples'];
+    const convertido = componentes[nombre];
+    if (ejemplos !== undefined && convertido && convertido.examples === undefined) {
+      convertido.examples = ejemplos;
+    }
+    operaciones.set(esquema, { $ref: `${PREFIJO_REF}${nombre}` });
+  }
+  return { componentes, operaciones };
+}
+
+function esquemasDe(ruta: DefinicionDeRuta): z.ZodType[] {
+  const lista: z.ZodType[] = [];
+  if (ruta.parametros)
+    lista.push(...Object.values(ruta.parametros.shape as Record<string, z.ZodType>));
+  if (ruta.consulta) lista.push(...Object.values(ruta.consulta.shape as Record<string, z.ZodType>));
+  if (ruta.cuerpo) lista.push(ruta.cuerpo);
+  if (ruta.archivo) lista.push(ruta.archivo);
+  if (ruta.respuesta.esquema) lista.push(ruta.respuesta.esquema);
+  return lista.map(sinOpcional);
+}
+
+/** Un parámetro opcional se describe con `required: false`, no en su esquema. */
+function sinOpcional(esquema: z.ZodType): z.ZodType {
+  return esquema instanceof z.ZodOptional ? (esquema.unwrap() as z.ZodType) : esquema;
+}
+
+function parametros(
+  objeto: z.ZodObject | undefined,
+  donde: 'path' | 'query',
+  conversion: Conversion,
+): EsquemaJson[] {
+  if (!objeto) return [];
+  return Object.entries(objeto.shape as Record<string, z.ZodType>).map(([nombre, esquema]) => ({
+    name: nombre,
+    in: donde,
+    required: !(esquema instanceof z.ZodOptional),
+    schema: esquemaDe(sinOpcional(esquema), conversion),
+  }));
+}
+
+function esquemaDe(esquema: z.ZodType, conversion: Conversion): EsquemaJson {
+  const convertido = conversion.operaciones.get(esquema);
+  if (!convertido) throw new Error('Esquema sin convertir');
+  return convertido;
+}
+
+function operacion(ruta: DefinicionDeRuta, conversion: Conversion, conApps: boolean): EsquemaJson {
+  const op: EsquemaJson = { operationId: ruta.id, summary: ruta.resumen, tags: [ruta.etiqueta] };
+  // En el archivo de una aplicación, x-apps no dice nada
+  if (conApps) op['x-apps'] = ruta.apps;
+  op['x-permiso'] = ruta.permiso;
+  const lista: EsquemaJson[] = [
+    ...(ruta.idempotente ? [{ $ref: '#/components/parameters/Idempotencia' }] : []),
+    ...parametros(ruta.parametros, 'path', conversion),
+    ...parametros(ruta.consulta, 'query', conversion),
+  ];
+  if (lista.length) op.parameters = lista;
+
+  const contenido: EsquemaJson = {};
+  if (ruta.respuesta.esquema) {
+    contenido['application/json'] = { schema: esquemaDe(ruta.respuesta.esquema, conversion) };
+  }
+  if (ruta.respuesta.csv) contenido['text/csv'] = { schema: { type: 'string' } };
+  for (const tipo of ruta.respuesta.binario ?? []) {
+    contenido[tipo] = { schema: { type: 'string', format: 'binary' } };
+  }
+  const correcta: EsquemaJson = { description: 'Correcto' };
+  if (Object.keys(contenido).length) correcta.content = contenido;
+  const respuestas: EsquemaJson = { [String(ruta.respuesta.estado)]: correcta };
+  for (const estado of estadosDeError(ruta)) {
+    respuestas[estado] = { $ref: '#/components/responses/Error' };
+  }
+  respuestas.default = { $ref: '#/components/responses/Error' };
+  op.responses = respuestas;
+
+  if (ruta.permiso === 'publica') op.security = [];
+  if (ruta.cuerpo) {
+    op.requestBody = {
+      required: true,
+      content: { 'application/json': { schema: esquemaDe(ruta.cuerpo, conversion) } },
+    };
+  }
+  if (ruta.archivo) {
+    op.requestBody = {
+      required: true,
+      content: { 'multipart/form-data': { schema: esquemaDe(ruta.archivo, conversion) } },
+    };
+  }
+  if (ruta.errores?.length) op['x-errores'] = ruta.errores;
+  return op;
+}
+
+/** Nombres de esquemas a los que llega algo de `raiz`, siguiendo los `$ref`. */
+function alcanzables(raiz: unknown, componentes: Record<string, EsquemaJson>): Set<string> {
+  const vistos = new Set<string>();
+  const visitar = (valor: unknown): void => {
+    if (Array.isArray(valor)) {
+      valor.forEach(visitar);
+      return;
+    }
+    if (typeof valor !== 'object' || valor === null) return;
+    for (const [clave, hijo] of Object.entries(valor)) {
+      if (clave === '$ref' && typeof hijo === 'string' && hijo.startsWith(PREFIJO_REF)) {
+        const nombre = hijo.slice(PREFIJO_REF.length);
+        if (!vistos.has(nombre)) {
+          vistos.add(nombre);
+          visitar(componentes[nombre]);
+        }
+      } else visitar(hijo);
+    }
+  };
+  visitar(raiz);
+  return vistos;
+}
+
+/** El documento OpenAPI de las rutas dadas, completo o para una aplicación. */
+export function construirContrato(
+  rutas: readonly DefinicionDeRuta[],
+  opciones: OpcionesDeContrato,
+): DocumentoOpenApi {
+  const elegidas = opciones.app ? rutas.filter((r) => r.apps.includes(opciones.app as App)) : rutas;
+  const conversion = convertir(elegidas.flatMap(esquemasDe));
+
+  const paths: Record<string, Record<string, EsquemaJson>> = {};
+  for (const ruta of elegidas) {
+    const entrada = (paths[ruta.ruta] ??= {});
+    if (entrada[ruta.metodo]) throw new Error(`Ruta repetida: ${ruta.metodo} ${ruta.ruta}`);
+    entrada[ruta.metodo] = operacion(ruta, conversion, !opciones.app);
+  }
+
+  // Error e Id se usan siempre: en las respuestas de error y en Idempotency-Key
+  const usados = alcanzables(
+    [paths, { $ref: `${PREFIJO_REF}Error` }, { $ref: `${PREFIJO_REF}Id` }],
+    conversion.componentes,
+  );
+  const schemas: Record<string, EsquemaJson> = {};
+  for (const nombre of esquemasRegistrados().keys()) {
+    const esquema = conversion.componentes[nombre];
+    if (esquema && usados.has(nombre)) schemas[nombre] = esquema;
+  }
+
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: opciones.app ? `${opciones.titulo} · ${opciones.app}` : opciones.titulo,
+      version: opciones.version,
+      description: opciones.descripcion,
+    },
+    servers: [{ url: '/api/v1' }],
+    security: [{ sesion: [] }],
+    paths,
+    components: {
+      securitySchemes: { sesion: { type: 'apiKey', in: 'cookie', name: '__Host-sesion' } },
+      parameters: {
+        Idempotencia: {
+          name: 'Idempotency-Key',
+          in: 'header',
+          required: true,
+          description:
+            'La misma al reintentar, también si se perdió la respuesta o si hubo un error. Solo la consume una respuesta 2xx. Se recuerda 24 horas',
+          schema: { $ref: `${PREFIJO_REF}Id` },
+        },
+      },
+      responses: {
+        Error: {
+          description: 'Error',
+          content: { 'application/json': { schema: { $ref: `${PREFIJO_REF}Error` } } },
+        },
+      },
+      schemas,
+    },
+  };
+}
