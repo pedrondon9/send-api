@@ -22,7 +22,9 @@
     "base:local": "docker compose up -d --wait",
     "migrar": "pnpm compilar && node --env-file-if-exists=.env dist/migrar.js",
     "migracion:nueva": "drizzle-kit generate",
-    "contrato:exportar": "pnpm compilar && node dist/exportar-contrato.js"
+    "contrato:exportar": "pnpm compilar && node dist/exportar-contrato.js",
+    "contrato:comprobar": "pnpm compilar && node dist/comprobar-contrato.js",
+    "contrato:publicar": "pnpm compilar && node dist/comprobar-contrato.js --publicar"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",

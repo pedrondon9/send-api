@@ -14,7 +14,7 @@ concurrency:
 # Las acciones van fijadas por su commit: una etiqueta se puede mover a otro código
 jobs:
   comprobar:
-    name: Formato, tipos, lint y pruebas
+    name: Formato, tipos, lint, pruebas y contrato
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -30,6 +30,7 @@ jobs:
       - run: pnpm comprobar
         env:
           PROPIEDADES_EJEMPLOS: '10000' # en local, 100
+      - run: pnpm contrato:comprobar
       - run: pnpm prueba:integracion
 
   secretos:
