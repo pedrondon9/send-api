@@ -27,6 +27,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 - **Fase 03:** añadir al contrato los códigos de la decisión 60 y decidir el de las respuestas 501.
 - **Fase 05:** crear las tablas de `pg-boss` en el paso de migración, y la comprobación de `Origin`.
 - **Fase 11:** la imagen de producción necesita los certificados de CA del sistema si no se indica `BD_CA_ARCHIVO`.
+- **Fase 11:** los contenedores de la API y del trabajador llevan `init: true` (o un init equivalente como PID 1), para que SIGTERM llegue a Node y el trabajador se cierre limpio.
 - La regla de lint de importes los reconoce por su nombre. La protección completa es el tipo `Xaf` de la fase 02.
 - TypeScript se queda en la 6.0: `typescript-eslint` aún no admite la 7.
 
