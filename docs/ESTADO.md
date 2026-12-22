@@ -2,14 +2,14 @@
 
 Claude Code actualiza este archivo al terminar cada fase.
 
-**Fase en curso:** 02, terminada en la rama `fase-02` y pendiente de que Pedro la revise y la fusione
+**Fase en curso:** ninguna. La 02 está terminada y fusionada en `main`; la siguiente es la 03, que no empieza sin que Pedro lo pida
 **Versión del contrato:** 1.0.0-borrador.9
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
 | 00 Revisar y preparar el repositorio | Terminada | 2026-12-19 | Cerrada definitivamente por Pedro. Resultado en `docs/revision-inicial.md`. Solo diseño: aún no hay código ni comandos `pnpm` |
 | 01 Base | Terminada | 2026-12-22 | Fusionada en `main`. Arranca, se prueba y se compila, sin negocio. Revisada y corregida; integración continua en verde |
-| 02 Dinero y comisiones | Terminada, sin fusionar | 2026-12-22 | Rama `fase-02`. `src/dominio`: `Xaf`, puntos básicos, validación de tarifa, cálculo y reparto de envíos, anulaciones y monedero, y estados de una operación. Cobertura completa obligatoria en `pnpm prueba`. Decisiones 62 y 63 |
+| 02 Dinero y comisiones | Terminada | 2026-12-22 | Fusionada en `main`. `src/dominio`: `Xaf`, puntos básicos, validación de tarifa, cálculo y reparto de envíos, anulaciones y monedero, y estados de una operación. Cobertura completa obligatoria en `pnpm prueba`. Decisiones 62 y 63 |
 | 03 Contrato publicado | Pendiente | | |
 | 04 Libro de movimientos | Pendiente | | |
 | 05 Personal, sesiones y permisos | Pendiente | | |
