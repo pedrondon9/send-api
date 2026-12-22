@@ -25,6 +25,8 @@ export interface ConfiguracionDeBase {
   readonly esperaInactivaMs: number;
   readonly esperaTransaccionMs: number;
   readonly esperaListoMs: number;
+  /** Lo que una migración espera a que termine otra. Sus sentencias usan `esperaBloqueoMs`. */
+  readonly esperaCerrojoMigracionMs: number;
 }
 
 export interface Configuracion {
@@ -98,6 +100,7 @@ const esquema = z.object({
   BD_ESPERA_INACTIVA_MS: entero(15_000, 1, ESPERA_MAXIMA_MS),
   BD_ESPERA_TRANSACCION_MS: entero(30_000, 1, PLAZO_CLAVE_ABANDONADA_MS - 1),
   BD_ESPERA_LISTO_MS: entero(2000, 1, ESPERA_MAXIMA_MS),
+  BD_ESPERA_CERROJO_MIGRACION_MS: entero(300_000, 1, ESPERA_MAXIMA_MS),
 });
 
 function leerCa(archivo: string | undefined, problemas: string[]): readonly string[] | undefined {
@@ -176,6 +179,7 @@ export function leerConfiguracion(
       esperaInactivaMs: v.BD_ESPERA_INACTIVA_MS,
       esperaTransaccionMs: v.BD_ESPERA_TRANSACCION_MS,
       esperaListoMs: v.BD_ESPERA_LISTO_MS,
+      esperaCerrojoMigracionMs: v.BD_ESPERA_CERROJO_MIGRACION_MS,
     },
   };
 }

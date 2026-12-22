@@ -47,6 +47,7 @@ describe('variables', () => {
         },
         poolMaximo: 10,
         esperaTransaccionMs: 30_000,
+        esperaCerrojoMigracionMs: 300_000,
       },
     });
   });

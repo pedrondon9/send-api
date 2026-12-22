@@ -1,5 +1,7 @@
+import { setTimeout as esperar } from 'node:timers/promises';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CERROJO_DE_MIGRACION } from '../../src/infra/base-de-datos/migraciones.js';
 import { conCliente, contenedorDePostgres, ejecutar, variablesDe } from '../apoyo/postgres.js';
 
 let base: StartedPostgreSqlContainer;
@@ -62,3 +64,33 @@ it('con PostgreSQL 16 no migra y dice por qué', async () => {
     await antigua.stop();
   }
 }, 300_000); // La primera vez descarga la imagen
+
+describe('con otra migración en marcha', () => {
+  /** Ocupa el cerrojo de migración durante `ms` mientras migra con `cambios`. */
+  function migrarConCerrojoOcupado(ms: number, cambios: Record<string, string>) {
+    return conCliente(base, 'postgres', async (c) => {
+      await c.query('SELECT pg_advisory_lock($1)', [CERROJO_DE_MIGRACION]);
+      const migracion = ejecutar('migrar', variablesDe(base, cambios));
+      await esperar(ms);
+      await c.query('SELECT pg_advisory_unlock($1)', [CERROJO_DE_MIGRACION]);
+      return migracion;
+    });
+  }
+
+  it('espera con su propio plazo, no con BD_ESPERA_BLOQUEO_MS', async () => {
+    const { codigo, salida } = await migrarConCerrojoOcupado(3000, {
+      BD_ESPERA_BLOQUEO_MS: '200',
+      BD_ESPERA_CERROJO_MIGRACION_MS: '30000',
+    });
+    expect(salida).toContain('Migraciones al día');
+    expect(codigo).toBe(0);
+  });
+
+  it('falla al acabar su plazo y dice por qué', async () => {
+    const { codigo, salida } = await migrarConCerrojoOcupado(3000, {
+      BD_ESPERA_CERROJO_MIGRACION_MS: '300',
+    });
+    expect(codigo).toBe(1);
+    expect(salida).toContain('Otra migración sigue en marcha tras 300 ms');
+  });
+});
