@@ -144,7 +144,7 @@ describe('Reglas del contrato', () => {
     // Pueden ser 0: la comisión que vio la persona (una recarga al 0 %), el efectivo de la caja y
     // los valores de una tarifa, que valida validarTarifa
     const admitenCero = [
-      /^POST \/(monedero|agencia)\/envios cuerpo\.comisionVista$/,
+      /^POST \/(monedero\/envios|monedero\/retiros|agencia\/envios) cuerpo\.comisionVista$/,
       /^POST \/agencia\/caja\/(abrir cuerpo\.efectivo|cerrar cuerpo\.contado)$/,
       /^(POST|PUT) \/admin\/tarifas(\/\{id\}|\/simular)? cuerpo\.comisiones→Comisiones\./,
     ];
@@ -166,5 +166,16 @@ describe('Reglas del contrato', () => {
     }
     expect(conCero).toEqual([]);
     expect(positivos).toBeGreaterThanOrEqual(20);
+  });
+
+  it('una devolución sin agencia operativa se asigna al master de la empresa (M34)', () => {
+    const anular = completo.paths['/admin/operaciones/{ref}/anular']?.['post'];
+    const cuerpo = JSON.stringify(anular?.requestBody);
+    expect(cuerpo).toContain('agenciaDevolucion');
+    expect(cuerpo).toContain('master de la empresa');
+    const asignar = completo.paths['/admin/devoluciones/{id}/asignar']?.['post'];
+    expect(asignar?.['summary']).toContain('master de la empresa');
+    const liquidacion = JSON.stringify(completo.components.schemas['Liquidacion']);
+    expect(liquidacion).toContain('enviosPendientes');
   });
 });

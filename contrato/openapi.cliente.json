@@ -513,7 +513,8 @@
                   "contrasena": {
                     "type": "string",
                     "minLength": 10,
-                    "maxLength": 128
+                    "maxLength": 128,
+                    "description": "Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION"
                   }
                 },
                 "required": [
@@ -697,7 +698,8 @@
                   "nueva": {
                     "type": "string",
                     "minLength": 10,
-                    "maxLength": 128
+                    "maxLength": 128,
+                    "description": "Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION"
                   }
                 },
                 "required": [
@@ -1338,7 +1340,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "responses": {
           "200": {
             "description": "Correcto",
@@ -1372,7 +1374,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "parameters": [
           {
             "name": "sentido",
@@ -1461,7 +1463,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "parameters": [
           {
             "name": "ref",
@@ -1514,7 +1516,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "parameters": [
           {
             "name": "dias",
@@ -1587,7 +1589,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "parameters": [
           {
             "$ref": "#/components/parameters/Idempotencia"
@@ -1679,7 +1681,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "parameters": [
           {
             "$ref": "#/components/parameters/Idempotencia"
@@ -1750,7 +1752,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "parameters": [
           {
             "$ref": "#/components/parameters/Idempotencia"
@@ -1799,6 +1801,10 @@
                   "importe": {
                     "$ref": "#/components/schemas/XafPositivo"
                   },
+                  "comisionVista": {
+                    "description": "La comisión que vio el cliente. Si no coincide con la vigente, ESTADO_NO_VALIDO con la nueva en detalle.comision",
+                    "$ref": "#/components/schemas/Xaf"
+                  },
                   "pin": {
                     "type": "string",
                     "pattern": "^\\d{4}$"
@@ -1806,6 +1812,7 @@
                 },
                 "required": [
                   "importe",
+                  "comisionVista",
                   "pin"
                 ],
                 "additionalProperties": false
@@ -1823,6 +1830,7 @@
           "SALIDA_EN_ESPERA",
           "OPERACION_EN_CURSO",
           "VALIDACION",
+          "ESTADO_NO_VALIDO",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -1834,7 +1842,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "parameters": [
           {
             "$ref": "#/components/parameters/Idempotencia"
@@ -1874,6 +1882,9 @@
           "422": {
             "$ref": "#/components/responses/Error"
           },
+          "423": {
+            "$ref": "#/components/responses/Error"
+          },
           "429": {
             "$ref": "#/components/responses/Error"
           },
@@ -1881,9 +1892,31 @@
             "$ref": "#/components/responses/Error"
           }
         },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pin": {
+                    "type": "string",
+                    "pattern": "^\\d{4}$"
+                  }
+                },
+                "required": [
+                  "pin"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "OPERACION_EN_CURSO",
+          "PIN_INCORRECTO",
+          "PIN_BLOQUEADO",
           "NO_ENCONTRADO",
           "IDEMPOTENCIA_DISTINTA"
         ]
@@ -1896,7 +1929,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "responses": {
           "200": {
             "description": "Correcto",
@@ -1933,7 +1966,7 @@
         "tags": [
           "monedero"
         ],
-        "x-permiso": "sesion",
+        "x-permiso": "cliente",
         "responses": {
           "200": {
             "description": "Correcto",

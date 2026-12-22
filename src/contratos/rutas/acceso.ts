@@ -123,7 +123,10 @@ export const rutasAcceso = [
     cuerpo: z.strictObject({
       recuperacion: Id,
       codigo: z.string().regex(/^\d{6}$/),
-      contrasena: z.string().min(10).max(128),
+      contrasena: z.string().min(10).max(128).meta({
+        description:
+          'Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION',
+      }),
     }),
     respuesta: { estado: 204 },
     errores: ['CODIGO_INCORRECTO'],

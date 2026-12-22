@@ -156,9 +156,12 @@ export const rutasMaster = [
     permiso: 'red.gestionar',
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
-    cuerpo: z.strictObject({ motivo: z.string().min(4).max(300) }),
+    cuerpo: z.strictObject({
+      motivo: z.string().min(4).max(300),
+      pin: z.string().regex(/^\d{6}$/),
+    }),
     respuesta: { estado: 200, esquema: AgenciaAdmin },
-    errores: ['ESTADO_NO_VALIDO', 'OPERACION_EN_CURSO'],
+    errores: ['ESTADO_NO_VALIDO', 'OPERACION_EN_CURSO', 'PIN_INCORRECTO', 'PIN_BLOQUEADO'],
   }),
   definirRuta({
     id: 'listarRecargasPuntoRed',

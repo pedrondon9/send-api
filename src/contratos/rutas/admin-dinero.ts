@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  AnulacionRecarga,
   CambioCuentaDestino,
   CuentaDestinoSend,
   MovimientoCentral,
@@ -23,15 +24,74 @@ export const rutasAdminDinero = [
     metodo: 'post',
     ruta: '/admin/recargas/{id}/anular',
     resumen:
-      'Única forma de anular una recarga de master antes de que la acepte. No mueve dinero. Requiere sesión reforzada',
+      'Única forma de anular una recarga de master. Solicitada o registrada, sin verificar (o de tesorería, sin aceptar): queda anulada, sin mover dinero, y peticion es null. Verificada sin aceptar, o ya aceptada: crea una petición que confirma otra persona en admin/anulaciones-recarga; la verificada libera el número del ingreso, y la aceptada se revierte con su asiento. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.recargar',
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({ motivo: z.string().min(4).max(300) }),
-    respuesta: { estado: 200, esquema: RecargaMaster },
+    respuesta: {
+      estado: 200,
+      esquema: z.strictObject({
+        recarga: RecargaMaster,
+        peticion: AnulacionRecarga.nullable().meta({
+          description:
+            'null si quedó anulada sin más. Si no, espera la confirmación de otra persona',
+        }),
+      }),
+    },
     errores: ['ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR', 'OPERACION_EN_CURSO'],
+  }),
+  definirRuta({
+    id: 'listarAnulacionesRecarga',
+    metodo: 'get',
+    ruta: '/admin/anulaciones-recarga',
+    resumen:
+      'Anulaciones de recargas de master ya verificadas o aceptadas, para confirmar las pendientes',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'masters.recargar',
+    consulta: z.strictObject({
+      estado: z.enum(['pendiente', 'completado', 'rechazado', 'caducado']).optional(),
+      cursor: z.string().optional(),
+      limite: z.int().min(1).max(100).meta({ default: 25 }).optional(),
+    }),
+    respuesta: {
+      estado: 200,
+      esquema: z.strictObject({
+        elementos: z.array(AnulacionRecarga),
+        siguiente: z.string().nullable(),
+      }),
+    },
+  }),
+  definirRuta({
+    id: 'confirmarAnulacionRecarga',
+    metodo: 'post',
+    ruta: '/admin/anulaciones-recarga/{id}/confirmar',
+    resumen:
+      'Anula la recarga. Si ya estaba aceptada, revierte su asiento; si el master no tiene ese saldo, SALDO_INSUFICIENTE, no mueve nada y crea una alerta. Ni quien la pidió ni alguien con relación reciente. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'masters.recargar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    respuesta: { estado: 200, esquema: AnulacionRecarga },
+    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'SALDO_INSUFICIENTE', 'SEGUNDO_FACTOR'],
+  }),
+  definirRuta({
+    id: 'rechazarAnulacionRecarga',
+    metodo: 'post',
+    ruta: '/admin/anulaciones-recarga/{id}/rechazar',
+    resumen: 'Con motivo. La recarga sigue como estaba',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'masters.recargar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({ motivo: z.string().min(4).max(300) }),
+    respuesta: { estado: 200, esquema: AnulacionRecarga },
+    errores: ['ESTADO_NO_VALIDO'],
   }),
   definirRuta({
     id: 'listarReembolsos',
@@ -160,6 +220,10 @@ export const rutasAdminDinero = [
     cuerpo: z.strictObject({
       usuario: Id.meta({ description: 'Persona activa con el permiso masters.recargar' }),
       motivo: z.string().min(4).max(300),
+      comprobadoEnBanco: z.literal(true).meta({
+        description:
+          'Confirma que se comprobó en el banco si quien lo tenía llegó a transferirlo. Con eso, revisar dice después si se transfirió',
+      }),
     }),
     respuesta: { estado: 200, esquema: ReembolsoAdmin },
     errores: [
@@ -314,6 +378,13 @@ export const rutasAdminDinero = [
       enCuentaDeSend: z
         .boolean()
         .meta({ description: 'En una entrada encontrada, obligatorio y true' })
+        .optional(),
+      ordenanteComprobado: z
+        .boolean()
+        .meta({
+          description:
+            'En la recarga de un master por ingreso, encontrada, obligatorio y true: el ordenante del ingreso es ese master',
+        })
         .optional(),
       aCuentaDestino: z
         .boolean()
@@ -586,6 +657,27 @@ export const rutasAdminDinero = [
     errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'OPERACION_EN_CURSO'],
   }),
   definirRuta({
+    id: 'reasignarMovimientoTesoreria',
+    metodo: 'post',
+    ruta: '/admin/tesoreria/movimientos/{id}/reasignar',
+    resumen:
+      'Si quien lo confirmó no está disponible, pasa a otra persona transferirlo o rechazarlo. Solo por_transferir. La nueva persona tiene el permiso de la salida, no lo pidió y ve completa la cuenta de destino. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'reembolsos.reasignar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({
+      usuario: Id,
+      motivo: z.string().min(4).max(300),
+      comprobadoEnBanco: z.literal(true).meta({
+        description: 'Confirma que se comprobó en el banco que no se transfirió',
+      }),
+    }),
+    respuesta: { estado: 200, esquema: MovimientoCentral },
+    errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR'],
+  }),
+  definirRuta({
     id: 'listarCuentasDestinoTesoreria',
     metodo: 'get',
     ruta: '/admin/tesoreria/cuentas-destino',
@@ -801,6 +893,27 @@ export const rutasAdminDinero = [
     }),
     respuesta: { estado: 200, esquema: MovimientoCentral },
     errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'OPERACION_EN_CURSO'],
+  }),
+  definirRuta({
+    id: 'reasignarMovimientoIva',
+    metodo: 'post',
+    ruta: '/admin/iva/pagos/{id}/reasignar',
+    resumen:
+      'Si quien lo confirmó no está disponible, pasa a otra persona transferirlo o rechazarlo. Solo por_transferir. La nueva persona tiene el permiso de la salida, no lo pidió y ve completa la cuenta de destino. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'reembolsos.reasignar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({
+      usuario: Id,
+      motivo: z.string().min(4).max(300),
+      comprobadoEnBanco: z.literal(true).meta({
+        description: 'Confirma que se comprobó en el banco que no se transfirió',
+      }),
+    }),
+    respuesta: { estado: 200, esquema: MovimientoCentral },
+    errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR'],
   }),
   definirRuta({
     id: 'listarCuentasDestinoIva',

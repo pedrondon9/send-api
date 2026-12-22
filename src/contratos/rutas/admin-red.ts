@@ -924,6 +924,27 @@ export const rutasAdminRed = [
     errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'OPERACION_EN_CURSO'],
   }),
   definirRuta({
+    id: 'reasignarSalidaFondos',
+    metodo: 'post',
+    ruta: '/admin/fondos-por-devolver/salidas/{id}/reasignar',
+    resumen:
+      'Si quien la confirmó no está disponible, pasa a otra persona transferirla o rechazarla. Solo por_transferir. La nueva persona tiene el permiso de la salida, no la pidió y ve completa la cuenta de destino. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'reembolsos.reasignar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({
+      usuario: Id,
+      motivo: z.string().min(4).max(300),
+      comprobadoEnBanco: z.literal(true).meta({
+        description: 'Confirma que se comprobó en el banco que no se transfirió',
+      }),
+    }),
+    respuesta: { estado: 200, esquema: SalidaFondos },
+    errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR'],
+  }),
+  definirRuta({
     id: 'listarReclamaciones',
     metodo: 'get',
     ruta: '/admin/reclamaciones',

@@ -44,7 +44,13 @@ export const rutasYo = [
     apps: ['cliente', 'agente', 'admin'],
     permiso: 'sesion',
     idempotente: true,
-    cuerpo: z.strictObject({ actual: z.string(), nueva: z.string().min(10).max(128) }),
+    cuerpo: z.strictObject({
+      actual: z.string(),
+      nueva: z.string().min(10).max(128).meta({
+        description:
+          'Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION',
+      }),
+    }),
     respuesta: { estado: 204 },
   }),
   definirRuta({

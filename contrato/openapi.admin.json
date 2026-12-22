@@ -299,7 +299,8 @@
                   "contrasena": {
                     "type": "string",
                     "minLength": 10,
-                    "maxLength": 128
+                    "maxLength": 128,
+                    "description": "Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION"
                   }
                 },
                 "required": [
@@ -791,7 +792,8 @@
                   "nueva": {
                     "type": "string",
                     "minLength": 10,
-                    "maxLength": 128
+                    "maxLength": 128,
+                    "description": "Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION"
                   }
                 },
                 "required": [
@@ -1575,6 +1577,9 @@
           "422": {
             "$ref": "#/components/responses/Error"
           },
+          "423": {
+            "$ref": "#/components/responses/Error"
+          },
           "429": {
             "$ref": "#/components/responses/Error"
           },
@@ -1593,10 +1598,15 @@
                     "type": "string",
                     "minLength": 4,
                     "maxLength": 300
+                  },
+                  "pin": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
                   }
                 },
                 "required": [
-                  "motivo"
+                  "motivo",
+                  "pin"
                 ],
                 "additionalProperties": false
               }
@@ -1606,6 +1616,8 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "OPERACION_EN_CURSO",
+          "PIN_INCORRECTO",
+          "PIN_BLOQUEADO",
           "NO_ENCONTRADO",
           "IDEMPOTENCIA_DISTINTA"
         ]
@@ -3316,7 +3328,7 @@
     "/admin/alertas/{id}/resolver": {
       "post": {
         "operationId": "resolverAlerta",
-        "summary": "Cierra una alerta. ESTADO_NO_VALIDO si avisa de fondos por devolver: se cierra sola al devolverlos",
+        "summary": "Cierra una alerta. ESTADO_NO_VALIDO si avisa de fondos por devolver: se cierra sola al devolverlos. SIN_PERMISO con detalle.motivo alerta_propia si la alerta habla de una acción de quien pregunta",
         "tags": [
           "admin"
         ],
@@ -3390,6 +3402,7 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
+          "SIN_PERMISO",
           "NO_ENCONTRADO",
           "OPERACION_EN_CURSO",
           "IDEMPOTENCIA_DISTINTA"
@@ -9683,6 +9696,102 @@
         ]
       }
     },
+    "/admin/fondos-por-devolver/salidas/{id}/reasignar": {
+      "post": {
+        "operationId": "reasignarSalidaFondos",
+        "summary": "Si quien la confirmó no está disponible, pasa a otra persona transferirla o rechazarla. Solo por_transferir. La nueva persona tiene el permiso de la salida, no la pidió y ve completa la cuenta de destino. Requiere sesión reforzada",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "reembolsos.reasignar",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalidaFondos"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "usuario": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  },
+                  "comprobadoEnBanco": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Confirma que se comprobó en el banco que no se transfirió"
+                  }
+                },
+                "required": [
+                  "usuario",
+                  "motivo",
+                  "comprobadoEnBanco"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-errores": [
+          "SIN_PERMISO",
+          "VALIDACION",
+          "ESTADO_NO_VALIDO",
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
     "/admin/reclamaciones": {
       "get": {
         "operationId": "listarReclamaciones",
@@ -10226,7 +10335,7 @@
     "/admin/recargas/{id}/anular": {
       "post": {
         "operationId": "anularRecargaMaster",
-        "summary": "Única forma de anular una recarga de master antes de que la acepte. No mueve dinero. Requiere sesión reforzada",
+        "summary": "Única forma de anular una recarga de master. Solicitada o registrada, sin verificar (o de tesorería, sin aceptar): queda anulada, sin mover dinero, y peticion es null. Verificada sin aceptar, o ya aceptada: crea una petición que confirma otra persona en admin/anulaciones-recarga; la verificada libera el número del ingreso, y la aceptada se revierte con su asiento. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -10250,7 +10359,28 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecargaMaster"
+                  "type": "object",
+                  "properties": {
+                    "recarga": {
+                      "$ref": "#/components/schemas/RecargaMaster"
+                    },
+                    "peticion": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/AnulacionRecarga"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "null si quedó anulada sin más. Si no, espera la confirmación de otra persona"
+                    }
+                  },
+                  "required": [
+                    "recarga",
+                    "peticion"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -10303,6 +10433,245 @@
           "SEGUNDO_FACTOR",
           "OPERACION_EN_CURSO",
           "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
+    "/admin/anulaciones-recarga": {
+      "get": {
+        "operationId": "listarAnulacionesRecarga",
+        "summary": "Anulaciones de recargas de master ya verificadas o aceptadas, para confirmar las pendientes",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "masters.recargar",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pendiente",
+                "completado",
+                "rechazado",
+                "caducado"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "elementos": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AnulacionRecarga"
+                      }
+                    },
+                    "siguiente": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "elementos",
+                    "siguiente"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/anulaciones-recarga/{id}/confirmar": {
+      "post": {
+        "operationId": "confirmarAnulacionRecarga",
+        "summary": "Anula la recarga. Si ya estaba aceptada, revierte su asiento; si el master no tiene ese saldo, SALDO_INSUFICIENTE, no mueve nada y crea una alerta. Ni quien la pidió ni alguien con relación reciente. Requiere sesión reforzada",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "masters.recargar",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnulacionRecarga"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-errores": [
+          "SIN_PERMISO",
+          "ESTADO_NO_VALIDO",
+          "SALDO_INSUFICIENTE",
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
+    "/admin/anulaciones-recarga/{id}/rechazar": {
+      "post": {
+        "operationId": "rechazarAnulacionRecarga",
+        "summary": "Con motivo. La recarga sigue como estaba",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "masters.recargar",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnulacionRecarga"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-errores": [
+          "ESTADO_NO_VALIDO",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -10789,11 +11158,17 @@
                     "type": "string",
                     "minLength": 4,
                     "maxLength": 300
+                  },
+                  "comprobadoEnBanco": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Confirma que se comprobó en el banco si quien lo tenía llegó a transferirlo. Con eso, revisar dice después si se transfirió"
                   }
                 },
                 "required": [
                   "usuario",
-                  "motivo"
+                  "motivo",
+                  "comprobadoEnBanco"
                 ],
                 "additionalProperties": false
               }
@@ -11410,6 +11785,10 @@
                   "enCuentaDeSend": {
                     "type": "boolean",
                     "description": "En una entrada encontrada, obligatorio y true"
+                  },
+                  "ordenanteComprobado": {
+                    "type": "boolean",
+                    "description": "En la recarga de un master por ingreso, encontrada, obligatorio y true: el ordenante del ingreso es ese master"
                   },
                   "aCuentaDestino": {
                     "type": "boolean",
@@ -12324,6 +12703,102 @@
         ]
       }
     },
+    "/admin/tesoreria/movimientos/{id}/reasignar": {
+      "post": {
+        "operationId": "reasignarMovimientoTesoreria",
+        "summary": "Si quien lo confirmó no está disponible, pasa a otra persona transferirlo o rechazarlo. Solo por_transferir. La nueva persona tiene el permiso de la salida, no lo pidió y ve completa la cuenta de destino. Requiere sesión reforzada",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "reembolsos.reasignar",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovimientoCentral"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "usuario": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  },
+                  "comprobadoEnBanco": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Confirma que se comprobó en el banco que no se transfirió"
+                  }
+                },
+                "required": [
+                  "usuario",
+                  "motivo",
+                  "comprobadoEnBanco"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-errores": [
+          "SIN_PERMISO",
+          "VALIDACION",
+          "ESTADO_NO_VALIDO",
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
     "/admin/tesoreria/cuentas-destino": {
       "get": {
         "operationId": "listarCuentasDestinoTesoreria",
@@ -13159,6 +13634,102 @@
           "ESTADO_NO_VALIDO",
           "OPERACION_EN_CURSO",
           "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
+    "/admin/iva/pagos/{id}/reasignar": {
+      "post": {
+        "operationId": "reasignarMovimientoIva",
+        "summary": "Si quien lo confirmó no está disponible, pasa a otra persona transferirlo o rechazarlo. Solo por_transferir. La nueva persona tiene el permiso de la salida, no lo pidió y ve completa la cuenta de destino. Requiere sesión reforzada",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "reembolsos.reasignar",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovimientoCentral"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "usuario": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  },
+                  "comprobadoEnBanco": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Confirma que se comprobó en el banco que no se transfirió"
+                  }
+                },
+                "required": [
+                  "usuario",
+                  "motivo",
+                  "comprobadoEnBanco"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-errores": [
+          "SIN_PERMISO",
+          "VALIDACION",
+          "ESTADO_NO_VALIDO",
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -19264,6 +19835,120 @@
           "ivaPorPagar",
           "salidasReservadas",
           "fondosPorDevolver"
+        ],
+        "additionalProperties": false
+      },
+      "AnulacionRecarga": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "recarga": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "master": {
+            "$ref": "#/components/schemas/MasterResumen"
+          },
+          "importe": {
+            "$ref": "#/components/schemas/Xaf"
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "banco",
+              "tesoreria"
+            ]
+          },
+          "aceptada": {
+            "type": "boolean",
+            "description": "true si el master ya la había aceptado: al confirmarla se revierte su asiento (master −importe, y banco_respaldo o la tesorería +importe). Si el master ya no tiene ese saldo, confirmar responde SALDO_INSUFICIENTE, no mueve nada y crea una alerta"
+          },
+          "motivo": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 300
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "completado",
+              "rechazado",
+              "caducado"
+            ]
+          },
+          "solicitadoPor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "solicitadoEn": {
+            "$ref": "#/components/schemas/FechaHora"
+          },
+          "confirmadoPor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rechazadoPor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "motivoRechazo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "caducaEn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FechaHora"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plazo para confirmarla. null si no está pendiente"
+          }
+        },
+        "required": [
+          "id",
+          "recarga",
+          "master",
+          "importe",
+          "origen",
+          "aceptada",
+          "motivo",
+          "estado",
+          "solicitadoPor",
+          "solicitadoEn",
+          "confirmadoPor",
+          "rechazadoPor",
+          "motivoRechazo",
+          "caducaEn"
         ],
         "additionalProperties": false
       },

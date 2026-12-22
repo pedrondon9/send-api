@@ -24,6 +24,29 @@ export const Tesoreria = z.strictObject({
 });
 registrar(Tesoreria, 'Tesoreria');
 
+export const AnulacionRecarga = z.strictObject({
+  id: Id,
+  recarga: Id,
+  master: MasterResumen,
+  importe: Xaf,
+  origen: z.enum(['banco', 'tesoreria']),
+  aceptada: z.boolean().meta({
+    description:
+      'true si el master ya la había aceptado: al confirmarla se revierte su asiento (master −importe, y banco_respaldo o la tesorería +importe). Si el master ya no tiene ese saldo, confirmar responde SALDO_INSUFICIENTE, no mueve nada y crea una alerta',
+  }),
+  motivo: z.string().min(4).max(300),
+  estado: z.enum(['pendiente', 'completado', 'rechazado', 'caducado']),
+  solicitadoPor: z.string().min(1).max(120),
+  solicitadoEn: FechaHora,
+  confirmadoPor: z.string().min(1).max(120).nullable(),
+  rechazadoPor: z.string().min(1).max(120).nullable(),
+  motivoRechazo: z.string().min(4).max(300).nullable(),
+  caducaEn: FechaHora.nullable().meta({
+    description: 'Plazo para confirmarla. null si no está pendiente',
+  }),
+});
+registrar(AnulacionRecarga, 'AnulacionRecarga');
+
 export const UsoCuentaSend = z.enum(['ganancias', 'iva', 'capital']).meta({
   description:
     'Salidas que puede recibir: retiradas de ganancias, pagos de IVA o devoluciones de capital. Hay una vigente por uso',

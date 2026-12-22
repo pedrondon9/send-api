@@ -299,7 +299,8 @@
                   "contrasena": {
                     "type": "string",
                     "minLength": 10,
-                    "maxLength": 128
+                    "maxLength": 128,
+                    "description": "Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION"
                   }
                 },
                 "required": [
@@ -618,7 +619,8 @@
                   "nueva": {
                     "type": "string",
                     "minLength": 10,
-                    "maxLength": 128
+                    "maxLength": 128,
+                    "description": "Al menos 10 caracteres un cliente; 12 un punto de venta, un master o la central. Si no, VALIDACION"
                   }
                 },
                 "required": [

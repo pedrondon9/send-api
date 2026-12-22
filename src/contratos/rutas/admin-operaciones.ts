@@ -66,7 +66,7 @@ export const rutasAdminOperaciones = [
     metodo: 'post',
     ruta: '/admin/alertas/{id}/resolver',
     resumen:
-      'Cierra una alerta. ESTADO_NO_VALIDO si avisa de fondos por devolver: se cierra sola al devolverlos',
+      'Cierra una alerta. ESTADO_NO_VALIDO si avisa de fondos por devolver: se cierra sola al devolverlos. SIN_PERMISO con detalle.motivo alerta_propia si la alerta habla de una acción de quien pregunta',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'operaciones.ver',
@@ -74,7 +74,7 @@ export const rutasAdminOperaciones = [
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({ nota: z.string().min(4).max(300) }),
     respuesta: { estado: 200, esquema: Alerta },
-    errores: ['ESTADO_NO_VALIDO'],
+    errores: ['ESTADO_NO_VALIDO', 'SIN_PERMISO'],
   }),
   definirRuta({
     id: 'buscarOperaciones',
