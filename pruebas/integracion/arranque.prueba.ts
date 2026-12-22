@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { contenedorDePostgres, ejecutar, levantarApi, variablesDe } from '../apoyo/postgres.js';
@@ -67,4 +68,46 @@ it('las pruebas usan su propio contenedor aunque las variables apunten a otro se
     await contenedor.stop();
   }
   expect(conexiones).toBe(0);
+});
+
+describe('un error sin capturar en el programa compilado', () => {
+  const lanzar = {
+    uncaughtException: 'setTimeout(() => { throw error; });',
+    unhandledRejection: 'void Promise.reject(error);',
+  };
+
+  it.each(Object.entries(lanzar))('%s sale con 1 sin teléfono ni hash', async (_, como) => {
+    const programa = `
+      import { DrizzleQueryError } from 'drizzle-orm';
+      import { arrancar } from './dist/infra/arrancar.js';
+      const dePostgres = Object.assign(new Error('Key (telefono)=(+240222123456) already exists.'),
+        { severity: 'ERROR', code: '23505' });
+      const error = new DrizzleQueryError('insert into "cliente" values ($1, $2)',
+        ['+240222123456', '$argon2id$v=19$aGFzaA'], dePostgres);
+      await arrancar('api', async () => { ${como} });
+    `;
+    const { codigo, salida } = await new Promise<{ codigo: number | null; salida: string }>(
+      (resolver, rechazar) => {
+        const proceso = spawn(process.execPath, ['--input-type=module', '-e', programa], {
+          env: {
+            SystemRoot: process.env['SystemRoot'],
+            APP_NAME: 'Prueba',
+            ENTORNO: 'local',
+            BD_URL_APLICACION: urlExterna,
+          },
+        });
+        let texto = '';
+        proceso.stdout.on('data', (t: Buffer) => (texto += t.toString()));
+        proceso.stderr.on('data', (t: Buffer) => (texto += t.toString()));
+        proceso.once('error', rechazar);
+        proceso.once('close', (c) => {
+          resolver({ codigo: c, salida: texto });
+        });
+      },
+    );
+    expect(codigo).toBe(1);
+    expect(salida).toContain('sin capturar: se para el proceso');
+    expect(salida).not.toContain('222123456');
+    expect(salida).not.toContain('argon2');
+  });
 });
