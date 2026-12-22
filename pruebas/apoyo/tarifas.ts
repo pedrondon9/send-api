@@ -3,6 +3,7 @@ import * as fc from 'fast-check';
 import type { Tarifa, TarifaSinValidar } from '../../src/dominio/comisiones/tarifa.js';
 import type { PuntosBasicos } from '../../src/dominio/dinero/porcentajes.js';
 import type { Xaf } from '../../src/dominio/dinero/xaf.js';
+import { validarTarifa } from '../../src/dominio/comisiones/validacion.js';
 
 interface TarifaEnJson {
   importeMinimo: string;
@@ -128,3 +129,10 @@ export const tarifaSinValidarAlAzar: fc.Arbitrary<TarifaSinValidar> = fc
   });
 
 export const tipoMasterAlAzar = fc.constantFrom('interno' as const, 'capital_propio' as const);
+
+/** La tarifa de `config/comisiones-iniciales.json`, validada como en producción. */
+export function leerTarifaInicial(): Tarifa {
+  const resultado = validarTarifa(leerTarifaInicialSinValidar());
+  if (!resultado.ok) throw new Error('La tarifa inicial no es válida');
+  return resultado.valor.tarifa;
+}

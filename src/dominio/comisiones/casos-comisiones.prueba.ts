@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { comoValida, leerTarifaInicialSinValidar, x } from '../../../pruebas/apoyo/tarifas.js';
+import { leerTarifaInicial, x } from '../../../pruebas/apoyo/tarifas.js';
 import { calcularEnvio, repartirEnvio, type Participantes } from './calculo.js';
 import type { Canal, TipoMaster } from './tarifa.js';
 
@@ -26,7 +26,7 @@ const casos = JSON.parse(readFileSync('config/casos-comisiones.json', 'utf8')) a
   validos: CasoValido[];
   rechazados: CasoRechazado[];
 };
-const tarifa = comoValida(leerTarifaInicialSinValidar());
+const tarifa = leerTarifaInicial();
 // «Importe máximo desde la app», de docs/02, «Límites iniciales»
 const limites = { importeMaximoApp: x(500_000n) };
 
