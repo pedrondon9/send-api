@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { ESTADO_HTTP_DE_ERROR, type CodigoError } from '../../../src/contratos/errores.js';
+import { contrato } from '../../../src/contratos/exportacion.js';
+import { PERMISOS } from '../../../src/contratos/ruta.js';
+import { RUTAS } from '../../../src/contratos/rutas/index.js';
+import { entradas, operaciones, propiedades } from '../../apoyo/contrato.js';
+
+const completo = contrato();
+const todas = operaciones(completo);
+const nombre = (o: { metodo: string; ruta: string }) => `${o.metodo.toUpperCase()} ${o.ruta}`;
+const erroresDe = (op: Record<string, unknown>) => (op['x-errores'] ?? []) as string[];
+
+describe('Reglas del contrato', () => {
+  it('cada ruta declara permiso y aplicaciones (denegado por defecto)', () => {
+    for (const ruta of RUTAS) {
+      expect(PERMISOS, ruta.id).toContain(ruta.permiso);
+      expect(ruta.apps.length, ruta.id).toBeGreaterThan(0);
+    }
+    expect(new Set(RUTAS.map((r) => r.id)).size).toBe(RUTAS.length);
+  });
+
+  it('openapi.cliente.json no contiene ninguna ruta de agente ni de administración', () => {
+    const delCliente = operaciones(contrato('cliente'));
+    expect(delCliente.length).toBeGreaterThan(0);
+    for (const o of delCliente) {
+      expect(o.ruta, nombre(o)).not.toMatch(/^\/(agencia|admin|master)(\/|$)/);
+      const enCompleto = completo.paths[o.ruta]?.[o.metodo];
+      expect(enCompleto?.['x-apps'], nombre(o)).toContain('cliente');
+    }
+  });
+
+  it('cada archivo de una aplicación tiene solo sus rutas, y todas', () => {
+    for (const app of ['cliente', 'agente', 'admin'] as const) {
+      const suyas = todas.filter((o) => (o.op['x-apps'] as string[]).includes(app)).map(nombre);
+      expect(operaciones(contrato(app)).map(nombre).sort()).toEqual(suyas.sort());
+    }
+  });
+
+  it('toda ruta con {id} o {ref} declara NO_ENCONTRADO', () => {
+    for (const o of todas.filter((x) => /\{(id|ref)\}/.test(x.ruta))) {
+      expect(erroresDe(o.op), nombre(o)).toContain('NO_ENCONTRADO');
+    }
+  });
+
+  it('toda ruta con Idempotency-Key declara OPERACION_EN_CURSO e IDEMPOTENCIA_DISTINTA', () => {
+    const conClave = todas.filter((o) =>
+      ((o.op.parameters ?? []) as { $ref?: string }[]).some((p) => p.$ref?.endsWith('/Idempotencia')),
+    );
+    expect(conClave.length).toBeGreaterThan(100);
+    for (const o of conClave) {
+      expect(erroresDe(o.op), nombre(o)).toEqual(
+        expect.arrayContaining(['OPERACION_EN_CURSO', 'IDEMPOTENCIA_DISTINTA']),
+      );
+    }
+  });
+
+  it('cada error de x-errores tiene su respuesta con el estado HTTP que le toca', () => {
+    for (const o of todas) {
+      const respuestas = Object.keys(o.op.responses as object);
+      expect(respuestas, nombre(o)).toContain('default');
+      for (const codigo of erroresDe(o.op)) {
+        const estado = String(ESTADO_HTTP_DE_ERROR[codigo as CodigoError]);
+        expect(respuestas, `${nombre(o)} ${codigo}`).toContain(estado);
+      }
+      expect(respuestas.filter((c) => c.startsWith('2')), nombre(o)).toHaveLength(1);
+    }
+  });
+
+  it('los campos de identidad no existen en ninguna entrada, salvo el rol que fija la central', () => {
+    // La identidad, el rol y la agencia salen de la sesión (regla 5). Fijar el rol de otra persona
+    // es lo que hacen estas dos rutas de la central
+    const excepciones = new Set(['POST /admin/usuarios cuerpo.rol', 'PATCH /admin/usuarios/{id} cuerpo.rol']);
+    const identidad = new Set(['usuarioId', 'agenciaId', 'masterId', 'rol', 'saldo']);
+    const encontrados: string[] = [];
+    for (const o of todas) {
+      for (const entrada of entradas(o.op)) {
+        if (identidad.has(entrada.nombre)) encontrados.push(`${nombre(o)} ${entrada.nombre}`);
+        for (const p of propiedades(completo, entrada.esquema, entrada.nombre)) {
+          if (identidad.has(p.nombre)) encontrados.push(`${nombre(o)} ${p.camino}`);
+        }
+      }
+    }
+    expect(encontrados.filter((e) => !excepciones.has(e))).toEqual([]);
+    expect(encontrados.sort()).toEqual([...excepciones].sort());
+  });
+});

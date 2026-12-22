@@ -27,11 +27,12 @@ export const errores: Readonly<Record<CodigoError, string>> = {
   CUENTA_SIN_VERIFICAR: 'La cuenta está sin verificar',
   TELEFONO_EN_USO: 'Ese teléfono ya está en uso',
   TELEFONO_NO_VALIDO: 'Ese teléfono no es válido',
-  CODIGO_SMS: 'El código del SMS no es válido',
+  CODIGO_INCORRECTO: 'El código no es correcto',
   PRUEBA_NO_VALIDA: 'La prueba presentada no es válida',
   SALIDA_EN_ESPERA: 'Las salidas de dinero están en espera',
   DEMASIADOS_INTENTOS: 'Demasiados intentos. Espera antes de volver a probar',
   ERROR_INTERNO: 'Ha ocurrido un error. Inténtalo de nuevo',
   CUERPO_DEMASIADO_GRANDE: 'La petición es demasiado grande',
   NO_DISPONIBLE: 'El servicio no está disponible. Inténtalo de nuevo en unos segundos',
+  NO_IMPLEMENTADO: 'Esta función todavía no está disponible',
 };

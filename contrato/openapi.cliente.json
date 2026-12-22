@@ -152,7 +152,7 @@
           }
         },
         "x-errores": [
-          "CODIGO_SMS"
+          "CODIGO_INCORRECTO"
         ]
       }
     },
@@ -376,7 +376,7 @@
           }
         },
         "x-errores": [
-          "CODIGO_SMS",
+          "CODIGO_INCORRECTO",
           "CUENTA_BLOQUEADA",
           "DEMASIADOS_INTENTOS"
         ]
@@ -527,7 +527,7 @@
           }
         },
         "x-errores": [
-          "CODIGO_SMS"
+          "CODIGO_INCORRECTO"
         ]
       }
     },
@@ -630,6 +630,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -639,7 +642,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/yo/contrasena": {
@@ -961,6 +967,7 @@
           }
         },
         "x-errores": [
+          "CODIGO_INCORRECTO",
           "TELEFONO_EN_USO"
         ]
       }
@@ -1097,7 +1104,7 @@
         },
         "x-errores": [
           "NO_AUTENTICADO",
-          "CODIGO_SMS",
+          "CODIGO_INCORRECTO",
           "DEMASIADOS_INTENTOS"
         ]
       }
@@ -1443,6 +1450,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -1452,7 +1462,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/monedero/actividad": {
@@ -1615,7 +1628,8 @@
           "LIMITE_SUPERADO",
           "ESTADO_NO_VALIDO",
           "SALIDA_EN_ESPERA",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1684,7 +1698,8 @@
         "x-errores": [
           "LIMITE_SUPERADO",
           "PRODUCTO_INACTIVO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1762,8 +1777,12 @@
           "SALDO_INSUFICIENTE",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
+          "CUENTA_SIN_VERIFICAR",
+          "PRODUCTO_INACTIVO",
+          "LIMITE_SUPERADO",
           "SALIDA_EN_ESPERA",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1805,6 +1824,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -1820,7 +1842,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1979,13 +2003,14 @@
           "CUENTA_SIN_VERIFICAR",
           "TELEFONO_EN_USO",
           "TELEFONO_NO_VALIDO",
-          "CODIGO_SMS",
+          "CODIGO_INCORRECTO",
           "PRUEBA_NO_VALIDA",
           "SALIDA_EN_ESPERA",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
           "CUERPO_DEMASIADO_GRANDE",
-          "NO_DISPONIBLE"
+          "NO_DISPONIBLE",
+          "NO_IMPLEMENTADO"
         ]
       },
       "Error": {

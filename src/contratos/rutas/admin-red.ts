@@ -280,7 +280,7 @@ export const rutasAdminRed = [
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 200, esquema: CambioTelefono },
-    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'CODIGO_SMS', 'DEMASIADOS_INTENTOS'],
+    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'confirmarCambioTelefonoAgencia',
@@ -348,7 +348,7 @@ export const rutasAdminRed = [
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 200, esquema: CambioTelefono },
-    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'CODIGO_SMS', 'DEMASIADOS_INTENTOS'],
+    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'confirmarCambioTelefonoUsuario',
@@ -557,7 +557,7 @@ export const rutasAdminRed = [
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 200, esquema: CambioTelefono },
-    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'CODIGO_SMS', 'DEMASIADOS_INTENTOS'],
+    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'confirmarCambioTelefonoMaster',

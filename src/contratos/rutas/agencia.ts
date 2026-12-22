@@ -152,6 +152,7 @@ export const rutasAgencia = [
     respuesta: { estado: 200, esquema: ResultadoAgente },
     errores: [
       'ESTADO_NO_VALIDO',
+      'PRODUCTO_INACTIVO',
       'EFECTIVO_INSUFICIENTE',
       'CAJA_CERRADA',
       'PIN_INCORRECTO',
@@ -192,6 +193,7 @@ export const rutasAgencia = [
     respuesta: { estado: 200, esquema: ResultadoAgente },
     errores: [
       'ESTADO_NO_VALIDO',
+      'PRODUCTO_INACTIVO',
       'SALDO_INSUFICIENTE',
       'EFECTIVO_INSUFICIENTE',
       'LIMITE_SUPERADO',
@@ -236,7 +238,7 @@ export const rutasAgencia = [
       'PIN_INCORRECTO',
       'PIN_BLOQUEADO',
       'EFECTIVO_INSUFICIENTE',
-      'CODIGO_SMS',
+      'CODIGO_INCORRECTO',
       'PRUEBA_NO_VALIDA',
       'LIMITE_SUPERADO',
       'CAJA_CERRADA',
@@ -334,7 +336,7 @@ export const rutasAgencia = [
       'ESTADO_NO_VALIDO',
       'PIN_INCORRECTO',
       'PIN_BLOQUEADO',
-      'CODIGO_SMS',
+      'CODIGO_INCORRECTO',
       'PRUEBA_NO_VALIDA',
       'LIMITE_SUPERADO',
       'DEMASIADOS_INTENTOS',

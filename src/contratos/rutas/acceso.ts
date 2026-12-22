@@ -28,7 +28,7 @@ export const rutasAcceso = [
     permiso: 'publica',
     cuerpo: z.strictObject({ registro: Id, codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 200, esquema: z.strictObject({ permiso: z.string(), caduca: FechaHora }) },
-    errores: ['CODIGO_SMS'],
+    errores: ['CODIGO_INCORRECTO'],
   }),
   definirRuta({
     id: 'completarRegistro',
@@ -89,7 +89,7 @@ export const rutasAcceso = [
       recordarDispositivo: z.boolean(),
     }),
     respuesta: { estado: 200, esquema: Yo },
-    errores: ['CODIGO_SMS', 'CUENTA_BLOQUEADA', 'DEMASIADOS_INTENTOS'],
+    errores: ['CODIGO_INCORRECTO', 'CUENTA_BLOQUEADA', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'salir',
@@ -126,7 +126,7 @@ export const rutasAcceso = [
       contrasena: z.string().min(10).max(128),
     }),
     respuesta: { estado: 204 },
-    errores: ['CODIGO_SMS'],
+    errores: ['CODIGO_INCORRECTO'],
   }),
   definirRuta({
     id: 'pedirCodigoInvitacion',
@@ -162,7 +162,7 @@ export const rutasAcceso = [
       contrasena: z.string().min(12).max(128),
     }),
     respuesta: { estado: 204 },
-    errores: ['NO_ENCONTRADO', 'CODIGO_SMS', 'DEMASIADOS_INTENTOS'],
+    errores: ['NO_ENCONTRADO', 'CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'iniciarTotp',
@@ -197,6 +197,7 @@ export const rutasAcceso = [
     permiso: 'sesion',
     cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 204 },
+    errores: ['CODIGO_INCORRECTO'],
   }),
   definirRuta({
     id: 'reforzarSesion',
@@ -217,6 +218,6 @@ export const rutasAcceso = [
         }),
     }),
     respuesta: { estado: 204 },
-    errores: ['CODIGO_SMS', 'DEMASIADOS_INTENTOS'],
+    errores: ['CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
 ] as const;

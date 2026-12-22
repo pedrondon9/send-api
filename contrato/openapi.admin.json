@@ -162,7 +162,7 @@
           }
         },
         "x-errores": [
-          "CODIGO_SMS",
+          "CODIGO_INCORRECTO",
           "CUENTA_BLOQUEADA",
           "DEMASIADOS_INTENTOS"
         ]
@@ -313,7 +313,7 @@
           }
         },
         "x-errores": [
-          "CODIGO_SMS"
+          "CODIGO_INCORRECTO"
         ]
       }
     },
@@ -447,7 +447,7 @@
         },
         "x-errores": [
           "NO_ENCONTRADO",
-          "CODIGO_SMS",
+          "CODIGO_INCORRECTO",
           "DEMASIADOS_INTENTOS"
         ]
       }
@@ -556,7 +556,10 @@
               }
             }
           }
-        }
+        },
+        "x-errores": [
+          "CODIGO_INCORRECTO"
+        ]
       }
     },
     "/acceso/reforzar": {
@@ -617,7 +620,7 @@
           }
         },
         "x-errores": [
-          "CODIGO_SMS",
+          "CODIGO_INCORRECTO",
           "DEMASIADOS_INTENTOS"
         ]
       }
@@ -721,6 +724,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -730,7 +736,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/yo/contrasena": {
@@ -1121,7 +1130,8 @@
         "x-errores": [
           "TELEFONO_EN_USO",
           "LIMITE_SUPERADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1160,6 +1170,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -1169,7 +1182,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       },
       "patch": {
         "operationId": "cambiarPuntoRed",
@@ -1203,6 +1219,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -1244,7 +1263,10 @@
               }
             }
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/master/puntos/{id}/invitacion": {
@@ -1285,6 +1307,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -1300,7 +1325,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1342,6 +1369,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -1378,7 +1408,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1420,6 +1452,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -1457,7 +1492,9 @@
         "x-errores": [
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1499,6 +1536,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -1535,7 +1575,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1625,6 +1667,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -1634,7 +1679,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       },
       "post": {
         "operationId": "recargarPuntoRed",
@@ -1671,6 +1719,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -1720,7 +1771,9 @@
           "PIN_BLOQUEADO",
           "SALIDA_EN_ESPERA",
           "LIMITE_SUPERADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1760,6 +1813,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -1808,7 +1864,9 @@
           "ESTADO_NO_VALIDO",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1848,6 +1906,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -1900,7 +1961,9 @@
           "SALDO_INSUFICIENTE",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -2270,7 +2333,8 @@
           "ESTADO_NO_VALIDO",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -2348,7 +2412,8 @@
           "SALDO_INSUFICIENTE",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -2418,7 +2483,8 @@
         },
         "x-errores": [
           "ARCHIVO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -2470,6 +2536,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -2479,7 +2548,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/master/recargas": {
@@ -2666,7 +2738,8 @@
           "VALIDACION",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -2706,6 +2779,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -2749,7 +2825,9 @@
           "SALDO_INSUFICIENTE",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -2929,7 +3007,8 @@
           "PIN_BLOQUEADO",
           "SALIDA_EN_ESPERA",
           "RECLAMACION_ABIERTA",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -2969,6 +3048,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -3011,7 +3093,9 @@
           "ESTADO_NO_VALIDO",
           "PIN_INCORRECTO",
           "PIN_BLOQUEADO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -3232,6 +3316,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -3267,7 +3354,8 @@
           }
         },
         "x-errores": [
-          "ESTADO_NO_VALIDO"
+          "ESTADO_NO_VALIDO",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -3434,6 +3522,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -3443,7 +3534,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/admin/operaciones/{ref}/anular": {
@@ -3482,6 +3576,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -3526,7 +3623,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -3659,6 +3758,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -3689,7 +3791,10 @@
               }
             }
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/admin/clientes/{id}/desbloquear": {
@@ -3727,6 +3832,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -3757,7 +3865,10 @@
               }
             }
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/admin/operaciones/{ref}/devolver-comision": {
@@ -3796,6 +3907,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -3840,7 +3954,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -3973,6 +4089,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -3990,7 +4109,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4032,6 +4153,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -4068,7 +4192,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4200,6 +4326,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -4237,7 +4366,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4279,6 +4410,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -4296,7 +4430,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4338,6 +4474,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -4374,7 +4513,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4521,6 +4662,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -4564,7 +4708,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4606,6 +4752,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -4643,7 +4792,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4823,7 +4974,8 @@
           "NO_ENCONTRADO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4863,6 +5015,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -4909,7 +5064,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -4951,6 +5108,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -4988,7 +5148,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5129,6 +5291,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -5138,7 +5303,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       },
       "patch": {
         "operationId": "cambiarAgencia",
@@ -5172,6 +5340,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -5231,7 +5402,8 @@
         "x-errores": [
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
-          "SEGUNDO_FACTOR"
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -5264,6 +5436,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -5303,7 +5478,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5393,6 +5570,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -5402,7 +5582,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/admin/agencias/{id}/invitacion": {
@@ -5443,6 +5626,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -5459,7 +5645,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5499,6 +5687,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -5543,7 +5734,9 @@
           "TELEFONO_EN_USO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5585,6 +5778,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -5623,7 +5819,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5665,6 +5863,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -5703,7 +5904,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5743,6 +5946,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -5800,7 +6006,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5933,6 +6141,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -5950,7 +6161,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5992,6 +6205,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -6028,7 +6244,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6158,6 +6376,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -6194,8 +6415,9 @@
         "x-errores": [
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
-          "CODIGO_SMS",
-          "DEMASIADOS_INTENTOS"
+          "CODIGO_INCORRECTO",
+          "DEMASIADOS_INTENTOS",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -6237,6 +6459,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -6255,7 +6480,9 @@
           "ESTADO_NO_VALIDO",
           "TELEFONO_EN_USO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6297,6 +6524,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -6333,7 +6563,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6463,6 +6695,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -6499,8 +6734,9 @@
         "x-errores": [
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
-          "CODIGO_SMS",
-          "DEMASIADOS_INTENTOS"
+          "CODIGO_INCORRECTO",
+          "DEMASIADOS_INTENTOS",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -6542,6 +6778,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -6560,7 +6799,9 @@
           "ESTADO_NO_VALIDO",
           "TELEFONO_EN_USO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6602,6 +6843,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -6638,7 +6882,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6803,7 +7049,8 @@
         "x-errores": [
           "SEGUNDO_FACTOR",
           "TELEFONO_EN_USO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6842,6 +7089,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -6851,7 +7101,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       },
       "patch": {
         "operationId": "cambiarMaster",
@@ -6885,6 +7138,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -6933,7 +7189,8 @@
           }
         },
         "x-errores": [
-          "SEGUNDO_FACTOR"
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -7010,6 +7267,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -7019,7 +7279,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/admin/masters/{id}/bloquear": {
@@ -7060,6 +7323,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7097,7 +7363,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7139,6 +7407,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7176,7 +7447,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7218,6 +7491,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7255,7 +7531,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7297,6 +7575,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7313,7 +7594,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7443,6 +7726,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7479,8 +7765,9 @@
         "x-errores": [
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
-          "CODIGO_SMS",
-          "DEMASIADOS_INTENTOS"
+          "CODIGO_INCORRECTO",
+          "DEMASIADOS_INTENTOS",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -7522,6 +7809,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7540,7 +7830,9 @@
           "ESTADO_NO_VALIDO",
           "TELEFONO_EN_USO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7582,6 +7874,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7618,7 +7913,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7658,6 +7955,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -7702,7 +8002,9 @@
           "TELEFONO_EN_USO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7744,6 +8046,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -7781,7 +8086,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7821,6 +8128,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -7876,7 +8186,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7915,6 +8227,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -7924,7 +8239,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       },
       "post": {
         "operationId": "pedirLiquidacion",
@@ -7961,6 +8279,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -8000,7 +8321,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8042,6 +8365,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -8079,7 +8405,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8119,6 +8447,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -8161,7 +8492,9 @@
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
           "RECLAMACION_ABIERTA",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8203,6 +8536,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -8240,7 +8576,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8373,6 +8711,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -8390,7 +8731,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8432,6 +8775,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -8468,7 +8814,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8721,7 +9069,8 @@
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
           "RECLAMACION_ABIERTA",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8763,6 +9112,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -8780,7 +9132,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8820,6 +9174,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -8872,7 +9229,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -8912,6 +9271,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -8956,7 +9318,9 @@
           "SIN_PERMISO",
           "VALIDACION",
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9096,6 +9460,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -9156,7 +9523,9 @@
           "ESTADO_NO_VALIDO",
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9198,6 +9567,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -9235,7 +9607,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9380,6 +9754,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -9398,7 +9775,9 @@
           "ESTADO_NO_VALIDO",
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9440,6 +9819,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -9476,7 +9858,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9518,6 +9902,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -9555,7 +9942,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9689,6 +10078,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -9707,7 +10099,9 @@
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
           "SALIDA_EN_ESPERA",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9749,6 +10143,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -9766,7 +10163,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9806,6 +10205,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -9864,7 +10266,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9904,6 +10308,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -9948,7 +10355,9 @@
           "SIN_PERMISO",
           "VALIDACION",
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -9988,6 +10397,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -10034,7 +10446,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -10074,6 +10488,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -10118,7 +10535,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -10188,7 +10607,8 @@
         },
         "x-errores": [
           "ARCHIVO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -10240,6 +10660,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -10249,7 +10672,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/admin/banco/operaciones": {
@@ -10398,6 +10824,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -10407,7 +10836,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       }
     },
     "/admin/banco/operaciones/{id}/justificantes": {
@@ -10448,6 +10880,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -10457,7 +10892,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-errores": [
+          "NO_ENCONTRADO"
+        ]
       },
       "post": {
         "operationId": "anadirJustificante",
@@ -10494,6 +10932,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -10536,7 +10977,9 @@
         },
         "x-errores": [
           "VALIDACION",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -10576,6 +11019,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -10635,7 +11081,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -10780,6 +11228,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -10797,7 +11248,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -10839,6 +11292,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -10856,7 +11312,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -10898,6 +11356,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -10934,7 +11395,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11043,7 +11506,8 @@
         "x-errores": [
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11235,7 +11699,8 @@
           "VALIDACION",
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11277,6 +11742,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -11295,7 +11763,9 @@
           "ESTADO_NO_VALIDO",
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11335,6 +11805,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -11387,7 +11860,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11427,6 +11902,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -11471,7 +11949,9 @@
           "SIN_PERMISO",
           "VALIDACION",
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11638,7 +12118,8 @@
           "VALIDACION",
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11680,6 +12161,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -11697,7 +12181,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11737,6 +12223,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -11789,7 +12278,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -11829,6 +12320,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -11873,7 +12367,9 @@
           "SIN_PERMISO",
           "VALIDACION",
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12006,6 +12502,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -12071,7 +12570,9 @@
           "VALIDACION",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12113,6 +12614,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -12130,7 +12634,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12172,6 +12678,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -12208,7 +12717,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12350,7 +12861,8 @@
           }
         },
         "x-errores": [
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12389,6 +12901,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -12422,7 +12937,8 @@
           }
         },
         "x-errores": [
-          "ESTADO_NO_VALIDO"
+          "ESTADO_NO_VALIDO",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -12532,6 +13048,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -12573,7 +13092,9 @@
         "x-errores": [
           "VALIDACION",
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12615,6 +13136,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -12632,7 +13156,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12674,6 +13200,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -12710,7 +13239,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12786,6 +13317,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "422": {
             "$ref": "#/components/responses/Error"
           },
@@ -12822,7 +13356,8 @@
           }
         },
         "x-errores": [
-          "SEGUNDO_FACTOR"
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -12973,7 +13508,8 @@
         "x-errores": [
           "VALIDACION",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13106,6 +13642,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -13123,7 +13662,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13165,6 +13706,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -13201,7 +13745,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13409,7 +13955,8 @@
         "x-errores": [
           "SEGUNDO_FACTOR",
           "TELEFONO_EN_USO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13446,6 +13993,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -13492,7 +14042,8 @@
           }
         },
         "x-errores": [
-          "SEGUNDO_FACTOR"
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO"
         ]
       }
     },
@@ -13534,6 +14085,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -13571,7 +14125,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13613,6 +14169,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -13629,7 +14188,9 @@
         "x-errores": [
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13669,6 +14230,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -13713,7 +14277,9 @@
           "TELEFONO_EN_USO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13755,6 +14321,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -13793,7 +14362,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13835,6 +14406,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -13873,7 +14447,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13936,6 +14512,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -13973,7 +14552,9 @@
         "x-errores": [
           "SIN_PERMISO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -14127,6 +14708,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -14144,7 +14728,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -14186,6 +14772,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -14222,7 +14811,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -14380,6 +14971,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -14398,7 +14992,9 @@
           "ESTADO_NO_VALIDO",
           "TELEFONO_EN_USO",
           "SEGUNDO_FACTOR",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -14440,6 +15036,9 @@
           "403": {
             "$ref": "#/components/responses/Error"
           },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
@@ -14476,7 +15075,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "OPERACION_EN_CURSO"
+          "OPERACION_EN_CURSO",
+          "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -15342,13 +15943,14 @@
           "CUENTA_SIN_VERIFICAR",
           "TELEFONO_EN_USO",
           "TELEFONO_NO_VALIDO",
-          "CODIGO_SMS",
+          "CODIGO_INCORRECTO",
           "PRUEBA_NO_VALIDA",
           "SALIDA_EN_ESPERA",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
           "CUERPO_DEMASIADO_GRANDE",
-          "NO_DISPONIBLE"
+          "NO_DISPONIBLE",
+          "NO_IMPLEMENTADO"
         ]
       },
       "Error": {

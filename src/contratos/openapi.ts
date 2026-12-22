@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ESTADO_HTTP_DE_ERROR } from './errores.js';
+import { ESTADO_HTTP_DE_ERROR, type CodigoError } from './errores.js';
 import { esquemasRegistrados, nombreDe } from './registro.js';
 import type { App, DefinicionDeRuta } from './ruta.js';
 
@@ -50,9 +50,24 @@ export interface OpcionesDeContrato {
 const PREFIJO_REF = '#/components/schemas/';
 const ID_TEMPORAL = '__operacion__';
 
-/** Errores que no figuran en `x-errores` pero puede dar cualquier ruta de su clase. */
+/**
+ * `x-errores` de una ruta: los que declara y los que se deducen de su forma. Con
+ * `Idempotency-Key`, una repetición puede estar en curso o traer otra petición; con un `{id}` o
+ * un `{ref}`, puede no existir o no ser de quien pregunta.
+ */
+export function erroresDe(ruta: DefinicionDeRuta): CodigoError[] {
+  const errores = new Set<CodigoError>(ruta.errores ?? []);
+  if (/\{(id|ref)\}/.test(ruta.ruta)) errores.add('NO_ENCONTRADO');
+  if (ruta.idempotente) {
+    errores.add('OPERACION_EN_CURSO');
+    errores.add('IDEMPOTENCIA_DISTINTA');
+  }
+  return [...errores];
+}
+
+/** Estados de error: los de `x-errores` y los que puede dar cualquier ruta de su clase. */
 function estadosDeError(ruta: DefinicionDeRuta): string[] {
-  const estados = new Set<number>((ruta.errores ?? []).map((c) => ESTADO_HTTP_DE_ERROR[c]));
+  const estados = new Set<number>(erroresDe(ruta).map((c) => ESTADO_HTTP_DE_ERROR[c]));
   if (ruta.permiso !== 'publica') {
     estados.add(ESTADO_HTTP_DE_ERROR.NO_AUTENTICADO);
     estados.add(ESTADO_HTTP_DE_ERROR.SIN_PERMISO);
@@ -214,7 +229,8 @@ function operacion(ruta: DefinicionDeRuta, conversion: Conversion, conApps: bool
       content: { 'multipart/form-data': { schema: esquemaDe(ruta.archivo, conversion) } },
     };
   }
-  if (ruta.errores?.length) op['x-errores'] = ruta.errores;
+  const errores = erroresDe(ruta);
+  if (errores.length) op['x-errores'] = errores;
   return op;
 }
 

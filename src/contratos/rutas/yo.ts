@@ -108,7 +108,7 @@ export const rutasYo = [
     permiso: 'cliente',
     cuerpo: z.strictObject({ cambio: Id, codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 204 },
-    errores: ['TELEFONO_EN_USO'],
+    errores: ['CODIGO_INCORRECTO', 'TELEFONO_EN_USO'],
   }),
   definirRuta({
     id: 'pedirCodigoPin',
@@ -140,6 +140,6 @@ export const rutasYo = [
       pin: z.string().regex(/^\d{4}$/),
     }),
     respuesta: { estado: 204 },
-    errores: ['NO_AUTENTICADO', 'CODIGO_SMS', 'DEMASIADOS_INTENTOS'],
+    errores: ['NO_AUTENTICADO', 'CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
 ] as const;

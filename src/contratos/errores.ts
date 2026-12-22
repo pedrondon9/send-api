@@ -30,14 +30,14 @@ export const ESTADO_HTTP_DE_ERROR = {
   CUENTA_SIN_VERIFICAR: 403,
   TELEFONO_EN_USO: 409,
   TELEFONO_NO_VALIDO: 422,
-  CODIGO_SMS: 422,
+  CODIGO_INCORRECTO: 422,
   PRUEBA_NO_VALIDA: 422,
   SALIDA_EN_ESPERA: 409,
   DEMASIADOS_INTENTOS: 429,
   ERROR_INTERNO: 500,
-  // La fase 03 los añade al contrato publicado (decisión 60)
   CUERPO_DEMASIADO_GRANDE: 413,
   NO_DISPONIBLE: 503,
+  NO_IMPLEMENTADO: 501,
 } as const;
 /* eslint-enable propias/importes-sin-number */
 
