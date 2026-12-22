@@ -2,13 +2,13 @@
 
 Claude Code actualiza este archivo al terminar cada fase.
 
-**Fase en curso:** 01, terminada en la rama `fase-01`, pendiente de revisión y de fusionar
+**Fase en curso:** ninguna. La 01 está terminada y fusionada en `main`; la siguiente es la 02, aún sin empezar
 **Versión del contrato:** 1.0.0-borrador.9
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|
 | 00 Revisar y preparar el repositorio | Terminada | 2026-12-19 | Cerrada definitivamente por Pedro. Resultado en `docs/revision-inicial.md`. Solo diseño: aún no hay código ni comandos `pnpm` |
-| 01 Base | Pendiente de revisión | 2026-12-22 | Rama `fase-01`. Arranca, se prueba y se compila, sin negocio. Corregida la primera revisión |
+| 01 Base | Terminada | 2026-12-22 | Fusionada en `main`. Arranca, se prueba y se compila, sin negocio. Revisada y corregida; integración continua en verde |
 | 02 Dinero y comisiones | Pendiente | | |
 | 03 Contrato publicado | Pendiente | | |
 | 04 Libro de movimientos | Pendiente | | |
