@@ -38,3 +38,38 @@ describe('reglas propias de lint', () => {
     expect(await analizar('pruebas/casos-lint/permitido.ts')).toEqual([]);
   });
 });
+
+describe('src/dominio no usa number para el dinero', () => {
+  const codigo = [
+    "export const a = Number('1');",
+    'export const b = Math.floor(1.5);',
+    "export const c = parseInt('2', 10);",
+    "export const d = Number.parseFloat('1');",
+    "export const e = globalThis.parseFloat('1');",
+    "export const f = new Number('1');",
+    'export const g = Number.isInteger(1);',
+    '',
+  ].join('\n');
+
+  // Se analiza con la ruta de un archivo que existe: el análisis con tipos lo necesita
+  async function marcas(ruta: string): Promise<[number, string | null][]> {
+    const [resultado] = await new ESLint({ ignore: false }).lintText(codigo, { filePath: ruta });
+    return (resultado?.messages ?? []).map((m) => [m.line, m.ruleId]);
+  }
+
+  it('marca Number(), parseInt, parseFloat y Math dentro del dominio', async () => {
+    expect(await marcas('src/dominio/resultado.ts')).toEqual([
+      [1, 'no-restricted-syntax'],
+      [2, 'no-restricted-syntax'],
+      [3, 'no-restricted-globals'],
+      [4, 'no-restricted-syntax'],
+      [5, 'no-restricted-syntax'],
+      [6, 'no-restricted-syntax'],
+    ]);
+  });
+
+  it('no se aplica fuera del dominio ni a sus pruebas', async () => {
+    expect(await marcas('src/infra/registros/ocultar.ts')).toEqual([]);
+    expect(await marcas('src/dominio/dinero/xaf.prueba.ts')).toEqual([]);
+  });
+});
