@@ -43,6 +43,7 @@ export const rutasYo = [
     etiqueta: 'yo',
     apps: ['cliente', 'agente', 'admin'],
     permiso: 'sesion',
+    idempotente: true,
     cuerpo: z.strictObject({ actual: z.string(), nueva: z.string().min(10).max(128) }),
     respuesta: { estado: 204 },
   }),
@@ -55,6 +56,7 @@ export const rutasYo = [
     etiqueta: 'yo',
     apps: ['cliente', 'agente', 'admin'],
     permiso: 'sesion',
+    idempotente: true,
     cuerpo: z.strictObject({
       contrasena: z.string(),
       pinActual: z
@@ -106,6 +108,7 @@ export const rutasYo = [
     etiqueta: 'yo',
     apps: ['cliente'],
     permiso: 'cliente',
+    idempotente: true,
     cuerpo: z.strictObject({ cambio: Id, codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 204 },
     errores: ['CODIGO_INCORRECTO', 'TELEFONO_EN_USO'],
@@ -134,6 +137,7 @@ export const rutasYo = [
     etiqueta: 'yo',
     apps: ['cliente'],
     permiso: 'cliente',
+    idempotente: true,
     cuerpo: z.strictObject({
       contrasena: z.string(),
       codigo: z.string().regex(/^\d{6}$/),

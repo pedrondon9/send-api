@@ -656,6 +656,11 @@
           "yo"
         ],
         "x-permiso": "sesion",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -664,6 +669,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -700,7 +708,11 @@
               }
             }
           }
-        }
+        },
+        "x-errores": [
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
       }
     },
     "/yo/pin": {
@@ -711,6 +723,11 @@
           "yo"
         ],
         "x-permiso": "sesion",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -719,6 +736,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -767,7 +787,9 @@
           "VALIDACION",
           "NO_AUTENTICADO",
           "PIN_INCORRECTO",
-          "PIN_BLOQUEADO"
+          "PIN_BLOQUEADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -919,6 +941,11 @@
           "yo"
         ],
         "x-permiso": "cliente",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -968,7 +995,9 @@
         },
         "x-errores": [
           "CODIGO_INCORRECTO",
-          "TELEFONO_EN_USO"
+          "TELEFONO_EN_USO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1053,6 +1082,11 @@
           "yo"
         ],
         "x-permiso": "cliente",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -1061,6 +1095,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -1105,7 +1142,9 @@
         "x-errores": [
           "NO_AUTENTICADO",
           "CODIGO_INCORRECTO",
-          "DEMASIADOS_INTENTOS"
+          "DEMASIADOS_INTENTOS",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },

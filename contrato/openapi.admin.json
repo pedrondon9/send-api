@@ -750,6 +750,11 @@
           "yo"
         ],
         "x-permiso": "sesion",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -758,6 +763,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -794,7 +802,11 @@
               }
             }
           }
-        }
+        },
+        "x-errores": [
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
       }
     },
     "/yo/pin": {
@@ -805,6 +817,11 @@
           "yo"
         ],
         "x-permiso": "sesion",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -813,6 +830,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -861,7 +881,9 @@
           "VALIDACION",
           "NO_AUTENTICADO",
           "PIN_INCORRECTO",
-          "PIN_BLOQUEADO"
+          "PIN_BLOQUEADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -1196,6 +1218,9 @@
         "x-permiso": "red.gestionar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -1222,6 +1247,9 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -1265,7 +1293,9 @@
           }
         },
         "x-errores": [
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -3291,6 +3321,9 @@
         "x-permiso": "operaciones.ver",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -3355,7 +3388,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -3726,12 +3761,15 @@
     "/admin/clientes/{id}/bloquear": {
       "post": {
         "operationId": "bloquearCliente",
-        "summary": "Cierra sus sesiones",
+        "summary": "Cierra sus sesiones. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
         "x-permiso": "clientes.bloquear",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
           {
             "name": "id",
             "in": "path",
@@ -3759,6 +3797,9 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -3793,19 +3834,25 @@
           }
         },
         "x-errores": [
-          "NO_ENCONTRADO"
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
     "/admin/clientes/{id}/desbloquear": {
       "post": {
         "operationId": "desbloquearCliente",
-        "summary": "Vuelve a permitir el acceso",
+        "summary": "Vuelve a permitir el acceso. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
         "x-permiso": "clientes.bloquear",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
           {
             "name": "id",
             "in": "path",
@@ -3833,6 +3880,9 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -3867,7 +3917,10 @@
           }
         },
         "x-errores": [
-          "NO_ENCONTRADO"
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -5317,6 +5370,9 @@
         "x-permiso": "agencias.gestionar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -5403,7 +5459,9 @@
           "SIN_PERMISO",
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6351,6 +6409,9 @@
         "x-permiso": "agencias.gestionar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -6417,7 +6478,9 @@
           "ESTADO_NO_VALIDO",
           "CODIGO_INCORRECTO",
           "DEMASIADOS_INTENTOS",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -6670,6 +6733,9 @@
         "x-permiso": "usuarios.gestionar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -6736,7 +6802,9 @@
           "ESTADO_NO_VALIDO",
           "CODIGO_INCORRECTO",
           "DEMASIADOS_INTENTOS",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7115,6 +7183,9 @@
         "x-permiso": "masters.gestionar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -7141,6 +7212,9 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -7190,7 +7264,9 @@
         },
         "x-errores": [
           "SEGUNDO_FACTOR",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -7701,6 +7777,9 @@
         "x-permiso": "masters.gestionar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -7767,7 +7846,9 @@
           "ESTADO_NO_VALIDO",
           "CODIGO_INCORRECTO",
           "DEMASIADOS_INTENTOS",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -12876,6 +12957,9 @@
         "x-permiso": "tarifas.proponer",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -12938,7 +13022,9 @@
         },
         "x-errores": [
           "ESTADO_NO_VALIDO",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13292,6 +13378,9 @@
         "x-permiso": "configuracion.cambiar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -13318,6 +13407,9 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -13357,7 +13449,9 @@
         },
         "x-errores": [
           "SEGUNDO_FACTOR",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },
@@ -13970,6 +14064,9 @@
         "x-permiso": "usuarios.gestionar",
         "parameters": [
           {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,
@@ -13996,6 +14093,9 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -14043,7 +14143,9 @@
         },
         "x-errores": [
           "SEGUNDO_FACTOR",
-          "NO_ENCONTRADO"
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },

@@ -91,6 +91,7 @@ export const rutasMaster = [
     etiqueta: 'master',
     apps: ['admin'],
     permiso: 'red.gestionar',
+    idempotente: true,
     parametros: z.strictObject({ id: Id }),
     cuerpo: z
       .strictObject({

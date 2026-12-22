@@ -577,6 +577,11 @@
           "yo"
         ],
         "x-permiso": "sesion",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -585,6 +590,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -621,7 +629,11 @@
               }
             }
           }
-        }
+        },
+        "x-errores": [
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
       }
     },
     "/yo/pin": {
@@ -632,6 +644,11 @@
           "yo"
         ],
         "x-permiso": "sesion",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Correcto"
@@ -640,6 +657,9 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -688,7 +708,9 @@
           "VALIDACION",
           "NO_AUTENTICADO",
           "PIN_INCORRECTO",
-          "PIN_BLOQUEADO"
+          "PIN_BLOQUEADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
         ]
       }
     },

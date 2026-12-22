@@ -76,6 +76,7 @@ export const rutasAdminPersonal = [
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'usuarios.gestionar',
+    idempotente: true,
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({
       rol: z

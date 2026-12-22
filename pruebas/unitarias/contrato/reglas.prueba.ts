@@ -36,6 +36,44 @@ describe('Reglas del contrato', () => {
     }
   });
 
+  it('toda escritura lleva Idempotency-Key, salvo las excepciones escritas (petición 23)', () => {
+    const sinClave: Record<string, string> = {
+      // Su respuesta guardada contendría un secreto o una cookie (regla 11)
+      'POST /acceso/registro/completar': 'abre sesión',
+      'POST /acceso/entrar': 'abre sesión',
+      'POST /acceso/segundo-factor': 'abre sesión',
+      'POST /acceso/reforzar': 'refuerza la sesión',
+      'POST /acceso/totp/iniciar': 'devuelve el secreto TOTP',
+      'POST /acceso/totp/confirmar': 'devuelve los códigos de recuperación',
+      'POST /acceso/invitacion/completar': 'abre sesión',
+      'POST /acceso/recuperar/completar': 'abre sesión',
+      'POST /agencia/operaciones/{ref}/recibo': 'lleva el código de cobro',
+      // Envían un código nuevo que anula el anterior: repetirla debe enviar otro
+      'POST /acceso/registro/codigo': 'código nuevo',
+      'POST /acceso/recuperar/codigo': 'código nuevo',
+      'POST /acceso/invitacion/codigo': 'código nuevo',
+      'POST /yo/telefono/codigo': 'código nuevo',
+      'POST /yo/pin/recuperar/codigo': 'código nuevo',
+      'POST /agencia/operaciones/{ref}/anular/codigo': 'código nuevo',
+      'POST /agencia/devoluciones/{id}/codigo': 'código nuevo',
+      // Solo consultan: van por POST para no llevar un código en la URL
+      'POST /acceso/registro/comprobar': 'consulta',
+      'POST /agencia/cobros/buscar': 'consulta',
+      'POST /agencia/monedero/buscar': 'consulta',
+      'POST /admin/tarifas/simular': 'consulta',
+      // Repetirlas da el mismo resultado
+      'POST /acceso/salir': 'idempotente por naturaleza',
+      'DELETE /yo/sesiones/{id}': 'idempotente por naturaleza',
+      'PATCH /monedero/avisos': 'idempotente por naturaleza',
+      'POST /yo/desbloquear': 'idempotente por naturaleza',
+    };
+    const escriturasSinClave = todas
+      .filter((o) => o.metodo !== 'get')
+      .filter((o) => !((o.op.parameters ?? []) as { $ref?: string }[]).some((p) => p.$ref?.endsWith('/Idempotencia')))
+      .map(nombre);
+    expect(escriturasSinClave.sort()).toEqual(Object.keys(sinClave).sort());
+  });
+
   it('toda ruta con {id} o {ref} declara NO_ENCONTRADO', () => {
     for (const o of todas.filter((x) => /\{(id|ref)\}/.test(x.ruta))) {
       expect(erroresDe(o.op), nombre(o)).toContain('NO_ENCONTRADO');
