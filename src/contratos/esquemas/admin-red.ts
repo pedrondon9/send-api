@@ -151,7 +151,8 @@ export const SalidaFondos = z.strictObject({
   master: MasterResumen,
   importe: Xaf,
   cuentaDestino: CuentaDestino.meta({
-    description: 'Número completo solo para quien la pidió, cuando está por_transferir',
+    description:
+      'Número completo solo para quien puede confirmarla, para quien la confirmó mientras está por_transferir, y para quien puede conciliarla',
   }),
   estado: z.enum(['por_confirmar', 'por_transferir', 'completado', 'rechazado', 'caducado']).meta({
     description:
@@ -164,7 +165,7 @@ export const SalidaFondos = z.strictObject({
   confirmadoPor: z.string().min(1).max(120).nullable(),
   puedeTransferir: z
     .boolean()
-    .meta({ description: 'true si está por_transferir y la pidió quien pregunta' }),
+    .meta({ description: 'true si está por_transferir y la confirmó quien pregunta' }),
   rechazadoPor: z.string().min(1).max(120).nullable(),
   motivoRechazo: z.string().min(4).max(300).nullable(),
   operacionBancaria: Id.nullable().meta({ description: 'null hasta transferirla' }),

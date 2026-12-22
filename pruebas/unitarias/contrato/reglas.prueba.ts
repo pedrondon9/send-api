@@ -3,7 +3,7 @@ import { ESTADO_HTTP_DE_ERROR, type CodigoError } from '../../../src/contratos/e
 import { contrato } from '../../../src/contratos/exportacion.js';
 import { PERMISOS } from '../../../src/contratos/ruta.js';
 import { RUTAS } from '../../../src/contratos/rutas/index.js';
-import { entradas, operaciones, propiedades } from '../../apoyo/contrato.js';
+import { entradas, operaciones, propiedades, salida } from '../../apoyo/contrato.js';
 
 const completo = contrato();
 const todas = operaciones(completo);
@@ -120,5 +120,23 @@ describe('Reglas del contrato', () => {
     }
     expect(encontrados.filter((e) => !excepciones.has(e))).toEqual([]);
     expect(encontrados.sort()).toEqual([...excepciones].sort());
+  });
+
+  it('el número completo de una cuenta solo sale en las cuentas de destino (docs/02)', () => {
+    // Reembolso: quien lo tiene en_proceso. Salidas de Send y de fondos por devolver: quien puede
+    // confirmarlas, quien las transfiere y quien las concilia. Las demás salidas llevan los últimos 4
+    const permitidos = new Set(['CuentaDestino', 'CuentaDestinoSend']);
+    const encontrados: string[] = [];
+    let revisados = 0;
+    for (const o of todas) {
+      for (const p of propiedades(completo, salida(o.op), 'salida')) {
+        if (p.nombre !== 'numero' || !JSON.stringify(p.esquema).includes('8,34')) continue;
+        revisados++;
+        const contenedor = p.camino.split('→').pop()?.split('.')[0] ?? '';
+        if (!permitidos.has(contenedor)) encontrados.push(`${nombre(o)} ${p.camino}`);
+      }
+    }
+    expect(revisados).toBeGreaterThan(0);
+    expect(encontrados).toEqual([]);
   });
 });

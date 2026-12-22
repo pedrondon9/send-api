@@ -226,14 +226,29 @@ export const rutasAdminRed = [
     metodo: 'post',
     ruta: '/admin/cambios-cuenta-bancaria/{id}/confirmar',
     resumen:
-      'Aplica la cuenta, avisa por SMS al master y bloquea para revisión sus reembolsos sin resolver. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada',
+      'Quien confirma escribe el número completo. Aplica la cuenta, avisa por SMS al master y bloquea para revisión sus reembolsos sin resolver. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.gestionar',
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({
+      numero: z
+        .string()
+        .regex(/^[A-Z0-9]{8,34}$/)
+        .meta({
+          description:
+            'Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada',
+        }),
+    }),
     respuesta: { estado: 200, esquema: CambioCuentaBancaria },
-    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR', 'OPERACION_EN_CURSO'],
+    errores: [
+      'SIN_PERMISO',
+      'ESTADO_NO_VALIDO',
+      'SEGUNDO_FACTOR',
+      'OPERACION_EN_CURSO',
+      'VALIDACION',
+    ],
   }),
   definirRuta({
     id: 'rechazarCambioCuentaBancaria',
@@ -847,7 +862,7 @@ export const rutasAdminRed = [
     metodo: 'post',
     ruta: '/admin/fondos-por-devolver/salidas/{id}/confirmar',
     resumen:
-      'Segunda persona, siempre antes de transferir. Ni quien la pidió ni alguien con relación reciente. Requiere sesión reforzada',
+      'Segunda persona, siempre antes de transferir. Ni quien la pidió ni alguien con relación reciente. Ve completa la cuenta de destino. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.recargar',
@@ -861,7 +876,7 @@ export const rutasAdminRed = [
     metodo: 'post',
     ruta: '/admin/fondos-por-devolver/salidas/{id}/transferir',
     resumen:
-      'Registra la transferencia ya hecha. Solo quien la pidió, y después de confirmada. Queda pendiente de conciliar. Requiere sesión reforzada',
+      'Registra la transferencia ya hecha. Solo quien la confirmó, nunca quien la pidió. Queda pendiente de que la concilie una tercera persona. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.recargar',
@@ -892,7 +907,7 @@ export const rutasAdminRed = [
     metodo: 'post',
     ruta: '/admin/fondos-por-devolver/salidas/{id}/rechazar',
     resumen:
-      'Con motivo. Lo apartado vuelve a fondos por devolver. Si está por_transferir, solo quien la pidió y con sinTransferencia en true',
+      'Con motivo. Lo apartado vuelve a fondos por devolver. Si está por_transferir, solo quien la confirmó y con sinTransferencia en true',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.recargar',

@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { FechaHora, Id, JustificanteCentral, MasterResumen, Xaf, XafConSigno } from './comunes.js';
+import {
+  CuentaBancaria,
+  FechaHora,
+  Id,
+  JustificanteCentral,
+  MasterResumen,
+  Xaf,
+  XafConSigno,
+} from './comunes.js';
 import { registrar, fecha } from '../registro.js';
 
 export const Tesoreria = z.strictObject({
@@ -15,6 +23,57 @@ export const Tesoreria = z.strictObject({
   }),
 });
 registrar(Tesoreria, 'Tesoreria');
+
+export const UsoCuentaSend = z.enum(['ganancias', 'iva', 'capital']).meta({
+  description:
+    'Salidas que puede recibir: retiradas de ganancias, pagos de IVA o devoluciones de capital. Hay una vigente por uso',
+});
+registrar(UsoCuentaSend, 'UsoCuentaSend');
+
+export const CuentaDestinoSend = z.strictObject({
+  id: Id,
+  uso: UsoCuentaSend,
+  banco: z.string().min(2).max(80),
+  titular: z.string().min(1).max(120),
+  ultimos4: z
+    .string()
+    .regex(/^[A-Z0-9]{4}$/)
+    .meta({ description: 'Últimos 4 caracteres del número' }),
+  numero: z
+    .string()
+    .regex(/^[A-Z0-9]{8,34}$/)
+    .nullable()
+    .meta({
+      description:
+        'Completo solo en una salida, para quien puede confirmarla, quien la confirmó y debe transferirla, y quien puede conciliarla. null en los demás casos y en la lista de cuentas',
+    }),
+  vigente: z.boolean().meta({
+    description:
+      'Una salida pedida hacia una cuenta que deja de estar vigente no se puede confirmar: se rechaza y se pide otra',
+  }),
+  registradaEn: FechaHora,
+});
+registrar(CuentaDestinoSend, 'CuentaDestinoSend');
+
+export const CambioCuentaDestino = z.strictObject({
+  id: Id,
+  uso: UsoCuentaSend,
+  cuentaAnterior: CuentaBancaria.nullable().meta({
+    description: 'null si es la primera de su uso',
+  }),
+  cuentaNueva: CuentaBancaria,
+  motivo: z.string().min(4).max(300),
+  estado: z.enum(['pendiente', 'completado', 'rechazado', 'caducado']),
+  solicitadoPor: z.string().min(1).max(120),
+  solicitadoEn: FechaHora,
+  confirmadoPor: z.string().min(1).max(120).nullable(),
+  rechazadoPor: z.string().min(1).max(120).nullable(),
+  motivoRechazo: z.string().min(4).max(300).nullable(),
+  caducaEn: FechaHora.nullable().meta({
+    description: 'Plazo para confirmarlo. null si no está pendiente',
+  }),
+});
+registrar(CambioCuentaDestino, 'CambioCuentaDestino');
 
 export const MovimientoCentral = z.strictObject({
   id: Id,
@@ -50,9 +109,13 @@ export const MovimientoCentral = z.strictObject({
   solicitadoEn: FechaHora,
   confirmadoPor: z.string().min(1).max(120).nullable(),
   confirmadoEn: FechaHora.nullable(),
+  cuentaDestino: CuentaDestinoSend.nullable().meta({
+    description:
+      'En una salida, la cuenta elegida al pedirla, del uso que le toca. null en una reinversión o una aportación',
+  }),
   puedeTransferir: z
     .boolean()
-    .meta({ description: 'true si está por_transferir y lo pidió quien pregunta' }),
+    .meta({ description: 'true si está por_transferir y lo confirmó quien pregunta' }),
   rechazadoPor: z.string().min(1).max(120).nullable(),
   motivoRechazo: z.string().min(4).max(300).nullable(),
   operacionBancaria: Id.nullable().meta({

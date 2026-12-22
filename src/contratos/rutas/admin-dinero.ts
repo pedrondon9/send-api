@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { MovimientoCentral, Tesoreria, TransferenciaDevuelta } from '../esquemas/admin-dinero.js';
+import {
+  CambioCuentaDestino,
+  CuentaDestinoSend,
+  MovimientoCentral,
+  Tesoreria,
+  TransferenciaDevuelta,
+} from '../esquemas/admin-dinero.js';
 import {
   Id,
   JustificanteCentral,
@@ -309,6 +315,13 @@ export const rutasAdminDinero = [
         .boolean()
         .meta({ description: 'En una entrada encontrada, obligatorio y true' })
         .optional(),
+      aCuentaDestino: z
+        .boolean()
+        .meta({
+          description:
+            'En una salida encontrada, obligatorio y true: confirma que fue a la cuenta de destino que guarda la salida',
+        })
+        .optional(),
       fechaValor: fecha().meta({ description: 'Obligatoria si encontrada' }).optional(),
       importeVisto: Xaf.meta({
         description: 'Obligatorio si encontrada. Si no es el mismo importe, VALIDACION',
@@ -486,16 +499,26 @@ export const rutasAdminDinero = [
         .max(5)
         .meta({ description: 'Obligatorio en una aportación de capital' })
         .optional(),
+      cuentaDestino: Id.meta({
+        description:
+          'Obligatoria en una retirada de ganancias o una devolución de capital: la cuenta vigente de su uso. Si ya no lo es, ESTADO_NO_VALIDO. No se envía en una reinversión ni en una aportación',
+      }).optional(),
     }),
     respuesta: { estado: 201, esquema: MovimientoCentral },
-    errores: ['VALIDACION', 'SALDO_INSUFICIENTE', 'SEGUNDO_FACTOR', 'OPERACION_EN_CURSO'],
+    errores: [
+      'VALIDACION',
+      'SALDO_INSUFICIENTE',
+      'SEGUNDO_FACTOR',
+      'OPERACION_EN_CURSO',
+      'ESTADO_NO_VALIDO',
+    ],
   }),
   definirRuta({
     id: 'confirmarMovimientoTesoreria',
     metodo: 'post',
     ruta: '/admin/tesoreria/movimientos/{id}/confirmar',
     resumen:
-      'Segunda persona, siempre antes de transferir. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada',
+      'Segunda persona, siempre antes de transferir. Ni quien lo pidió ni alguien con relación reciente. Ve completa la cuenta de destino. ESTADO_NO_VALIDO si esa cuenta ya no está vigente: se rechaza y se pide otra. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'ganancias.retirar',
@@ -515,7 +538,7 @@ export const rutasAdminDinero = [
     metodo: 'post',
     ruta: '/admin/tesoreria/movimientos/{id}/transferir',
     resumen:
-      'Registra la transferencia ya hecha. Solo quien lo pidió, y después de confirmado. Queda pendiente de conciliar. Requiere sesión reforzada',
+      'Registra la transferencia ya hecha. Solo quien lo confirmó, nunca quien lo pidió. Queda pendiente de que lo concilie una tercera persona. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'ganancias.retirar',
@@ -546,7 +569,7 @@ export const rutasAdminDinero = [
     metodo: 'post',
     ruta: '/admin/tesoreria/movimientos/{id}/rechazar',
     resumen:
-      'Con motivo. Devuelve lo apartado. Si está por_transferir, solo quien lo pidió y con sinTransferencia en true',
+      'Con motivo. Devuelve lo apartado. Si está por_transferir, solo quien lo confirmó y con sinTransferencia en true',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'ganancias.retirar',
@@ -561,6 +584,101 @@ export const rutasAdminDinero = [
     }),
     respuesta: { estado: 200, esquema: MovimientoCentral },
     errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'OPERACION_EN_CURSO'],
+  }),
+  definirRuta({
+    id: 'listarCuentasDestinoTesoreria',
+    metodo: 'get',
+    ruta: '/admin/tesoreria/cuentas-destino',
+    resumen: 'Cuentas de destino de Send de ganancias o de capital, con los últimos 4 del número',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'ganancias.retirar',
+    consulta: z.strictObject({
+      vigente: z.boolean().meta({ description: 'Sin él, todas' }).optional(),
+    }),
+    respuesta: { estado: 200, esquema: z.strictObject({ elementos: z.array(CuentaDestinoSend) }) },
+  }),
+  definirRuta({
+    id: 'pedirCambioCuentaDestinoTesoreria',
+    metodo: 'post',
+    ruta: '/admin/tesoreria/cuentas-destino',
+    resumen:
+      'Pide registrar o cambiar la cuenta de destino de ganancias o de capital. Sustituye a otra petición pendiente del mismo uso. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'ganancias.retirar',
+    idempotente: true,
+    cuerpo: z.strictObject({
+      uso: z.enum(['ganancias', 'capital']),
+      banco: z.string().min(2).max(80),
+      titular: z.string().min(1).max(120),
+      numero: z
+        .string()
+        .regex(/^[A-Z0-9]{8,34}$/)
+        .meta({ description: 'Sin espacios ni guiones' }),
+      motivo: z.string().min(4).max(300),
+    }),
+    respuesta: { estado: 201, esquema: CambioCuentaDestino },
+    errores: ['SEGUNDO_FACTOR'],
+  }),
+  definirRuta({
+    id: 'listarCambiosCuentaDestinoTesoreria',
+    metodo: 'get',
+    ruta: '/admin/tesoreria/cambios-cuenta-destino',
+    resumen:
+      'Altas y cambios de cuentas de destino de ganancias o de capital, para confirmar los pendientes',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'ganancias.retirar',
+    consulta: z.strictObject({
+      estado: z.enum(['pendiente', 'completado', 'rechazado', 'caducado']).optional(),
+      cursor: z.string().optional(),
+      limite: z.int().min(1).max(100).meta({ default: 25 }).optional(),
+    }),
+    respuesta: {
+      estado: 200,
+      esquema: z.strictObject({
+        elementos: z.array(CambioCuentaDestino),
+        siguiente: z.string().nullable(),
+      }),
+    },
+  }),
+  definirRuta({
+    id: 'confirmarCambioCuentaDestinoTesoreria',
+    metodo: 'post',
+    ruta: '/admin/tesoreria/cambios-cuenta-destino/{id}/confirmar',
+    resumen:
+      'Quien confirma escribe el número completo. La cuenta nueva pasa a ser la vigente de su uso; las salidas pedidas hacia la anterior ya no se pueden confirmar. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'ganancias.retirar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({
+      numero: z
+        .string()
+        .regex(/^[A-Z0-9]{8,34}$/)
+        .meta({
+          description:
+            'Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada',
+        }),
+    }),
+    respuesta: { estado: 200, esquema: CambioCuentaDestino },
+    errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR'],
+  }),
+  definirRuta({
+    id: 'rechazarCambioCuentaDestinoTesoreria',
+    metodo: 'post',
+    ruta: '/admin/tesoreria/cambios-cuenta-destino/{id}/rechazar',
+    resumen: 'Con motivo. No cambia nada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'ganancias.retirar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({ motivo: z.string().min(4).max(300) }),
+    respuesta: { estado: 200, esquema: CambioCuentaDestino },
+    errores: ['ESTADO_NO_VALIDO'],
   }),
   definirRuta({
     id: 'listarMovimientosIva',
@@ -602,16 +720,28 @@ export const rutasAdminDinero = [
     apps: ['admin'],
     permiso: 'iva.pagar',
     idempotente: true,
-    cuerpo: z.strictObject({ importe: Xaf, motivo: z.string().min(4).max(300) }),
+    cuerpo: z.strictObject({
+      importe: Xaf,
+      motivo: z.string().min(4).max(300),
+      cuentaDestino: Id.meta({
+        description: 'La cuenta vigente para el IVA. Si ya no lo es, ESTADO_NO_VALIDO',
+      }),
+    }),
     respuesta: { estado: 201, esquema: MovimientoCentral },
-    errores: ['VALIDACION', 'SALDO_INSUFICIENTE', 'SEGUNDO_FACTOR', 'OPERACION_EN_CURSO'],
+    errores: [
+      'VALIDACION',
+      'SALDO_INSUFICIENTE',
+      'SEGUNDO_FACTOR',
+      'OPERACION_EN_CURSO',
+      'ESTADO_NO_VALIDO',
+    ],
   }),
   definirRuta({
     id: 'confirmarMovimientoIva',
     metodo: 'post',
     ruta: '/admin/iva/pagos/{id}/confirmar',
     resumen:
-      'Segunda persona, siempre antes de transferir. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada',
+      'Segunda persona, siempre antes de transferir. Ni quien lo pidió ni alguien con relación reciente. Ve completa la cuenta de destino. ESTADO_NO_VALIDO si esa cuenta ya no está vigente: se rechaza y se pide otra. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'iva.pagar',
@@ -625,7 +755,7 @@ export const rutasAdminDinero = [
     metodo: 'post',
     ruta: '/admin/iva/pagos/{id}/transferir',
     resumen:
-      'Registra la transferencia ya hecha. Solo quien lo pidió, y después de confirmado. Queda pendiente de conciliar. Requiere sesión reforzada',
+      'Registra la transferencia ya hecha. Solo quien lo confirmó, nunca quien lo pidió. Queda pendiente de que lo concilie una tercera persona. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'iva.pagar',
@@ -656,7 +786,7 @@ export const rutasAdminDinero = [
     metodo: 'post',
     ruta: '/admin/iva/pagos/{id}/rechazar',
     resumen:
-      'Con motivo. Devuelve lo apartado. Si está por_transferir, solo quien lo pidió y con sinTransferencia en true',
+      'Con motivo. Devuelve lo apartado. Si está por_transferir, solo quien lo confirmó y con sinTransferencia en true',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'iva.pagar',
@@ -671,6 +801,99 @@ export const rutasAdminDinero = [
     }),
     respuesta: { estado: 200, esquema: MovimientoCentral },
     errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'OPERACION_EN_CURSO'],
+  }),
+  definirRuta({
+    id: 'listarCuentasDestinoIva',
+    metodo: 'get',
+    ruta: '/admin/iva/cuentas-destino',
+    resumen: 'Cuentas de destino de Send del IVA, con los últimos 4 del número',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'iva.pagar',
+    consulta: z.strictObject({
+      vigente: z.boolean().meta({ description: 'Sin él, todas' }).optional(),
+    }),
+    respuesta: { estado: 200, esquema: z.strictObject({ elementos: z.array(CuentaDestinoSend) }) },
+  }),
+  definirRuta({
+    id: 'pedirCambioCuentaDestinoIva',
+    metodo: 'post',
+    ruta: '/admin/iva/cuentas-destino',
+    resumen:
+      'Pide registrar o cambiar la cuenta de destino del IVA. Sustituye a otra petición pendiente del mismo uso. No cambia nada hasta que otra persona lo confirme. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'iva.pagar',
+    idempotente: true,
+    cuerpo: z.strictObject({
+      banco: z.string().min(2).max(80),
+      titular: z.string().min(1).max(120),
+      numero: z
+        .string()
+        .regex(/^[A-Z0-9]{8,34}$/)
+        .meta({ description: 'Sin espacios ni guiones' }),
+      motivo: z.string().min(4).max(300),
+    }),
+    respuesta: { estado: 201, esquema: CambioCuentaDestino },
+    errores: ['SEGUNDO_FACTOR'],
+  }),
+  definirRuta({
+    id: 'listarCambiosCuentaDestinoIva',
+    metodo: 'get',
+    ruta: '/admin/iva/cambios-cuenta-destino',
+    resumen: 'Altas y cambios de cuentas de destino del IVA, para confirmar los pendientes',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'iva.pagar',
+    consulta: z.strictObject({
+      estado: z.enum(['pendiente', 'completado', 'rechazado', 'caducado']).optional(),
+      cursor: z.string().optional(),
+      limite: z.int().min(1).max(100).meta({ default: 25 }).optional(),
+    }),
+    respuesta: {
+      estado: 200,
+      esquema: z.strictObject({
+        elementos: z.array(CambioCuentaDestino),
+        siguiente: z.string().nullable(),
+      }),
+    },
+  }),
+  definirRuta({
+    id: 'confirmarCambioCuentaDestinoIva',
+    metodo: 'post',
+    ruta: '/admin/iva/cambios-cuenta-destino/{id}/confirmar',
+    resumen:
+      'Quien confirma escribe el número completo. La cuenta nueva pasa a ser la vigente de su uso; las salidas pedidas hacia la anterior ya no se pueden confirmar. Ni quien lo pidió ni alguien con relación reciente. Requiere sesión reforzada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'iva.pagar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({
+      numero: z
+        .string()
+        .regex(/^[A-Z0-9]{8,34}$/)
+        .meta({
+          description:
+            'Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada',
+        }),
+    }),
+    respuesta: { estado: 200, esquema: CambioCuentaDestino },
+    errores: ['SIN_PERMISO', 'VALIDACION', 'ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR'],
+  }),
+  definirRuta({
+    id: 'rechazarCambioCuentaDestinoIva',
+    metodo: 'post',
+    ruta: '/admin/iva/cambios-cuenta-destino/{id}/rechazar',
+    resumen: 'Con motivo. No cambia nada',
+    etiqueta: 'admin',
+    apps: ['admin'],
+    permiso: 'iva.pagar',
+    idempotente: true,
+    parametros: z.strictObject({ id: Id }),
+    cuerpo: z.strictObject({ motivo: z.string().min(4).max(300) }),
+    respuesta: { estado: 200, esquema: CambioCuentaDestino },
+    errores: ['ESTADO_NO_VALIDO'],
   }),
   definirRuta({
     id: 'listarTransferenciasDevueltas',
