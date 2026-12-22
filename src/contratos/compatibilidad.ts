@@ -63,7 +63,8 @@ function resolver(documento: Objeto, valor: unknown): { esquema: Objeto; ref?: s
 
 class Comparador {
   readonly cambios: Cambio[] = [];
-  private readonly vistos = new Set<string>();
+  /** Los `$ref` que se están comparando ahora, de fuera adentro: solo corta un ciclo real. */
+  private readonly enCurso = new Set<string>();
 
   constructor(
     private readonly antes: Objeto,
@@ -82,11 +83,23 @@ class Comparador {
   comparar(a: unknown, b: unknown, sentido: Sentido, donde: string): void {
     const ra = resolver(this.antes, a);
     const rb = resolver(this.despues, b);
-    if (ra.ref !== undefined && rb.ref !== undefined) {
-      const clave = `${ra.ref}|${rb.ref}|${sentido}`;
-      if (this.vistos.has(clave)) return;
-      this.vistos.add(clave);
+    // Un esquema compartido se compara en cada sitio donde aparece, para decir dónde rompe
+    const clave =
+      ra.ref !== undefined && rb.ref !== undefined ? `${ra.ref}|${rb.ref}|${sentido}` : undefined;
+    if (clave !== undefined) {
+      if (this.enCurso.has(clave)) return;
+      this.enCurso.add(clave);
     }
+    try {
+      this.compararResueltos(ra.esquema, rb.esquema, sentido, donde);
+    } finally {
+      if (clave !== undefined) this.enCurso.delete(clave);
+    }
+  }
+
+  private compararResueltos(a: Objeto, b: Objeto, sentido: Sentido, donde: string): void {
+    const ra = { esquema: a };
+    const rb = { esquema: b };
     const ea = separarNulo(normalizar(this.antes, ra.esquema));
     const eb = separarNulo(normalizar(this.despues, rb.esquema));
     if (ea.nulo !== eb.nulo) {

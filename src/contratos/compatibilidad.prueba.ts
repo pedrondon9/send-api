@@ -282,6 +282,22 @@ describe('clasifica cada cambio como docs/10', () => {
     });
   });
 
+  it('un cambio en un esquema compartido se anota en cada sitio donde aparece', () => {
+    const conImporte = (patron: string) => (c: Esquema) => {
+      cosa(c).properties['importe'] = { $ref: '#/components/schemas/Importe' };
+      cuerpo(c).properties['importe'] = { $ref: '#/components/schemas/Importe' };
+      ((c['components'] as Esquema)['schemas'] as Esquema)['Importe'] = {
+        type: 'string',
+        pattern: patron,
+      };
+    };
+    const cambios = compararContratos(con(conImporte('^\\d+$')), con(conImporte('^[1-9]\\d*$')));
+    expect(cambios.map((c) => c.donde)).toEqual([
+      'POST /cosas cuerpo.importe',
+      'POST /cosas respuesta 201.importe',
+    ]);
+  });
+
   it('no entra en bucle con esquemas recursivos', () => {
     const recursivo = (c: Esquema) => {
       cosa(c).properties['hijos'] = { type: 'array', items: { $ref: '#/components/schemas/Cosa' } };
