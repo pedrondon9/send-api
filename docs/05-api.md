@@ -41,13 +41,19 @@ El funcionamiento interno está en `docs/03-arquitectura.md`.
 **Enlaces de un solo uso.** Al repetir una petición que devuelve un enlace, la API responde con el mismo recurso, sin crear otro y sin volver a mostrar el enlace: `enlaceVisible: false` y `enlace: null`. El enlace no se guarda con el resultado de la petición. Si se perdió, se genera otro y el anterior deja de valer.
 
 ## Rutas
-Están en `contrato/openapi.json`, con 237 operaciones. Extensiones propias:
+Están en `contrato/openapi.json`, con 256 operaciones. Las que aún no tienen negocio responden 501 `NO_IMPLEMENTADO`. Extensiones propias:
 
 | Clave | Significado |
 |---|---|
 | `x-apps` | Aplicaciones que la usan: `cliente`, `agente`, `admin` |
 | `x-permiso` | `publica`, `sesion` (cualquier usuario), `cliente` (solo clientes), `agencia`, `red.…` (solo el rol master, siempre sobre su red) o una clave de permiso de `docs/02` |
-| `x-errores` | Errores de negocio que puede devolver |
+| `x-errores` | Errores de negocio que puede devolver. Incluye siempre `NO_ENCONTRADO` en las rutas con `{id}` o `{ref}`, y `OPERACION_EN_CURSO` e `IDEMPOTENCIA_DISTINTA` en las que llevan `Idempotency-Key` |
+
+**Qué rutas llevan `Idempotency-Key` (petición 23).** Toda escritura que crea algo o tiene efectos, también las que no mueven dinero. No la llevan, por un motivo escrito en la prueba `pruebas/unitarias/contrato/reglas.prueba.ts`:
+- las que devuelven un secreto o abren una sesión, porque la respuesta guardada lo contendría: `acceso/registro/completar`, `entrar`, `segundo-factor`, `reforzar`, `totp/iniciar`, `totp/confirmar`, `invitacion/completar`, `recuperar/completar` y el recibo;
+- las que envían un código nuevo, porque repetir debe enviar otro: `…/codigo` en registro, recuperación, invitación, teléfono, recuperación del PIN, anulación y devoluciones;
+- las que solo consultan: `registro/comprobar`, `cobros/buscar`, `monedero/buscar` y `tarifas/simular`;
+- las que dan lo mismo al repetirlas: `acceso/salir`, `DELETE yo/sesiones/{id}`, `PATCH monedero/avisos` y `yo/desbloquear`.
 
 ## Notas
 - **PIN.** `yo/pin` exige `pinActual` si `Yo.pinCreado` es `true`. Tras un desbloqueo es `false` y se crea uno nuevo. El cliente que lo olvidó usa `yo/pin/recuperar`. `yo/telefono/…` y `yo/pin/recuperar…` son solo del cliente: cualquier otro recibe `SIN_PERMISO`.
@@ -84,7 +90,7 @@ Están en `contrato/openapi.json`, con 237 operaciones. Extensiones propias:
 - `PATCH` de un usuario no asciende a superadmin, y `PATCH` de una agencia no cambia el teléfono de acceso.
 - El campo `telefono` de `GET /agencias` es el público.
 - `estadoCuenta`, `segundoFactorActivo` e `invitacionCaducaEn` de una agencia son los de su titular. El agente no usa TOTP: `segundoFactorActivo` indica que comprobó su teléfono.
-- **Segunda persona.** `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"` significa que esa persona no puede confirmar por la regla de los 30 días de `docs/02`; debe hacerlo otra.
+- **Segunda persona.** Toda petición de dos personas trae `puedeConfirmar` y, si es `false`, `motivoNoConfirmar`: `solicitante` (la pidió, o es la persona afectada), `relacion_reciente` (regla de los 30 días de `docs/02`), `participo` (en una incidencia, la abrió, la reabrió o resolvió la primera), `paso_pendiente` (falta un paso, como comprobar el teléfono nuevo) o `estado` (ya no está pendiente). Confirmar pese a la regla de los 30 días responde `SIN_PERMISO` con `detalle.motivo = "relacion_reciente"`.
 - **Demasiados intentos.** Durante un bloqueo automático, `entrar`, `segundo-factor` y `reforzar` responden `DEMASIADOS_INTENTOS` sin comprobar la contraseña ni el código, con `detalle.esperaSegundos`. Responden igual si la cuenta no existe. `CUENTA_BLOQUEADA` queda para el bloqueo manual.
 - `bloqueo.hasta` es el fin de un bloqueo automático, y `null` en uno manual.
 - **Reembolsos.** `tomar` antes de transferir; después, `aprobar` o `rechazar`. Aprobar uno `pendiente` responde `ESTADO_NO_VALIDO`; resolver uno que tomó otra persona, `SIN_PERMISO`. Rechazar uno `en_proceso` sin `sinTransferencia: true` responde `VALIDACION`. `tomadoPorMi` indica si puede resolverlo quien pregunta.
@@ -95,20 +101,18 @@ Están en `contrato/openapi.json`, con 237 operaciones. Extensiones propias:
 - `admin/informes/reembolsos` incluye los que tuvieron algún paso en el periodo. `totalAprobado` suma solo los aprobados en él.
 - `reembolsosReservados` no está incluido en `saldo`.
 - `admin/aprobaciones` es el informe de acciones de dos personas, en JSON con cursor o en CSV con todo el periodo. `segundaPersona` aparece también en la auditoría.
-- Una recarga de master se anula **solo** en `admin/recargas/{id}/anular`, con sesión reforzada y antes de que la acepte. La de un punto de venta, su master en `master/recargas-puntos/{id}/anular`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`. Hace lo mismo con los reembolsos y los movimientos de la central.
+- Una recarga de master se anula **solo** en `admin/recargas/{id}/anular`, con motivo y sesión reforzada. Sin verificar, se anula al momento y sin mover dinero. Verificada, o ya aceptada, crea una petición que otra persona confirma en `admin/anulaciones-recarga`: la verificada libera el número del ingreso, y la aceptada se revierte con su asiento. Si el master ya no tiene ese saldo, confirmar responde `SALDO_INSUFICIENTE`, no mueve nada y crea una alerta. La de un punto de venta, su master en `master/recargas-puntos/{id}/anular`. `admin/operaciones/{ref}/anular` la rechaza con `ESTADO_NO_VALIDO` e indica la ruta correcta en `detalle.ruta`. Hace lo mismo con los reembolsos y los movimientos de la central.
 - El punto de venta no ve quién anuló una recarga ni el motivo. El master no ve quién tomó su reembolso, la transferencia ni el motivo de un rechazo: usa `Reembolso`, y la central, `ReembolsoAdmin`.
 - El master no ve nombres, teléfonos ni documentos de los clientes de su red.
 - El número de documento completo solo viaja hacia el servidor. Las respuestas llevan los últimos 4.
 - En CSV, las celdas que empiezan por `=`, `+`, `-` o `@` se neutralizan.
-
-## Decidido y pendiente de entrar en el contrato
-`1.0.0-borrador.9` **todavía no incluye** lo siguiente. Lo añade la fase 03. Reglas en `docs/02-reglas-de-negocio.md`; los nombres son una propuesta.
-- **Cuentas de destino de Send:** rutas para pedir, listar, confirmar y rechazar su registro. `POST admin/tesoreria/movimientos` (salidas) y `admin/iva/pagos` eligen una. `MovimientoCentral` añade `cuentaDestino`, con el número completo solo para quien puede confirmar, transferir o conciliar. `transferir`, y `rechazar` una ya confirmada, pasan de quien la pidió a quien la confirmó. `verificar` exige declarar que fue a la cuenta de destino.
-- **Fondos por devolver:** en `admin/fondos-por-devolver/salidas/{id}`, `transferir`, y `rechazar` una ya confirmada, pasan también a quien la confirmó, que recibe el número completo.
+- **Cuentas de destino de Send.** Las salidas de tesorería y los pagos del IVA solo van a una cuenta registrada: se piden en `admin/tesoreria/cuentas-destino` o `admin/iva/cuentas-destino`, y otra persona las confirma o rechaza en `…/cambios-cuenta-destino`. `MovimientoCentral.cuentaDestino` lleva el número completo solo para quien puede confirmar, transferir o conciliar. `transferir`, y `rechazar` una ya confirmada, son de quien la confirmó; `verificar` exige `aCuentaDestino`. Si quien confirmó ya no puede seguir, la central la pasa a otra persona en `…/reasignar`.
+- **Fondos por devolver.** En `admin/fondos-por-devolver/salidas/{id}`, `transferir` y `rechazar` una ya confirmada son también de quien la confirmó, que recibe el número completo.
 - **Confirmar una cuenta bancaria,** de un master o de Send, exige `numero` completo. Si no coincide, `VALIDACION` con `detalle.motivo = "numero_no_coincide"`.
-- **Incidencias:** `rechazar` responde `SIN_PERMISO` a quien la abrió. Ruta para reabrir. Abrir una de `anulacion` si no anuló un agente, o de una entrega sin hacer, responde `ESTADO_NO_VALIDO`.
-- **Código de cobro en espera:** `OperacionClienteDetalle.codigo` es `null` en los envíos pendientes mientras `Yo.espera` no sea `null`.
-- **Cliente bloqueado:** `CUENTA_BLOQUEADA` al buscar o confirmar un retiro o una recarga suyos. Rutas para retener un envío y quitar la retención, con `operaciones.anular`.
-- **Importes mínimos** en recargas, retiros y reembolsos, y ningún importe de 0 en una entrada de dinero.
-- **Códigos de error nuevos:** `NO_DISPONIBLE` 503 y `CUERPO_DEMASIADO_GRANDE` 413, en `CodigoError` (decisión 60). El código ya los usa.
-- **Errores que faltan en `x-errores`:** `PRODUCTO_INACTIVO` al pagar un cobro y al confirmar en el monedero, y código equivocado en `acceso/totp/confirmar` y `yo/telefono/confirmar`.
+- **Incidencias.** `rechazar` responde `SIN_PERMISO` a quien la abrió. Se reabren en `admin/incidencias/{id}/reabrir` hasta `reabribleHasta`. Abrir una de `anulacion` que no hizo un agente, o de una entrega sin hacer, responde `ESTADO_NO_VALIDO`.
+- **Código de cobro en espera.** `OperacionClienteDetalle.codigo` es `null` en los envíos pendientes mientras `Yo.espera` no sea `null`.
+- **Cliente bloqueado.** Buscar o confirmar una recarga o un retiro suyos responde `CUENTA_BLOQUEADA`. La central retiene un envío en `admin/operaciones/{ref}/retener` y lo libera en `quitar-retencion`, con `operaciones.anular`. Bloquear y desbloquear un cliente llevan `Idempotency-Key` y sesión reforzada.
+- **Importes.** Ninguna entrada de dinero admite 0 (`XafPositivo`). Solo lo admiten `comisionVista`, el efectivo de la caja y los valores de una tarifa. Recargas y retiros tienen además su mínimo, en los parámetros `importe_minimo_recarga` e `importe_minimo_retiro`.
+- **Monedero.** Sus rutas exigen el permiso `cliente`: un agente o la central reciben `SIN_PERMISO`. Anular desde la app exige el PIN. `comisionVista` también en los retiros.
+- **Tarifa.** `Comisiones` usa el sufijo `Pb` en los porcentajes, en puntos básicos (3000 = 30 %). `appSobreAgenciaPb` y `appRedondeo` sirven para sugerir la comisión de la app; cada tramo lleva la suya. `tarifas/simular` y `VALIDACION` al guardar devuelven los errores con `campo` y `motivo`, como los da `validarTarifa`: entre ellos `suma_fuera_de_rango`, si el importe de un tramo más su comisión no cabe en el rango de importes.
+- **Desbloquear el PIN de un punto** (`master/puntos/{id}/pin/desbloquear`) exige el PIN del master.

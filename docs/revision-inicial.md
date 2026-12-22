@@ -2,14 +2,13 @@
 
 Resultado de la fase 00, hecho sobre el contrato `1.0.0-borrador.9`. Todavía no hay código: se ha comprobado el diseño, no un programa.
 
-**Conclusión.** Pedro cerró definitivamente la fase 00 el 2026-12-19. Una revisión posterior, sobre el commit `a163f56`, encontró tres problemas graves y tres medios que este documento no recogía o daba por menores. Todos están decididos, pero **`1.0.0-borrador.9` todavía no los incluye**: los aplica la fase 03 antes de publicar `1.0.0`. No queda ninguna pregunta de la fase 00. Las dudas de otras fases están en la tabla siguiente.
+**Conclusión.** Pedro cerró definitivamente la fase 00 el 2026-12-19. Una revisión posterior, sobre el commit `a163f56`, encontró tres problemas graves y tres medios que este documento no recogía o daba por menores. Todos están decididos y el contrato `1.0.0` los incluye (fase 03). No queda ninguna pregunta de la fase 00. Las dudas de otras fases están en la tabla siguiente.
 
 ## Dudas para fases posteriores
 La fase 00 no admite más preguntas. Una duda nueva se añade aquí con la fase en la que hay que decidirla, y se pregunta a Pedro al llegar a ella, antes de programarla.
 
 | Duda | Fase | Mientras tanto |
 |---|---|---|
-| ¿Qué código de error llevan las rutas aún sin negocio? Deben responder 501 con el formato común, pero `CodigoError` no tiene ninguno para ese estado | 03 | Ninguno: aún no hay rutas así |
 | ¿Son correctos 60 segundos para recuperar una clave de idempotencia abandonada? (M15) | 04 | 60 segundos |
 | ¿Son correctas 72 horas para confirmar una petición de dos personas? (M15) | 05 | 72 horas |
 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | 06 | Sí |
@@ -17,6 +16,13 @@ La fase 00 no admite más preguntas. Una duda nueva se añade aquí con la fase 
 | ¿Qué se hace con un retiro que nadie recoge? (M1) | 08 | No caduca |
 | ¿El banco cobra comisión al devolver una transferencia? Entonces llegaría menos importe del que salió | 09 | Solo se admite el importe exacto |
 | ¿Qué se hace con un envío que nadie cobra? (P9) | 11, antes del piloto | Alerta a los 30 días |
+| ¿Se libera el teléfono de acceso de una cuenta dada de baja, conservando el histórico? (M11) | 05 | Sigue ocupado |
+| ¿El titular de dos puntos, o un master o agente que quiera ser cliente, necesita dos números? (M12) | 06 | Sí: un teléfono, una cuenta |
+| ¿Cuenta como relación reciente que la misma persona cambiara el rol de las dos cuentas? (M21) | 05 | No |
+| ¿Ve el master el motivo de un reembolso rechazado? (M23) | 09 | No |
+| ¿Cuánto tiempo guarda la agencia el comprobante firmado, y se pide en una incidencia? (M37) | 07 | Lo guarda la agencia; no se pide |
+| Si ninguna agencia de la empresa está operativa y la reclamada es de otra red, ¿quién entrega el dinero de una incidencia? (M41) | 09 | Solo una agencia de la empresa |
+| ¿Hacen falta dos personas para que un superadmin bloquee, dé de baja o baje de rol a otro? (M13) | 09 | Basta una |
 
 Antes de abrir al público siguen pendientes P2, P3, P10 y P11, que no dependen del código.
 
@@ -119,7 +125,7 @@ Comprobado sobre el contrato completo:
 - Toda ruta que pide sesión reforzada declara `SEGUNDO_FACTOR`, y toda la que confirma con el PIN, `PIN_INCORRECTO`.
 - Todos los tipos de operación están descritos en `docs/02`.
 
-**Acciones sin ruta:** crear y editar ciudades (M3), gestionar varios empleados por agencia (M4), reasignar una salida de la central (M30), registrar las cuentas bancarias de Send (G21), reabrir una incidencia (G23) y retener un envío (D3). **Tablas sin ruta propia, a propósito:** `rol`, que es fija, y `vinculo_cuentas`, `intento_acceso` e `idempotencia`, que son internas.
+**Acciones sin ruta:** crear y editar ciudades (M3) y gestionar varios empleados por agencia (M4). La fase 03 añadió las de reasignar una salida de la central (M30), registrar las cuentas de destino de Send (G21), reabrir una incidencia (G23) y retener un envío (D3). **Tablas sin ruta propia, a propósito:** `rol`, que es fija, y `vinculo_cuentas`, `intento_acceso` e `idempotencia`, que son internas.
 
 ## Fallos del sistema anterior
 Qué los impide en el diseño. La prueba llega en la fase que indica `docs/09`.
@@ -243,52 +249,52 @@ De la misma revisión, también decididas y pendientes de la fase 03.
 
 ## Menores
 
-Se resuelven en la fase 03.
+Revisados en la fase 03, con la aprobación de Pedro del 2026-12-22. La columna «Resultado» dice qué se hizo; las decisiones de negocio pasaron a «Dudas para fases posteriores».
 
-| N.º | Asunto | Propuesta |
-|---|---|---|
-| M1 | Un retiro que nadie cobra no caduca: el saldo queda reservado hasta que el cliente lo anule | Tratarlo junto con P9 |
-| M2 | Una recarga aceptada con un importe equivocado no tiene corrección propia | Entre master y punto de venta, retirar el saldo. Del banco al master, un reembolso. Documentarlo |
-| M3 | No hay rutas para crear ni editar ciudades | Cargarlas con una migración en la versión 1 |
-| M4 | `agencia_usuario` admite varios empleados por agencia, pero ninguna ruta los gestiona. Estado, teléfono e invitación son los del titular | Un usuario por agencia en la versión 1 |
-| M5 | `POST /yo/contrasena` y `recuperar/completar` aceptan 10 caracteres; agentes y central necesitan 12 | Validarlo según el tipo de cuenta y decirlo en el contrato |
-| M6 | Faltan `PRODUCTO_INACTIVO`, `CUENTA_SIN_VERIFICAR` y `LIMITE_SUPERADO` en crear retiro; `PRODUCTO_INACTIVO` al pagar un cobro y al confirmar en el monedero; y el error de código equivocado en `acceso/totp/confirmar` y `yo/telefono/confirmar` | Completarlos en la fase 03 |
-| M7 | `POST /monedero/retiros` no lleva `comisionVista`, aunque el retiro puede tener comisión | Añadirla antes de `1.0.0` |
-| M8 | Un código TOTP equivocado responde `CODIGO_SMS` | Renombrar el error a uno neutro antes de `1.0.0` |
-| M9 | Bloquear o desbloquear a un cliente no lleva `Idempotency-Key` ni segundo factor; a un agente, sí | Igualarlos |
-| M10 | El bloqueo automático es para agentes y personal. Los clientes tienen solo los límites por IP y por cuenta e IP | Confirmar si basta |
-| M11 | Un teléfono de acceso de una cuenta dada de baja sigue ocupado. Quien deja la empresa no podría ser cliente con ese número, y las operadoras reasignan números | Liberarlo al dar de baja, conservando el histórico |
-| M12 | El titular de dos puntos de venta, o un master o agente que quiera ser cliente, necesita dos números | Confirmarlo con el negocio |
-| M13 | Un solo superadmin puede bloquear, dar de baja o bajar de rol a todos los demás | Exigir también dos personas |
-| M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — |
-| M15 | Plazos provisionales: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Preguntarlos en las fases 05 y 04 |
-| M16 | Resuelto en `borrador.9`: número único entre todas las entradas y entre todas las salidas | — |
-| M17 | Resuelto en `borrador.6`: una sola cuenta bancaria, registrada con dos personas. Desde `borrador.7` es del master | — |
-| M18 | Resuelto en `borrador.6`: segunda persona desde un importe, e informe de conciliación diaria | — |
-| M19 | Resuelto en `borrador.6`: las cuentas del comando del servidor confirman desde el primer día | — |
-| M20 | Decidido: se mantienen tres superadmins, más el comando del servidor | — |
-| M21 | Dos cuentas a las que la misma persona cambió el rol no quedan relacionadas entre sí | Valorar contar también el autor común |
-| M22 | Cualquiera con `operaciones.ver` puede cerrar una alerta, también una que hable de su propia acción | Impedir cerrar las alertas propias |
-| M23 | El master ve que su reembolso se rechazó, pero no el motivo | Decidir si se le muestra |
-| M24 | Al reasignar un reembolso, la comprobación en el banco de quien lo recibe es una norma, no un control | Pedir una confirmación expresa, como al rechazar |
-| M25 | Resuelto en `borrador.9`: los topes y plazos protegidos se cambian con dos personas | — |
-| M26 | Sube a media: D2 | — |
-| M27 | El formato del número de cuenta es provisional: de 8 a 34 letras y cifras | Confirmarlo con los bancos |
-| M28 | Resuelto en `borrador.8`: el tipo se deduce y no se edita | — |
-| M29 | Resuelto en `borrador.8` y ampliado en `borrador.9`: dos personas, y Send completa lo que falte | — |
-| M30 | Si quien confirmó una salida de la central no está disponible, nadie puede transferirla ni rechazarla | Añadir una reasignación, como en los reembolsos |
-| M31 | Sube a grave: G21 | — |
-| M32 | Resuelto en `borrador.8`: liquidación y baja definitiva | — |
-| M33 | Anular una recarga de master ya verificada deja en el banco un dinero sin registrar hasta que se registre de nuevo | Crear una alerta, o no permitir anularla ya verificada |
-| M34 | Resuelto en `borrador.9`: los envíos pendientes impiden la baja, y la devolución se asigna a una agencia del master de la empresa | — |
-| M35 | `/monedero/…` usa el permiso `sesion`, que vale para cualquier usuario. Quien no es cliente no tiene monedero, pero conviene que responda `SIN_PERMISO` | Usar el permiso `cliente`, como en `yo/telefono` |
-| M36 | Una devolución de efectivo que nadie recoge no caduca ni avisa | Alerta a los 30 días, junto con P9 |
-| M37 | El comprobante firmado queda en papel en la agencia; la central no lo ve | Decidir cuánto tiempo se guarda y si se pide en una incidencia |
-| M38 | Anular desde la app no pide PIN, y en un envío el cliente pierde la comisión | Pedirlo |
-| M39 | El master desbloquea el PIN de un punto de venta sin introducir el suyo | Pedirlo |
-| M40 | Bloquear a un cliente, dar de baja a alguien de la central o cambiar un producto no llevan `Idempotency-Key`. Repetirlos no duplica nada | Igualarlos con M9 |
-| M41 | Si ninguna agencia de la empresa está operativa, y la reclamada es de otra red, no hay quién entregue el dinero de una incidencia | Permitir también entonces otra red, o mantener siempre dos propias |
-| M42 | Nada exige comprobar que el ordenante de un ingreso sea el master que lo reclama | Comprobarlo al verificar y declararlo en la petición |
-| M43 | Anular puede dejar a un cliente por encima de su saldo máximo | Decidido: se permite |
-| M44 | Recargas, retiros y reembolsos no tenían importe mínimo, y el contrato admite 0 | Decidido: 1.000 XAF, configurable |
-| M45 | El orden de bloqueo no incluía `caja_sesion`, `operacion_bancaria`, `numero_bancario` ni `cliente` | Resuelto en `docs/03` |
+| N.º | Asunto | Propuesta | Resultado |
+|---|---|---|---|
+| M1 | Un retiro que nadie cobra no caduca: el saldo queda reservado hasta que el cliente lo anule | Tratarlo junto con P9 | Duda de la fase 08 |
+| M2 | Una recarga aceptada con un importe equivocado no tiene corrección propia | Entre master y punto de venta, retirar el saldo. Del banco al master, un reembolso. Documentarlo | Documentado en `docs/02`, sin ruta nueva |
+| M3 | No hay rutas para crear ni editar ciudades | Cargarlas con una migración en la versión 1 | Documentado: migración |
+| M4 | `agencia_usuario` admite varios empleados por agencia, pero ninguna ruta los gestiona. Estado, teléfono e invitación son los del titular | Un usuario por agencia en la versión 1 | Documentado: uno por agencia |
+| M5 | `POST /yo/contrasena` y `recuperar/completar` aceptan 10 caracteres; agentes y central necesitan 12 | Validarlo según el tipo de cuenta y decirlo en el contrato | 12 caracteres para agentes, masters y central; 10 para clientes. En el contrato |
+| M6 | Faltan `PRODUCTO_INACTIVO`, `CUENTA_SIN_VERIFICAR` y `LIMITE_SUPERADO` en crear retiro; `PRODUCTO_INACTIVO` al pagar un cobro y al confirmar en el monedero; y el error de código equivocado en `acceso/totp/confirmar` y `yo/telefono/confirmar` | Completarlos en la fase 03 | Errores añadidos |
+| M7 | `POST /monedero/retiros` no lleva `comisionVista`, aunque el retiro puede tener comisión | Añadirla antes de `1.0.0` | `comisionVista` en retiros |
+| M8 | Un código TOTP equivocado responde `CODIGO_SMS` | Renombrar el error a uno neutro antes de `1.0.0` | `CODIGO_INCORRECTO` |
+| M9 | Bloquear o desbloquear a un cliente no lleva `Idempotency-Key` ni segundo factor; a un agente, sí | Igualarlos | Clave y sesión reforzada |
+| M10 | El bloqueo automático es para agentes y personal. Los clientes tienen solo los límites por IP y por cuenta e IP | Confirmar si basta | Duda de la fase 06 |
+| M11 | Un teléfono de acceso de una cuenta dada de baja sigue ocupado. Quien deja la empresa no podría ser cliente con ese número, y las operadoras reasignan números | Liberarlo al dar de baja, conservando el histórico | Duda de la fase 05 |
+| M12 | El titular de dos puntos de venta, o un master o agente que quiera ser cliente, necesita dos números | Confirmarlo con el negocio | Duda de la fase 06 |
+| M13 | Un solo superadmin puede bloquear, dar de baja o bajar de rol a todos los demás | Exigir también dos personas | Duda de la fase 09 |
+| M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — | — |
+| M15 | Plazos provisionales: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Preguntarlos en las fases 05 y 04 | Dudas de las fases 04 y 05 |
+| M16 | Resuelto en `borrador.9`: número único entre todas las entradas y entre todas las salidas | — | — |
+| M17 | Resuelto en `borrador.6`: una sola cuenta bancaria, registrada con dos personas. Desde `borrador.7` es del master | — | — |
+| M18 | Resuelto en `borrador.6`: segunda persona desde un importe, e informe de conciliación diaria | — | — |
+| M19 | Resuelto en `borrador.6`: las cuentas del comando del servidor confirman desde el primer día | — | — |
+| M20 | Decidido: se mantienen tres superadmins, más el comando del servidor | — | — |
+| M21 | Dos cuentas a las que la misma persona cambió el rol no quedan relacionadas entre sí | Valorar contar también el autor común | Duda de la fase 05 |
+| M22 | Cualquiera con `operaciones.ver` puede cerrar una alerta, también una que hable de su propia acción | Impedir cerrar las alertas propias | `alerta_propia` |
+| M23 | El master ve que su reembolso se rechazó, pero no el motivo | Decidir si se le muestra | Duda de la fase 09 |
+| M24 | Al reasignar un reembolso, la comprobación en el banco de quien lo recibe es una norma, no un control | Pedir una confirmación expresa, como al rechazar | `comprobadoEnBanco` |
+| M25 | Resuelto en `borrador.9`: los topes y plazos protegidos se cambian con dos personas | — | — |
+| M26 | Sube a media: D2 | — | — |
+| M27 | El formato del número de cuenta es provisional: de 8 a 34 letras y cifras | Confirmarlo con los bancos | Sigue provisional |
+| M28 | Resuelto en `borrador.8`: el tipo se deduce y no se edita | — | — |
+| M29 | Resuelto en `borrador.8` y ampliado en `borrador.9`: dos personas, y Send completa lo que falte | — | — |
+| M30 | Si quien confirmó una salida de la central no está disponible, nadie puede transferirla ni rechazarla | Añadir una reasignación, como en los reembolsos | Rutas `…/reasignar`, con `reembolsos.reasignar` |
+| M31 | Sube a grave: G21 | — | — |
+| M32 | Resuelto en `borrador.8`: liquidación y baja definitiva | — | — |
+| M33 | Anular una recarga de master ya verificada deja en el banco un dinero sin registrar hasta que se registre de nuevo | Crear una alerta, o no permitir anularla ya verificada | Se permite: una persona sin verificar; dos, verificada o aceptada. Decisión 64 |
+| M34 | Resuelto en `borrador.9`: los envíos pendientes impiden la baja, y la devolución se asigna a una agencia del master de la empresa | — | Prueba en el contrato |
+| M35 | `/monedero/…` usa el permiso `sesion`, que vale para cualquier usuario. Quien no es cliente no tiene monedero, pero conviene que responda `SIN_PERMISO` | Usar el permiso `cliente`, como en `yo/telefono` | Permiso `cliente` |
+| M36 | Una devolución de efectivo que nadie recoge no caduca ni avisa | Alerta a los 30 días, junto con P9 | Con P9, fase 11 |
+| M37 | El comprobante firmado queda en papel en la agencia; la central no lo ve | Decidir cuánto tiempo se guarda y si se pide en una incidencia | Duda de la fase 07 |
+| M38 | Anular desde la app no pide PIN, y en un envío el cliente pierde la comisión | Pedirlo | PIN al anular desde la app |
+| M39 | El master desbloquea el PIN de un punto de venta sin introducir el suyo | Pedirlo | PIN del master |
+| M40 | Bloquear a un cliente, dar de baja a alguien de la central o cambiar un producto no llevan `Idempotency-Key`. Repetirlos no duplica nada | Igualarlos con M9 | Clave en esas rutas (petición 23) |
+| M41 | Si ninguna agencia de la empresa está operativa, y la reclamada es de otra red, no hay quién entregue el dinero de una incidencia | Permitir también entonces otra red, o mantener siempre dos propias | Duda de la fase 09 |
+| M42 | Nada exige comprobar que el ordenante de un ingreso sea el master que lo reclama | Comprobarlo al verificar y declararlo en la petición | `ordenanteComprobado` |
+| M43 | Anular puede dejar a un cliente por encima de su saldo máximo | Decidido: se permite | — |
+| M44 | Recargas, retiros y reembolsos no tenían importe mínimo, y el contrato admite 0 | Decidido: 1.000 XAF, configurable | `XafPositivo` y mínimos |
+| M45 | El orden de bloqueo no incluía `caja_sesion`, `operacion_bancaria`, `numero_bancario` ni `cliente` | Resuelto en `docs/03` | — |

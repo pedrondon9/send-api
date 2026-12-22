@@ -71,6 +71,8 @@ Si fallan la 2 o la 3, se responde `SIN_PERMISO` con `detalle.motivo = "relacion
 
 Las verificaciones bancarias usan las mismas reglas, pero van al informe de conciliación en vez de al de aprobaciones, y no crean una alerta por cada una.
 
+**Alertas propias.** Nadie cierra una alerta que habla de una acción suya: la cierra otra persona con `operaciones.ver` (M22).
+
 En la apertura pueden confirmar los superadmins creados con el comando del servidor. Las demás cuentas, al cumplir 30 días.
 
 Detalle y riesgo que queda en `docs/06-seguridad.md`.
@@ -90,7 +92,7 @@ La suma se calcula con la fila del master bloqueada.
 
 | De quién | Quién lo desbloquea |
 |---|---|
-| Punto de venta | Su master, o la central con segundo factor |
+| Punto de venta | Su master, con su propio PIN, o la central con segundo factor |
 | Master | La central, con segundo factor |
 | Cliente | Él mismo, con su contraseña y un código SMS |
 
@@ -357,7 +359,7 @@ Aprobar, rechazar, anular y reasignar a la vez: gana la primera que bloquee la o
 
 ### Anulación
 - Solo en estado `pendiente`.
-- **Al anular un envío, la comisión no se devuelve.** El cliente recupera solo el importe, en agencia y en la app. La app lo avisa antes de enviar y antes de anular.
+- **Al anular un envío, la comisión no se devuelve.** El cliente recupera solo el importe, en agencia y en la app. La app lo avisa antes de enviar y antes de anular, y anular desde la app exige el PIN del cliente.
   - La parte de quien envía ya está ganada desde que se crea el envío y no se toca, aunque el master la haya recogido o cobrado.
   - El IVA se mantiene.
   - La parte de quien iba a pagar, que nunca se ganó, queda para Send.
