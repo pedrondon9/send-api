@@ -1,0 +1,2 @@
+# Los .sql y .sh van dentro de contenedores Linux, y Drizzle calcula la huella de las migraciones
+* text=auto eol=lf

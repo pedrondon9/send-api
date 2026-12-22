@@ -8,7 +8,7 @@ Contrato `1.0.0` exportado desde el código, para que las aplicaciones avancen s
 
 ## Haz
 1. Revisa el borrador contra `docs/02`, `docs/04` y `docs/06`, y resuelve los asuntos menores de `docs/revision-inicial.md`. Presenta los cambios que propones **antes** de aplicarlos.
-   Incluye las decisiones 48 a 56: aplica todo el apartado «Decidido y pendiente de entrar en el contrato» de `docs/05-api.md` y, al terminar, pasa ese texto a sus notas y bórralo.
+   Incluye las decisiones 48 a 56 y la 60: aplica todo el apartado «Decidido y pendiente de entrar en el contrato» de `docs/05-api.md` y, al terminar, pasa ese texto a sus notas y bórralo.
 2. Escribe los esquemas Zod de entrada y salida y las rutas. Las que aún no tienen negocio responden 501 con el formato de error común.
 3. `pnpm contrato:exportar` genera los cuatro archivos, filtrados por `x-apps`.
 4. Comprobación de compatibilidad con la última versión publicada.

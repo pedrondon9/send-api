@@ -16,7 +16,7 @@ Error:
 { "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo insuficiente", "detalle": {}, "peticion": "id" }
 ```
 
-Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `RECLAMACION_ABIERTA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `TELEFONO_NO_VALIDO` 422, `CODIGO_SMS` 422, `PRUEBA_NO_VALIDA` 422, `SALIDA_EN_ESPERA` 409, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429.
+Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `RECLAMACION_ABIERTA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `TELEFONO_NO_VALIDO` 422, `CODIGO_SMS` 422, `PRUEBA_NO_VALIDA` 422, `SALIDA_EN_ESPERA` 409, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429, `CUERPO_DEMASIADO_GRANDE` 413, `NO_DISPONIBLE` 503. Los dos últimos aún no están en el contrato: los añade la fase 03 (decisión 60).
 
 ## Idempotencia y respuesta perdida
 No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente reenvía **la misma petición con la misma `Idempotency-Key`**:
@@ -107,4 +107,5 @@ Están en `contrato/openapi.json`, con 237 operaciones. Extensiones propias:
 - **Código de cobro en espera:** `OperacionClienteDetalle.codigo` es `null` en los envíos pendientes mientras `Yo.espera` no sea `null`.
 - **Cliente bloqueado:** `CUENTA_BLOQUEADA` al buscar o confirmar un retiro o una recarga suyos. Rutas para retener un envío y quitar la retención, con `operaciones.anular`.
 - **Importes mínimos** en recargas, retiros y reembolsos, y ningún importe de 0 en una entrada de dinero.
+- **Códigos de error nuevos:** `NO_DISPONIBLE` 503 y `CUERPO_DEMASIADO_GRANDE` 413, en `CodigoError` (decisión 60). El código ya los usa.
 - **Errores que faltan en `x-errores`:** `PRODUCTO_INACTIVO` al pagar un cobro y al confirmar en el monedero, y código equivocado en `acceso/totp/confirmar` y `yo/telefono/confirmar`.

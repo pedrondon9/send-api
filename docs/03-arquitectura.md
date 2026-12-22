@@ -6,7 +6,7 @@
 |---|---|---|
 | Lenguaje | TypeScript estricto | Tipos en todo el recorrido |
 | API | NestJS | Módulos, guardas de permisos y validación |
-| Base de datos | PostgreSQL. En ensayo y producción, externo al servidor de la API | Transacciones, bloqueos y restricciones |
+| Base de datos | PostgreSQL 17 o posterior. En ensayo y producción, externo al servidor de la API | Transacciones, bloqueos y restricciones |
 | Acceso a datos | Drizzle, con SQL directo donde convenga | Control de `FOR UPDATE` y de las migraciones |
 | Trabajos | Tabla de salida + `pg-boss` | Sin otro servicio que mantener |
 | Validación y contrato | Zod, exportado a OpenAPI 3.1 | Una sola fuente |
@@ -20,19 +20,22 @@ Cambiar una elección requiere proponerlo con motivo antes de hacerlo.
 ```
 src/
   dominio/        dinero, comisiones, estados. Puro, sin dependencias externas
+  idiomas/        textos de errores y SMS
   contratos/      esquemas Zod, códigos de error y exportación
   modulos/        uno por módulo de la lista siguiente
   infra/          base de datos, configuración, registros, SMS
   api.ts          arranque de la API
   trabajador.ts   arranque del proceso de trabajos
+  migrar.ts       paso de migración
 migraciones/
 pruebas/          integración, concurrencia y abuso
 contrato/         archivos publicados y cambios
-config/           valores iniciales de comisiones
+config/           valores iniciales de comisiones y usuarios de la base
+herramientas/     reglas propias de lint
 docs/  prompts/
 ```
 
-`dominio` no importa nada de las demás carpetas. Una prueba lo vigila.
+`dominio` no importa nada de las demás carpetas ni paquetes, `contratos` solo usa `dominio` y Zod, e `infra` no conoce los módulos. Un módulo usa otro solo por su `index.ts`, y no hay ciclos. Lo vigila `pnpm lint:dependencias`.
 
 ## Módulos de la API
 `identidad`, `clientes`, `masters`, `agencias`, `tesoreria`, `banco` (justificantes y verificación), `libro`, `tarifas`, `operaciones`, `caja`, `mensajes`, `productos`, `informes`, `alertas`, `auditoria`.
@@ -93,12 +96,17 @@ La API y el trabajador se conectan a un PostgreSQL externo: un servicio gestiona
 | TLS | No hace falta | Obligatorio, `sslmode=verify-full` |
 
 - **Dos usuarios:** `BD_URL_MIGRACION` migra; `BD_URL_APLICACION` no tiene permisos de esquema. La de migración solo se entrega al paso de migración, nunca a `api` ni a `trabajador`.
-- **TLS:** se verifican el certificado y el nombre del servidor. La CA se indica en `BD_CA_ARCHIVO`; si falta, se usan las del sistema. Con `ENTORNO` `ensayo` o `produccion`, si la URL no lleva `sslmode=verify-full`, ni la API, ni el trabajador, ni las migraciones arrancan, y el error lo dice sin mostrar la URL.
-- **Pool:** máximo por proceso configurable. La suma de todos los procesos debe caber en el límite de conexiones del proveedor.
-- **Tiempos de espera** configurables: para conectar, por consulta, para obtener un bloqueo y para una transacción abierta sin actividad. Una transacción de dinero termina siempre antes del plazo para recuperar una clave de idempotencia abandonada.
+- **Creación de los usuarios:** `config/base-de-datos/roles.sql`, una vez y como administrador. Los nombres son fijos, `api_migracion` y `api_aplicacion`. Cada migración da a `api_aplicacion` solo los permisos que necesita sobre sus tablas.
+- **URL:** solo admiten el parámetro `sslmode`. En `pg`, la URL sustituye a la configuración TLS del código, incluida la CA, y otros parámetros pueden apagar la verificación. Por eso la analiza la API y no se entrega a `pg`.
+- **TLS:** se verifican el certificado y el nombre del servidor. La CA se indica en `BD_CA_ARCHIVO`; si falta, se usan las del sistema, y si el sistema no tiene, no arranca. Con `ENTORNO` `ensayo` o `produccion`, si la URL no lleva `sslmode=verify-full`, ni la API, ni el trabajador, ni las migraciones arrancan, y el error lo dice sin mostrar la URL.
+- **Pool:** máximo por proceso configurable, más una conexión aparte para `/listo`. La suma de todos los procesos debe caber en el límite de conexiones del proveedor.
+- **Tiempos de espera** configurables: para conectar, por consulta, para obtener un bloqueo, para una transacción abierta sin actividad y para la transacción completa (decisión 59). Una transacción de dinero termina siempre antes del plazo para recuperar una clave de idempotencia abandonada.
 - **Si se corta la conexión al confirmar,** la API no sabe si la transacción se guardó. Responde 5xx y no la repite por su cuenta: el cliente reenvía con la misma clave. Por eso, la clave solo se libera si la base confirma que sigue `en_curso` con ese intento.
-- `/listo` consulta la base con un tiempo de espera corto y falla si no responde o faltan migraciones. `/salud` no depende de la base.
+- `/listo` consulta la base con un tiempo de espera corto y falla si no responde o faltan migraciones; que la base tenga otras más nuevas no importa. Responde `NO_DISPONIBLE`, y el motivo solo queda en los registros. `/salud` no depende de la base.
 - **Las pruebas automáticas nunca usan la base externa:** crean la suya e ignoran `BD_URL_APLICACION` y `BD_URL_MIGRACION`.
 
+## Transacciones
+Todo lo que mueve dinero usa `BaseDeDatos.transaccion`, no la de Drizzle. Cierra las conexiones en mal estado, soporta que PostgreSQL corte la conexión y falla si el `COMMIT` acaba en `ROLLBACK`, que PostgreSQL no comunica como error. Nunca reintenta.
+
 ## Observabilidad
-Registros JSON con id de petición y sin datos sensibles. `/salud` (proceso) y `/listo` (base y migraciones). Métricas de errores, latencia, cola de SMS y diferencia del libro.
+Registros JSON con id de petición y sin datos sensibles. El mensaje es siempre un texto fijo y los datos van en campos con nombre: solo así se pueden ocultar. El código de un error se registra como `codigoError`. `/salud` (proceso) y `/listo` (base y migraciones). Métricas de errores, latencia, cola de SMS y diferencia del libro.
