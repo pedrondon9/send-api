@@ -63,6 +63,8 @@
 59. La base debe ser PostgreSQL 17 o posterior, por `transaction_timeout`; la 18 en local y pruebas. Una transacción dura como mucho `BD_ESPERA_TRANSACCION_MS`, 30 segundos, y la API no arranca si llega a 60, el plazo para recuperar una clave de idempotencia (Pedro, 2026-12-19).
 60. Dos códigos de error nuevos: `NO_DISPONIBLE` 503, si la base no responde a tiempo, y `CUERPO_DEMASIADO_GRANDE` 413. La fase 03 los añade al contrato (Pedro, 2026-12-19).
 61. `/listo` usa una conexión propia y no falla si la base tiene migraciones más nuevas. La API arranca aunque la base esté caída. Las URL de base solo admiten el parámetro `sslmode` (Pedro, 2026-12-19).
+62. La tarifa manda en el importe mínimo de envío y en el máximo en agencia, que es el `hasta` de su último tramo. El máximo desde la app es un límite aparte (Pedro, 2026-12-22).
+63. Cálculo del dominio (fase 02). Al devolver la comisión, la parte de quien envió se toma hasta donde alcance, de la comisión por recoger, la comisión recogida del master y el saldo del master, y Send pone el resto, IVA incluido. Los plazos y el «una sola vez» se comprueban fuera del dominio. El mínimo de recargas y retiros lo comprueba quien lee los límites. `caducada` solo vale para recargas de monedero y a puntos de venta; que un retiro caduque depende de M1 (fase 08). La sugerencia de tarifa de la app del 40 % va en la fase 09 (Pedro, 2026-12-22).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.

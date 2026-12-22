@@ -508,9 +508,9 @@ Al pagar se usan los porcentajes de la versión guardada en la operación.
 
 | Límite | Valor |
 |---|---|
-| Importe mínimo de envío | 1.000 XAF |
+| Importe mínimo de envío | El `importeMinimo` de la tarifa vigente (inicial: 1.000 XAF) |
 | Importe mínimo de recarga, retiro y reembolso | 1.000 XAF cada uno |
-| Importe máximo en agencia | 2.000.000 XAF |
+| Importe máximo en agencia | El `hasta` del último tramo de la tarifa vigente (inicial: 2.000.000 XAF) |
 | Importe máximo desde la app | 500.000 XAF |
 | Saldo máximo del cliente | 500.000 XAF |
 | Aviso de saldo bajo del cliente | 10.000 XAF |
@@ -535,6 +535,8 @@ Al pagar se usan los porcentajes de la versión guardada en la operación.
 **Mínimos.** `importe_minimo_recarga`, `importe_minimo_retiro` e `importe_minimo_reembolso`. Por debajo, `VALIDACION`. El de recarga vale para las de monedero, de master y a puntos de venta. El de reembolso no se aplica al de una liquidación ni a los fondos por devolver: si no, un resto pequeño impediría la baja. Ninguna operación de dinero admite un importe de 0.
 
 **Saldo máximo del cliente.** Se comprueba al confirmar una recarga. Una anulación puede superarlo y nunca falla por eso. Mientras lo supere, no puede recargar.
+
+**Mínimo y máximo de envío.** Los fija la tarifa, no esta tabla, para que no haya importes sin tramo ni tramos que no se usen: fuera de ellos no hay comisión (`sin_tramo`). El máximo desde la app es un límite propio, y por encima responde `supera_limite_app` aunque haya tramo.
 
 Son configurables. Los topes legales están pendientes de confirmar.
 

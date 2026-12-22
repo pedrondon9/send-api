@@ -28,6 +28,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm comprobar
+        env:
+          PROPIEDADES_EJEMPLOS: '10000' # en local, 100
       - run: pnpm prueba:integracion
 
   secretos:

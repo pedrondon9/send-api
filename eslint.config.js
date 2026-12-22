@@ -46,6 +46,35 @@ export default tseslint.config(
     },
   },
   {
+    // El dinero del dominio es bigint: nada de convertir a number ni de redondear con Math
+    files: ['src/dominio/**/*.ts'],
+    ignores: ['**/*.prueba.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'parseInt', message: 'En src/dominio, los importes son bigint.' },
+        { name: 'parseFloat', message: 'En src/dominio, los importes son bigint.' },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'CallExpression[callee.name="Number"], NewExpression[callee.name="Number"]',
+          message: 'En src/dominio no se convierte a number: los importes son bigint.',
+        },
+        {
+          // Number.parseInt, globalThis.parseFloat...
+          selector: 'MemberExpression[property.name=/^parse(Int|Float)$/]',
+          message: 'En src/dominio, los importes son bigint.',
+        },
+        {
+          // También cubre Math.random y globalThis.Math.random (F20)
+          selector: 'Identifier[name="Math"]',
+          message: 'En src/dominio no se usa Math: el redondeo es entero, con bigint.',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.js'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
   },
