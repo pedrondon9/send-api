@@ -12,7 +12,7 @@ import {
   OperacionBancaria,
   RecargaMaster,
   ReembolsoAdmin,
-  Xaf,
+  XafPositivo,
 } from '../esquemas/comunes.js';
 import { fecha, archivo } from '../registro.js';
 import { definirRuta } from '../ruta.js';
@@ -323,7 +323,7 @@ export const rutasAdminDinero = [
         })
         .optional(),
       fechaValor: fecha().meta({ description: 'Obligatoria si encontrada' }).optional(),
-      importeVisto: Xaf.meta({
+      importeVisto: XafPositivo.meta({
         description: 'Obligatorio si encontrada. Si no es el mismo importe, VALIDACION',
       }).optional(),
       nota: z.string().min(4).max(300),
@@ -426,14 +426,14 @@ export const rutasAdminDinero = [
     metodo: 'post',
     ruta: '/admin/tesoreria/recargas',
     resumen:
-      'De la tesorería al master de la empresa, que la acepta. Si la suma de las recargas en 24 horas alcanza el parámetro recarga_interna_confirmacion_desde, la confirma otra persona. Requiere sesión reforzada',
+      'De la tesorería al master de la empresa, que la acepta. Si la suma de las recargas en 24 horas alcanza el parámetro recarga_interna_confirmacion_desde, la confirma otra persona. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.recargar',
     idempotente: true,
-    cuerpo: z.strictObject({ importe: Xaf, motivo: z.string().min(4).max(300) }),
+    cuerpo: z.strictObject({ importe: XafPositivo, motivo: z.string().min(4).max(300) }),
     respuesta: { estado: 201, esquema: RecargaMaster },
-    errores: ['SALDO_INSUFICIENTE', 'SEGUNDO_FACTOR', 'OPERACION_EN_CURSO'],
+    errores: ['SALDO_INSUFICIENTE', 'SEGUNDO_FACTOR', 'OPERACION_EN_CURSO', 'VALIDACION'],
   }),
   definirRuta({
     id: 'listarMovimientosTesoreria',
@@ -482,7 +482,7 @@ export const rutasAdminDinero = [
         'devolucion_capital',
         'retirada_ganancias',
       ]),
-      importe: Xaf,
+      importe: XafPositivo,
       motivo: z.string().min(4).max(300),
       numeroIngreso: z
         .string()
@@ -721,7 +721,7 @@ export const rutasAdminDinero = [
     permiso: 'iva.pagar',
     idempotente: true,
     cuerpo: z.strictObject({
-      importe: Xaf,
+      importe: XafPositivo,
       motivo: z.string().min(4).max(300),
       cuentaDestino: Id.meta({
         description: 'La cuenta vigente para el IVA. Si ya no lo es, ESTADO_NO_VALIDO',
@@ -929,7 +929,7 @@ export const rutasAdminDinero = [
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({
-      importe: Xaf.meta({ description: 'Si no es el mismo de la salida, VALIDACION' }),
+      importe: XafPositivo.meta({ description: 'Si no es el mismo de la salida, VALIDACION' }),
       numero: z.string().min(3).max(60).meta({
         description:
           'Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido',

@@ -1297,7 +1297,7 @@
             "in": "query",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/Xaf"
+              "$ref": "#/components/schemas/XafPositivo"
             }
           }
         ],
@@ -1637,7 +1637,7 @@
                     "$ref": "#/components/schemas/Destinatario"
                   },
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "comisionVista": {
                     "$ref": "#/components/schemas/Xaf"
@@ -1675,7 +1675,7 @@
     "/monedero/recargas": {
       "post": {
         "operationId": "crearRecarga",
-        "summary": "Código de recarga. No mueve dinero",
+        "summary": "Código de recarga. No mueve dinero. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION",
         "tags": [
           "monedero"
         ],
@@ -1723,7 +1723,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   }
                 },
                 "required": [
@@ -1738,6 +1738,7 @@
           "LIMITE_SUPERADO",
           "PRODUCTO_INACTIVO",
           "OPERACION_EN_CURSO",
+          "VALIDACION",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -1745,7 +1746,7 @@
     "/monedero/retiros": {
       "post": {
         "operationId": "crearRetiro",
-        "summary": "Reserva saldo y crea el código",
+        "summary": "Reserva saldo y crea el código. Importe mínimo: el parámetro importe_minimo_retiro (1.000 XAF). Por debajo, VALIDACION",
         "tags": [
           "monedero"
         ],
@@ -1796,7 +1797,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "pin": {
                     "type": "string",
@@ -1821,6 +1822,7 @@
           "LIMITE_SUPERADO",
           "SALIDA_EN_ESPERA",
           "OPERACION_EN_CURSO",
+          "VALIDACION",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -2115,6 +2117,14 @@
         "description": "Importe en XAF, entero, como texto",
         "type": "string",
         "pattern": "^(0|[1-9]\\d{0,14})$",
+        "examples": [
+          "100000"
+        ]
+      },
+      "XafPositivo": {
+        "description": "Importe en XAF mayor que 0, entero, como texto. Ninguna entrada de dinero admite 0",
+        "type": "string",
+        "pattern": "^[1-9]\\d{0,14}$",
         "examples": [
           "100000"
         ]
@@ -2611,7 +2621,7 @@
                 "type": "null"
               }
             ],
-            "description": "Solo si está pendiente y es de este cliente"
+            "description": "Solo si está pendiente y es de este cliente. null mientras Yo.espera no sea null: la app muestra solo la referencia"
           }
         },
         "required": [

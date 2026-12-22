@@ -18,7 +18,7 @@ import {
   ResultadoAgente,
   ResumenAgencia,
 } from '../esquemas/agencia.js';
-import { Destinatario, Id, Referencia, Telefono, Xaf } from '../esquemas/comunes.js';
+import { Destinatario, Id, Referencia, Telefono, Xaf, XafPositivo } from '../esquemas/comunes.js';
 import { fecha } from '../registro.js';
 import { definirRuta } from '../ruta.js';
 
@@ -77,10 +77,15 @@ export const rutasAgencia = [
     etiqueta: 'agencia',
     apps: ['agente'],
     permiso: 'agencia',
-    consulta: z.strictObject({ importe: Xaf }),
+    consulta: z.strictObject({ importe: XafPositivo }),
     respuesta: {
       estado: 200,
-      esquema: z.strictObject({ importe: Xaf, comision: Xaf, total: Xaf, comisionAgente: Xaf }),
+      esquema: z.strictObject({
+        importe: Xaf,
+        comision: Xaf,
+        total: Xaf,
+        comisionAgente: Xaf,
+      }),
     },
     errores: ['LIMITE_SUPERADO'],
   }),
@@ -101,7 +106,7 @@ export const rutasAgencia = [
         documento: DocumentoEntrada,
       }),
       destinatario: Destinatario,
-      importe: Xaf,
+      importe: XafPositivo,
       comisionVista: Xaf,
       efectivoCobrado: z.literal(true),
       pin: z.string().regex(/^\d{6}$/),
@@ -124,11 +129,12 @@ export const rutasAgencia = [
     id: 'buscarCobro',
     metodo: 'post',
     ruta: '/agencia/cobros/buscar',
-    resumen: 'Código e importe. Da un permiso de pago de 5 minutos',
+    resumen:
+      'Código e importe. Da un permiso de pago de 5 minutos. Un envío retenido por la central responde ESTADO_NO_VALIDO con detalle.motivo retenido',
     etiqueta: 'agencia',
     apps: ['agente'],
     permiso: 'agencia',
-    cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{10}$/), importe: Xaf }),
+    cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{10}$/), importe: XafPositivo }),
     respuesta: { estado: 200, esquema: CobroEncontrado },
     errores: ['CODIGO_O_IMPORTE', 'CIUDAD_NO_VALIDA', 'MISMA_AGENCIA', 'ESTADO_NO_VALIDO'],
   }),
@@ -136,7 +142,8 @@ export const rutasAgencia = [
     id: 'pagarCobro',
     metodo: 'post',
     ruta: '/agencia/cobros/{ref}/pagar',
-    resumen: 'Entrega el efectivo',
+    resumen:
+      'Entrega el efectivo. Un envío retenido por la central responde ESTADO_NO_VALIDO con detalle.motivo retenido',
     etiqueta: 'agencia',
     apps: ['agente'],
     permiso: 'agencia',
@@ -164,20 +171,21 @@ export const rutasAgencia = [
     id: 'buscarOperacionMonedero',
     metodo: 'post',
     ruta: '/agencia/monedero/buscar',
-    resumen: 'Recarga o retiro por código',
+    resumen:
+      'Recarga o retiro por código. CUENTA_BLOQUEADA si el cliente está bloqueado: sus retiros quedan detenidos y sus recargas no se confirman, también las pedidas antes',
     etiqueta: 'agencia',
     apps: ['agente'],
     permiso: 'agencia',
     cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{10}$/) }),
     respuesta: { estado: 200, esquema: MonederoEncontrado },
-    errores: ['CODIGO_O_IMPORTE', 'ESTADO_NO_VALIDO'],
+    errores: ['CODIGO_O_IMPORTE', 'ESTADO_NO_VALIDO', 'CUENTA_BLOQUEADA'],
   }),
   definirRuta({
     id: 'confirmarOperacionMonedero',
     metodo: 'post',
     ruta: '/agencia/monedero/{ref}/confirmar',
     resumen:
-      'Confirma la recarga o el retiro. SALIDA_EN_ESPERA en un retiro, si el cliente está en espera, y en una recarga, si el punto de venta está en espera y supera el tope de Yo.espera, que comparte con los envíos',
+      'Confirma la recarga o el retiro. SALIDA_EN_ESPERA en un retiro, si el cliente está en espera, y en una recarga, si el punto de venta está en espera y supera el tope de Yo.espera, que comparte con los envíos. CUENTA_BLOQUEADA si el cliente está bloqueado: sus retiros quedan detenidos y sus recargas no se confirman, también las pedidas antes',
     etiqueta: 'agencia',
     apps: ['agente'],
     permiso: 'agencia',
@@ -202,6 +210,7 @@ export const rutasAgencia = [
       'PIN_BLOQUEADO',
       'SALIDA_EN_ESPERA',
       'OPERACION_EN_CURSO',
+      'CUENTA_BLOQUEADA',
     ],
   }),
   definirRuta({

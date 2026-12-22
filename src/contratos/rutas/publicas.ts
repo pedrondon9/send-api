@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Ciudad, Xaf } from '../esquemas/comunes.js';
+import { Ciudad, XafPositivo } from '../esquemas/comunes.js';
 import { Agencia, Calculo } from '../esquemas/publicas.js';
 import { definirRuta } from '../ruta.js';
 
@@ -46,7 +46,7 @@ export const rutasPublicas = [
     etiqueta: 'tarifas',
     apps: ['cliente', 'agente'],
     permiso: 'publica',
-    consulta: z.strictObject({ canal: z.enum(['agencia', 'app']), importe: Xaf }),
+    consulta: z.strictObject({ canal: z.enum(['agencia', 'app']), importe: XafPositivo }),
     respuesta: { estado: 200, esquema: Calculo },
     errores: ['LIMITE_SUPERADO'],
   }),

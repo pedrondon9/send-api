@@ -7,7 +7,7 @@ import {
   Simulacion,
   TarifaVersion,
 } from '../esquemas/admin-configuracion.js';
-import { FechaHora, Id, Producto, TipoMaster, Xaf } from '../esquemas/comunes.js';
+import { FechaHora, Id, Producto, TipoMaster, XafPositivo } from '../esquemas/comunes.js';
 import { definirRuta } from '../ruta.js';
 
 export const rutasAdminConfiguracion = [
@@ -68,7 +68,7 @@ export const rutasAdminConfiguracion = [
     permiso: 'tarifas.proponer',
     cuerpo: z.strictObject({
       comisiones: Comisiones,
-      importe: Xaf,
+      importe: XafPositivo,
       envia: TipoMaster,
       paga: TipoMaster,
     }),

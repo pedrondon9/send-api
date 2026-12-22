@@ -44,6 +44,14 @@ export const OperacionAdmin = z.strictObject({
   ciudad: Ciudad.nullable(),
   creada: FechaHora,
   terminada: FechaHora.nullable(),
+  retencion: z
+    .strictObject({
+      motivo: z.string().min(4).max(300),
+      desde: FechaHora,
+      por: z.string().min(1).max(120),
+    })
+    .nullable()
+    .meta({ description: 'null si no está retenido. Un envío retenido no se puede cobrar' }),
 });
 registrar(OperacionAdmin, 'OperacionAdmin');
 
@@ -169,6 +177,14 @@ registrar(DevolucionAdmin, 'DevolucionAdmin');
 
 export const Incidencia = z.strictObject({
   id: Id,
+  reabre: Id.nullable().meta({
+    description: 'La incidencia que esta reabre. null si es la primera',
+  }),
+  reapertura: Id.nullable().meta({ description: 'La que la reabrió. Solo puede haber una' }),
+  reabribleHasta: FechaHora.nullable().meta({
+    description:
+      'Hasta cuándo puede pedirse que se reabra. null si no se puede: no se resolvió a favor de la agencia, ya se reabrió o es una reapertura',
+  }),
   referencia: Referencia,
   devolucion: Id.nullable().meta({
     description: 'La devolución reclamada. Solo en una de tipo entrega; null en las demás',

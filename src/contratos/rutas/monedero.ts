@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Destinatario, Referencia, Xaf } from '../esquemas/comunes.js';
+import { Destinatario, Referencia, Xaf, XafPositivo } from '../esquemas/comunes.js';
 import { Monedero, OperacionCliente, OperacionClienteDetalle } from '../esquemas/monedero.js';
 import { fecha } from '../registro.js';
 import { definirRuta } from '../ruta.js';
@@ -69,7 +69,7 @@ export const rutasMonedero = [
     idempotente: true,
     cuerpo: z.strictObject({
       destinatario: Destinatario,
-      importe: Xaf,
+      importe: XafPositivo,
       comisionVista: Xaf,
       pin: z.string().regex(/^\d{4}$/),
     }),
@@ -90,25 +90,27 @@ export const rutasMonedero = [
     id: 'crearRecarga',
     metodo: 'post',
     ruta: '/monedero/recargas',
-    resumen: 'Código de recarga. No mueve dinero',
+    resumen:
+      'Código de recarga. No mueve dinero. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION',
     etiqueta: 'monedero',
     apps: ['cliente'],
     permiso: 'sesion',
     idempotente: true,
-    cuerpo: z.strictObject({ importe: Xaf }),
+    cuerpo: z.strictObject({ importe: XafPositivo }),
     respuesta: { estado: 201, esquema: OperacionClienteDetalle },
-    errores: ['LIMITE_SUPERADO', 'PRODUCTO_INACTIVO', 'OPERACION_EN_CURSO'],
+    errores: ['LIMITE_SUPERADO', 'PRODUCTO_INACTIVO', 'OPERACION_EN_CURSO', 'VALIDACION'],
   }),
   definirRuta({
     id: 'crearRetiro',
     metodo: 'post',
     ruta: '/monedero/retiros',
-    resumen: 'Reserva saldo y crea el código',
+    resumen:
+      'Reserva saldo y crea el código. Importe mínimo: el parámetro importe_minimo_retiro (1.000 XAF). Por debajo, VALIDACION',
     etiqueta: 'monedero',
     apps: ['cliente'],
     permiso: 'sesion',
     idempotente: true,
-    cuerpo: z.strictObject({ importe: Xaf, pin: z.string().regex(/^\d{4}$/) }),
+    cuerpo: z.strictObject({ importe: XafPositivo, pin: z.string().regex(/^\d{4}$/) }),
     respuesta: { estado: 201, esquema: OperacionClienteDetalle },
     errores: [
       'SALDO_INSUFICIENTE',
@@ -119,6 +121,7 @@ export const rutasMonedero = [
       'LIMITE_SUPERADO',
       'SALIDA_EN_ESPERA',
       'OPERACION_EN_CURSO',
+      'VALIDACION',
     ],
   }),
   definirRuta({

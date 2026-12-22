@@ -20,7 +20,7 @@ import {
   Recogida,
   ReembolsoAdmin,
   Telefono,
-  Xaf,
+  XafPositivo,
 } from '../esquemas/comunes.js';
 import { definirRuta } from '../ruta.js';
 
@@ -647,14 +647,14 @@ export const rutasAdminRed = [
     metodo: 'post',
     ruta: '/admin/masters/{id}/recargas',
     resumen:
-      'Registra el ingreso bancario de un master. El saldo sube cuando otra persona lo verifica y el master lo acepta. Requiere sesión reforzada',
+      'Registra el ingreso bancario de un master. El saldo sube cuando otra persona lo verifica y el master lo acepta. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.recargar',
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({
-      importe: Xaf,
+      importe: XafPositivo,
       numeroIngreso: z.string().min(3).max(60).meta({
         description:
           'Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido',
@@ -714,7 +714,7 @@ export const rutasAdminRed = [
     metodo: 'post',
     ruta: '/admin/masters/{id}/liquidacion/reembolsar',
     resumen:
-      'Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Requiere sesión reforzada',
+      'Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Sin importe mínimo, para que un resto pequeño no impida la baja. Requiere sesión reforzada',
     etiqueta: 'admin',
     apps: ['admin'],
     permiso: 'masters.gestionar',
@@ -963,7 +963,7 @@ export const rutasAdminRed = [
           description:
             'saldo y comision: los del master. saldo_punto y comision_punto: el saldo y la comisión por recoger de un punto de venta de su red',
         }),
-      importe: Xaf.meta({ description: 'Mayor que 0 y sin pasar de lo pendiente' }),
+      importe: XafPositivo.meta({ description: 'Mayor que 0 y sin pasar de lo pendiente' }),
       motivo: z.string().min(4).max(300),
       agencia: Id.meta({
         description:

@@ -885,7 +885,7 @@
             "in": "query",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/Xaf"
+              "$ref": "#/components/schemas/XafPositivo"
             }
           }
         ],
@@ -1127,7 +1127,7 @@
             "in": "query",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/Xaf"
+              "$ref": "#/components/schemas/XafPositivo"
             }
           }
         ],
@@ -1266,7 +1266,7 @@
                     "$ref": "#/components/schemas/Destinatario"
                   },
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "comisionVista": {
                     "$ref": "#/components/schemas/Xaf"
@@ -1311,7 +1311,7 @@
     "/agencia/cobros/buscar": {
       "post": {
         "operationId": "buscarCobro",
-        "summary": "Código e importe. Da un permiso de pago de 5 minutos",
+        "summary": "Código e importe. Da un permiso de pago de 5 minutos. Un envío retenido por la central responde ESTADO_NO_VALIDO con detalle.motivo retenido",
         "tags": [
           "agencia"
         ],
@@ -1361,7 +1361,7 @@
                     "pattern": "^\\d{10}$"
                   },
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   }
                 },
                 "required": [
@@ -1384,7 +1384,7 @@
     "/agencia/cobros/{ref}/pagar": {
       "post": {
         "operationId": "pagarCobro",
-        "summary": "Entrega el efectivo",
+        "summary": "Entrega el efectivo. Un envío retenido por la central responde ESTADO_NO_VALIDO con detalle.motivo retenido",
         "tags": [
           "agencia"
         ],
@@ -1492,7 +1492,7 @@
     "/agencia/monedero/buscar": {
       "post": {
         "operationId": "buscarOperacionMonedero",
-        "summary": "Recarga o retiro por código",
+        "summary": "Recarga o retiro por código. CUENTA_BLOQUEADA si el cliente está bloqueado: sus retiros quedan detenidos y sus recargas no se confirman, también las pedidas antes",
         "tags": [
           "agencia"
         ],
@@ -1552,14 +1552,15 @@
         },
         "x-errores": [
           "CODIGO_O_IMPORTE",
-          "ESTADO_NO_VALIDO"
+          "ESTADO_NO_VALIDO",
+          "CUENTA_BLOQUEADA"
         ]
       }
     },
     "/agencia/monedero/{ref}/confirmar": {
       "post": {
         "operationId": "confirmarOperacionMonedero",
-        "summary": "Confirma la recarga o el retiro. SALIDA_EN_ESPERA en un retiro, si el cliente está en espera, y en una recarga, si el punto de venta está en espera y supera el tope de Yo.espera, que comparte con los envíos",
+        "summary": "Confirma la recarga o el retiro. SALIDA_EN_ESPERA en un retiro, si el cliente está en espera, y en una recarga, si el punto de venta está en espera y supera el tope de Yo.espera, que comparte con los envíos. CUENTA_BLOQUEADA si el cliente está bloqueado: sus retiros quedan detenidos y sus recargas no se confirman, también las pedidas antes",
         "tags": [
           "agencia"
         ],
@@ -1662,6 +1663,7 @@
           "PIN_BLOQUEADO",
           "SALIDA_EN_ESPERA",
           "OPERACION_EN_CURSO",
+          "CUENTA_BLOQUEADA",
           "NO_ENCONTRADO",
           "IDEMPOTENCIA_DISTINTA"
         ]
@@ -2634,6 +2636,14 @@
         "pattern": "^-?(0|[1-9]\\d{0,14})$",
         "examples": [
           "-30000"
+        ]
+      },
+      "XafPositivo": {
+        "description": "Importe en XAF mayor que 0, entero, como texto. Ninguna entrada de dinero admite 0",
+        "type": "string",
+        "pattern": "^[1-9]\\d{0,14}$",
+        "examples": [
+          "100000"
         ]
       },
       "Telefono": {

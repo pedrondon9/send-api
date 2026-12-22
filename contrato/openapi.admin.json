@@ -1716,7 +1716,7 @@
       },
       "post": {
         "operationId": "recargarPuntoRed",
-        "summary": "De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla. LIMITE_SUPERADO si tiene una reclamación abierta, o una incidencia abierta sin cubrir, y supera el tope diario",
+        "summary": "De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla. LIMITE_SUPERADO si tiene una reclamación abierta, o una incidencia abierta sin cubrir, y supera el tope diario. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION",
         "tags": [
           "master"
         ],
@@ -1778,7 +1778,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "pin": {
                     "type": "string",
@@ -1802,6 +1802,7 @@
           "SALIDA_EN_ESPERA",
           "LIMITE_SUPERADO",
           "OPERACION_EN_CURSO",
+          "VALIDACION",
           "NO_ENCONTRADO",
           "IDEMPOTENCIA_DISTINTA"
         ]
@@ -1965,7 +1966,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "motivo": {
                     "type": "string",
@@ -2422,7 +2423,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "pin": {
                     "type": "string",
@@ -2680,7 +2681,7 @@
       },
       "post": {
         "operationId": "solicitarRecarga",
-        "summary": "Pide que se le abone un ingreso que hizo en el banco de Send, con su justificante. No mueve dinero",
+        "summary": "Pide que se le abone un ingreso que hizo en el banco de Send, con su justificante. No mueve dinero. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION",
         "tags": [
           "master"
         ],
@@ -2731,7 +2732,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "numeroIngreso": {
                     "type": "string",
@@ -2954,7 +2955,7 @@
       },
       "post": {
         "operationId": "pedirReembolso",
-        "summary": "Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir",
+        "summary": "Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Importe mínimo: el parámetro importe_minimo_reembolso (1.000 XAF). Por debajo, VALIDACION",
         "tags": [
           "master"
         ],
@@ -3013,7 +3014,7 @@
                     "description": "Del saldo del master o de su comisión recogida. Si no se paga, vuelve ahí"
                   },
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "pin": {
                     "type": "string",
@@ -3038,6 +3039,7 @@
           "SALIDA_EN_ESPERA",
           "RECLAMACION_ABIERTA",
           "OPERACION_EN_CURSO",
+          "VALIDACION",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -3664,6 +3666,174 @@
         ]
       }
     },
+    "/admin/operaciones/{ref}/retener": {
+      "post": {
+        "operationId": "retenerEnvio",
+        "summary": "Retiene un envío pendiente de un cliente bloqueado: sigue pendiente, pero no se puede cobrar. No mueve dinero. Desbloquear al cliente no lo libera. Requiere sesión reforzada",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "operaciones.anular",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Referencia"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperacionAdminDetalle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-errores": [
+          "ESTADO_NO_VALIDO",
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
+    "/admin/operaciones/{ref}/quitar-retencion": {
+      "post": {
+        "operationId": "quitarRetencionEnvio",
+        "summary": "Vuelve a permitir cobrarlo. Con motivo. Requiere sesión reforzada",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "operaciones.anular",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Referencia"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperacionAdminDetalle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-errores": [
+          "ESTADO_NO_VALIDO",
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
     "/admin/clientes": {
       "get": {
         "operationId": "listarClientes",
@@ -3761,7 +3931,7 @@
     "/admin/clientes/{id}/bloquear": {
       "post": {
         "operationId": "bloquearCliente",
-        "summary": "Cierra sus sesiones. Requiere sesión reforzada",
+        "summary": "Cierra sus sesiones y detiene sus retiros pendientes hasta desbloquearlo o anularlos. Sus recargas no se confirman. Sus envíos se siguen cobrando, salvo que se retenga uno. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -4950,7 +5120,7 @@
       },
       "post": {
         "operationId": "abrirIncidencia",
-        "summary": "Sobre una anulación, una entrega o un envío ya pagado, en los 30 días siguientes. Aparta el importe reclamado del saldo de la agencia y, si no alcanza, de la comisión y el saldo de su master. También con el master en liquidación o de baja. Requiere sesión reforzada",
+        "summary": "Sobre una anulación, una entrega o un envío ya pagado, en los 30 días siguientes. Aparta el importe reclamado del saldo de la agencia y, si no alcanza, de la comisión y el saldo de su master. También con el master en liquidación o de baja. Una de anulación solo existe si anuló un agente: si anuló la central, o es un envío de la app, ESTADO_NO_VALIDO; se reclama la entrega cuando ya esté hecha. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -5035,7 +5205,7 @@
     "/admin/incidencias/{id}/resolver": {
       "post": {
         "operationId": "resolverIncidencia",
-        "summary": "A favor de quien reclama (el remitente o, en un cobro, el destinatario): crea una devolución en otra agencia por todo el importe reclamado. Si lo apartado no alcanza, Send adelanta el resto, con alerta y una reclamación contra el master, salvo el de la empresa. Ni quien la abrió ni alguien con relación reciente. Requiere sesión reforzada",
+        "summary": "A favor de quien reclama (el remitente o, en un cobro, el destinatario): crea una devolución en otra agencia por todo el importe reclamado. Si lo apartado no alcanza, Send adelanta el resto, con alerta y una reclamación contra el master, salvo el de la empresa. Ni quien la abrió ni alguien con relación reciente. En una reapertura, tampoco quien la reabrió ni quien resolvió la primera. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -5126,7 +5296,7 @@
     "/admin/incidencias/{id}/rechazar": {
       "post": {
         "operationId": "rechazarIncidencia",
-        "summary": "A favor de la agencia: lo apartado vuelve a las cuentas de las que salió. Con motivo. Requiere sesión reforzada",
+        "summary": "A favor de la agencia: lo apartado vuelve a las cuentas de las que salió. Con motivo. Lo decide otra persona: ni quien la abrió ni alguien con relación reciente, que reciben SIN_PERMISO. En una reapertura, tampoco quien la reabrió ni quien resolvió la primera. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -5202,7 +5372,93 @@
           "ESTADO_NO_VALIDO",
           "SEGUNDO_FACTOR",
           "OPERACION_EN_CURSO",
+          "SIN_PERMISO",
           "NO_ENCONTRADO",
+          "IDEMPOTENCIA_DISTINTA"
+        ]
+      }
+    },
+    "/admin/incidencias/{id}/reabrir": {
+      "post": {
+        "operationId": "reabrirIncidencia",
+        "summary": "A petición de quien reclamó, una sola vez y en los 30 días siguientes a resolverla a favor de la agencia. Crea una incidencia nueva, enlazada con la primera, que aparta el dinero otra vez. No la reabre quien abrió ni quien resolvió la primera. Requiere sesión reforzada",
+        "tags": [
+          "admin"
+        ],
+        "x-permiso": "operaciones.anular",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotencia"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incidencia"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-errores": [
+          "SIN_PERMISO",
+          "ESTADO_NO_VALIDO",
+          "SEGUNDO_FACTOR",
+          "NO_ENCONTRADO",
+          "OPERACION_EN_CURSO",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -8198,7 +8454,7 @@
     "/admin/masters/{id}/recargas": {
       "post": {
         "operationId": "registrarRecargaMaster",
-        "summary": "Registra el ingreso bancario de un master. El saldo sube cuando otra persona lo verifica y el master lo acepta. Requiere sesión reforzada",
+        "summary": "Registra el ingreso bancario de un master. El saldo sube cuando otra persona lo verifica y el master lo acepta. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -8257,7 +8513,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "numeroIngreso": {
                     "type": "string",
@@ -8517,7 +8773,7 @@
     "/admin/masters/{id}/liquidacion/reembolsar": {
       "post": {
         "operationId": "pedirReembolsoLiquidacion",
-        "summary": "Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Requiere sesión reforzada",
+        "summary": "Solo en liquidación. Pide el reembolso de todo el saldo a la cuenta bancaria registrada y avisa por SMS al master. Sigue el proceso normal y no puede tomarlo quien lo pide. Si la cuenta tiene menos de 30 días, espera 72 horas. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Sin importe mínimo, para que un resto pequeño no impida la baja. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -9599,7 +9855,7 @@
                   },
                   "importe": {
                     "description": "Mayor que 0 y sin pasar de lo pendiente",
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "motivo": {
                     "type": "string",
@@ -11166,7 +11422,7 @@
                   },
                   "importeVisto": {
                     "description": "Obligatorio si encontrada. Si no es el mismo importe, VALIDACION",
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "nota": {
                     "type": "string",
@@ -11545,7 +11801,7 @@
     "/admin/tesoreria/recargas": {
       "post": {
         "operationId": "recargarMasterEmpresa",
-        "summary": "De la tesorería al master de la empresa, que la acepta. Si la suma de las recargas en 24 horas alcanza el parámetro recarga_interna_confirmacion_desde, la confirma otra persona. Requiere sesión reforzada",
+        "summary": "De la tesorería al master de la empresa, que la acepta. Si la suma de las recargas en 24 horas alcanza el parámetro recarga_interna_confirmacion_desde, la confirma otra persona. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION. Requiere sesión reforzada",
         "tags": [
           "admin"
         ],
@@ -11593,7 +11849,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "motivo": {
                     "type": "string",
@@ -11614,6 +11870,7 @@
           "SALDO_INSUFICIENTE",
           "SEGUNDO_FACTOR",
           "OPERACION_EN_CURSO",
+          "VALIDACION",
           "IDEMPOTENCIA_DISTINTA"
         ]
       }
@@ -11769,7 +12026,7 @@
                     ]
                   },
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "motivo": {
                     "type": "string",
@@ -12624,7 +12881,7 @@
                 "type": "object",
                 "properties": {
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "motivo": {
                     "type": "string",
@@ -13467,7 +13724,7 @@
                 "properties": {
                   "importe": {
                     "description": "Si no es el mismo de la salida, VALIDACION",
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "numero": {
                     "type": "string",
@@ -13933,7 +14190,7 @@
                     "$ref": "#/components/schemas/Comisiones"
                   },
                   "importe": {
-                    "$ref": "#/components/schemas/Xaf"
+                    "$ref": "#/components/schemas/XafPositivo"
                   },
                   "envia": {
                     "$ref": "#/components/schemas/TipoMaster"
@@ -16986,6 +17243,14 @@
         "pattern": "^-?(0|[1-9]\\d{0,14})$",
         "examples": [
           "-30000"
+        ]
+      },
+      "XafPositivo": {
+        "description": "Importe en XAF mayor que 0, entero, como texto. Ninguna entrada de dinero admite 0",
+        "type": "string",
+        "pattern": "^[1-9]\\d{0,14}$",
+        "examples": [
+          "100000"
         ]
       },
       "Telefono": {
@@ -20176,6 +20441,38 @@
                 "type": "null"
               }
             ]
+          },
+          "retencion": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  },
+                  "desde": {
+                    "$ref": "#/components/schemas/FechaHora"
+                  },
+                  "por": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "motivo",
+                  "desde",
+                  "por"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si no está retenido. Un envío retenido no se puede cobrar"
           }
         },
         "required": [
@@ -20190,7 +20487,8 @@
           "agenciaPago",
           "ciudad",
           "creada",
-          "terminada"
+          "terminada",
+          "retencion"
         ],
         "additionalProperties": false
       },
@@ -20282,6 +20580,38 @@
                 "type": "null"
               }
             ]
+          },
+          "retencion": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 300
+                  },
+                  "desde": {
+                    "$ref": "#/components/schemas/FechaHora"
+                  },
+                  "por": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "motivo",
+                  "desde",
+                  "por"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si no está retenido. Un envío retenido no se puede cobrar"
           },
           "versionTarifa": {
             "type": "integer",
@@ -20388,6 +20718,7 @@
           "ciudad",
           "creada",
           "terminada",
+          "retencion",
           "versionTarifa",
           "historia",
           "asientos",
@@ -20847,6 +21178,39 @@
           "id": {
             "$ref": "#/components/schemas/Id"
           },
+          "reabre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La incidencia que esta reabre. null si es la primera"
+          },
+          "reapertura": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La que la reabrió. Solo puede haber una"
+          },
+          "reabribleHasta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FechaHora"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hasta cuándo puede pedirse que se reabra. null si no se puede: no se resolvió a favor de la agencia, ya se reabrió o es una reapertura"
+          },
           "referencia": {
             "$ref": "#/components/schemas/Referencia"
           },
@@ -21049,6 +21413,9 @@
         },
         "required": [
           "id",
+          "reabre",
+          "reapertura",
+          "reabribleHasta",
           "referencia",
           "devolucion",
           "agencia",

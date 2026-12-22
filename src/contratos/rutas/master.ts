@@ -8,7 +8,7 @@ import {
   Recogida,
   Telefono,
   TipoOperacionCliente,
-  Xaf,
+  XafPositivo,
 } from '../esquemas/comunes.js';
 import {
   AgenciaEntrada,
@@ -187,13 +187,13 @@ export const rutasMaster = [
     metodo: 'post',
     ruta: '/master/puntos/{id}/recargas',
     resumen:
-      'De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla. LIMITE_SUPERADO si tiene una reclamación abierta, o una incidencia abierta sin cubrir, y supera el tope diario',
+      'De su saldo al punto de venta, que debe aceptarla. El saldo baja al aceptarla. LIMITE_SUPERADO si tiene una reclamación abierta, o una incidencia abierta sin cubrir, y supera el tope diario. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION',
     etiqueta: 'master',
     apps: ['admin'],
     permiso: 'red.saldo',
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
-    cuerpo: z.strictObject({ importe: Xaf, pin: z.string().regex(/^\d{6}$/) }),
+    cuerpo: z.strictObject({ importe: XafPositivo, pin: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 201, esquema: RecargaPunto },
     errores: [
       'SALDO_INSUFICIENTE',
@@ -203,6 +203,7 @@ export const rutasMaster = [
       'SALIDA_EN_ESPERA',
       'LIMITE_SUPERADO',
       'OPERACION_EN_CURSO',
+      'VALIDACION',
     ],
   }),
   definirRuta({
@@ -234,7 +235,7 @@ export const rutasMaster = [
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({
-      importe: Xaf,
+      importe: XafPositivo,
       motivo: z.string().min(4).max(300),
       pin: z.string().regex(/^\d{6}$/),
     }),
@@ -326,7 +327,7 @@ export const rutasMaster = [
     apps: ['admin'],
     permiso: 'red.comisiones',
     idempotente: true,
-    cuerpo: z.strictObject({ importe: Xaf, pin: z.string().regex(/^\d{6}$/) }),
+    cuerpo: z.strictObject({ importe: XafPositivo, pin: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 200, esquema: ResumenMaster },
     errores: ['SALDO_INSUFICIENTE', 'PIN_INCORRECTO', 'PIN_BLOQUEADO', 'OPERACION_EN_CURSO'],
   }),
@@ -396,13 +397,13 @@ export const rutasMaster = [
     metodo: 'post',
     ruta: '/master/recargas',
     resumen:
-      'Pide que se le abone un ingreso que hizo en el banco de Send, con su justificante. No mueve dinero',
+      'Pide que se le abone un ingreso que hizo en el banco de Send, con su justificante. No mueve dinero. Importe mínimo: el parámetro importe_minimo_recarga (1.000 XAF). Por debajo, VALIDACION',
     etiqueta: 'master',
     apps: ['admin'],
     permiso: 'red.saldo',
     idempotente: true,
     cuerpo: z.strictObject({
-      importe: Xaf,
+      importe: XafPositivo,
       numeroIngreso: z.string().min(3).max(60).meta({
         description:
           'Único entre todas las entradas bancarias sin rechazar ni anular: recargas, aportaciones y transferencias devueltas. Si se repite, VALIDACION con detalle.motivo numero_repetido',
@@ -460,7 +461,7 @@ export const rutasMaster = [
     metodo: 'post',
     ruta: '/master/reembolsos',
     resumen:
-      'Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir',
+      'Pide una transferencia a su cuenta bancaria registrada, desde su saldo o desde su comisión recogida. El importe queda reservado. RECLAMACION_ABIERTA si el master debe dinero a Send por una reclamación o tiene una incidencia abierta sin cubrir. Importe mínimo: el parámetro importe_minimo_reembolso (1.000 XAF). Por debajo, VALIDACION',
     etiqueta: 'master',
     apps: ['admin'],
     permiso: 'red.saldo',
@@ -469,7 +470,7 @@ export const rutasMaster = [
       origen: z.enum(['saldo', 'comision']).meta({
         description: 'Del saldo del master o de su comisión recogida. Si no se paga, vuelve ahí',
       }),
-      importe: Xaf,
+      importe: XafPositivo,
       pin: z.string().regex(/^\d{6}$/),
     }),
     respuesta: { estado: 201, esquema: Reembolso },
@@ -481,6 +482,7 @@ export const rutasMaster = [
       'SALIDA_EN_ESPERA',
       'RECLAMACION_ABIERTA',
       'OPERACION_EN_CURSO',
+      'VALIDACION',
     ],
   }),
   definirRuta({

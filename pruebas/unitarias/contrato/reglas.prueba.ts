@@ -139,4 +139,32 @@ describe('Reglas del contrato', () => {
     expect(revisados).toBeGreaterThan(0);
     expect(encontrados).toEqual([]);
   });
+
+  it('ninguna entrada de dinero admite "0" (decisión 54)', () => {
+    // Pueden ser 0: la comisión que vio la persona (una recarga al 0 %), el efectivo de la caja y
+    // los valores de una tarifa, que valida validarTarifa
+    const admitenCero = [
+      /^POST \/(monedero|agencia)\/envios cuerpo\.comisionVista$/,
+      /^POST \/agencia\/caja\/(abrir cuerpo\.efectivo|cerrar cuerpo\.contado)$/,
+      /^(POST|PUT) \/admin\/tarifas(\/\{id\}|\/simular)? cuerpo\.comisiones→Comisiones\./,
+    ];
+    const conCero: string[] = [];
+    let positivos = 0;
+    for (const o of todas) {
+      for (const entrada of entradas(o.op)) {
+        const directas = [{ camino: entrada.nombre, esquema: entrada.esquema }];
+        const anidadas = propiedades(completo, entrada.esquema, entrada.nombre);
+        for (const p of [...directas, ...anidadas]) {
+          const ref = (p.esquema as { $ref?: string } | undefined)?.$ref;
+          if (ref?.endsWith('/XafPositivo')) positivos++;
+          if (ref?.endsWith('/Xaf')) {
+            const donde = `${nombre(o)} ${p.camino}`;
+            if (!admitenCero.some((re) => re.test(donde))) conCero.push(donde);
+          }
+        }
+      }
+    }
+    expect(conCero).toEqual([]);
+    expect(positivos).toBeGreaterThanOrEqual(20);
+  });
 });

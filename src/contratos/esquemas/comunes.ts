@@ -11,6 +11,12 @@ registrar(Xaf, 'Xaf');
 export const XafConSigno = importeComoTexto(/^-?(0|[1-9]\d{0,14})$/).meta({ examples: ['-30000'] });
 registrar(XafConSigno, 'XafConSigno');
 
+export const XafPositivo = importeComoTexto(/^[1-9]\d{0,14}$/).meta({
+  description: 'Importe en XAF mayor que 0, entero, como texto. Ninguna entrada de dinero admite 0',
+  examples: ['100000'],
+});
+registrar(XafPositivo, 'XafPositivo');
+
 export const Telefono = z
   .string()
   .regex(/^\+240\d{9}$/)

@@ -44,6 +44,9 @@ export const OperacionClienteDetalle = OperacionCliente.extend({
     .string()
     .regex(/^\d{10}$/)
     .nullable()
-    .meta({ description: 'Solo si está pendiente y es de este cliente' }),
+    .meta({
+      description:
+        'Solo si está pendiente y es de este cliente. null mientras Yo.espera no sea null: la app muestra solo la referencia',
+    }),
 });
 registrar(OperacionClienteDetalle, 'OperacionClienteDetalle');
