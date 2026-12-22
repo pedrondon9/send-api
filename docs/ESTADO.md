@@ -26,8 +26,12 @@ Claude Code actualiza este archivo al terminar cada fase.
 ## Deuda conocida
 - **Fase 03:** añadir al contrato los códigos de la decisión 60 y decidir el de las respuestas 501.
 - **Fase 03:** el esquema Zod de una tarifa debe dar el `TarifaSinValidar` del dominio (cantidades como texto decimal a `bigint`) y pasar por `validarTarifa`. En `config/comisiones-iniciales.json` los porcentajes se llaman `iva`, `envia`, `paga`...: en el contrato conviene un nombre que diga que son puntos básicos, porque la regla de importes marca `iva` como dinero. Hoy solo lo lee `pruebas/apoyo/tarifas.ts`, con una excepción de lint escrita.
+- **Fase 03:** `xafDesdeTexto` convierte con `BigInt` textos de cualquier longitud antes de comprobar el rango. Rechazar antes los de más de 20 caracteres, sin depender del límite del cuerpo.
+- **Fase 03:** `validarTarifa` admite un `hasta` y una comisión de hasta `XAF_MAXIMO`; entonces `calcularEnvio` lanzaría `RangeError` al sumar importe y comisión, en vez de dar un motivo tipado. Poner un tope razonable a `hasta` y a las comisiones al validar.
+- **Fase 03:** `validarTarifa` devuelve el mismo objeto que recibe, sin copiarlo ni congelarlo. Los tipos son `readonly`, pero conviene devolver una copia congelada.
 - **Fase 04:** `BD_ESPERA_TRANSACCION_MS` más `BD_ESPERA_CONEXION_MS` no puede superar el plazo de 60 s para recuperar una clave de idempotencia abandonada: hoy cada una se valida por separado y juntas pueden pasarlo. La configuración debe rechazar la suma, y el plazo de la clave dejar de ser fijo.
 - **Fase 05:** crear las tablas de `pg-boss` en el paso de migración, y la comprobación de `Origin`.
+- **Fase 07:** `repartirAnulacion` recibe un `RepartoDeEnvio`, que exige un `paga` aunque un envío pendiente no tenga agencia que pague. No cambia el dinero, porque no usa `partePaga`. Cambiar la firma a `repartirAnulacion(tarifa, comision, envia, opciones)` antes de que haya código que la llame.
 - **Fase 11:** la imagen de producción necesita los certificados de CA del sistema si no se indica `BD_CA_ARCHIVO`.
 - **Fase 11:** los contenedores de la API y del trabajador llevan `init: true` (o un init equivalente como PID 1), para que SIGTERM llegue a Node y el trabajador se cierre limpio.
 - La regla de lint de importes los reconoce por su nombre fuera del dominio. Dentro, el tipo `Xaf` y la regla que prohíbe `Number()`, `parseInt`, `parseFloat` y `Math` en `src/dominio` lo cubren.
