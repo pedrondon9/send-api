@@ -20,16 +20,38 @@ const CODIGO_POR_ESTADO: Readonly<Record<number, CodigoError>> = {
   503: 'NO_DISPONIBLE',
 };
 
+/** Los que body-parser y raw-body dan por un cuerpo que no se puede leer. */
+const TIPOS_DE_BODY_PARSER = new Set([
+  'entity.parse.failed',
+  'entity.too.large',
+  'encoding.unsupported',
+  'charset.unsupported',
+  'parameters.too.many',
+  'request.aborted',
+  'request.size.invalid',
+]);
+
+/**
+ * Estado HTTP de un error de NestJS, de body-parser o del router de Express. De cualquier otro no
+ * se usa: un error de una biblioteca o de un proveedor externo puede traer su propio `status`
+ * (un 401 del proveedor de SMS, por ejemplo), y para la API es un fallo interno.
+ */
+function estadoDeMarco(error: unknown): number | undefined {
+  if (error instanceof HttpException) return error.getStatus();
+  if (!(error instanceof Error)) return undefined;
+  const { status, type } = error as { status?: unknown; type?: unknown };
+  if (typeof status !== 'number') return undefined;
+  if (typeof type === 'string' && TIPOS_DE_BODY_PARSER.has(type)) return status;
+  // Un parámetro de la ruta mal codificado
+  if (error instanceof URIError && status === 400) return status;
+  return undefined;
+}
+
 /** Errores de NestJS y de Express, que no conocen los códigos de la API. */
 function codigoDe(error: unknown): CodigoError {
   if (esFalloDeDisponibilidad(error)) return 'NO_DISPONIBLE';
-  const estado: unknown =
-    error instanceof HttpException
-      ? error.getStatus()
-      : error instanceof Error && 'status' in error
-        ? error.status
-        : undefined;
-  if (typeof estado !== 'number') return 'ERROR_INTERNO';
+  const estado = estadoDeMarco(error);
+  if (estado === undefined) return 'ERROR_INTERNO';
   const conocido = CODIGO_POR_ESTADO[estado];
   if (conocido) return conocido;
   return estado >= 400 && estado < 500 ? 'VALIDACION' : 'ERROR_INTERNO';

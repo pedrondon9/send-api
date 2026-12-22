@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { Body, Controller, ForbiddenException, Get, Module, Post } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Module, Param, Post } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { esquemaError } from '../../src/contratos/errores.js';
@@ -13,6 +13,17 @@ class ControladorDePrueba {
   @Get('interno')
   interno(): never {
     throw new Error('dato interno en /srv/secreto.ts');
+  }
+
+  @Get('ajeno/:estado')
+  ajeno(@Param('estado') estado: string): never {
+    // Como el de una biblioteca o un proveedor externo: trae su propio estado HTTP
+    const numero = Number(estado);
+    throw Object.assign(new Error('fallo del proveedor'), {
+      status: numero,
+      statusCode: numero,
+      expose: true,
+    });
   }
 
   @Get('prohibido')
@@ -65,9 +76,14 @@ describe('F24: un fallo responde con su código HTTP y sin traza interna', () =>
   it.each([
     ['/prueba/interno', 500, 'ERROR_INTERNO', {}],
     ['/prueba/prohibido', 403, 'SIN_PERMISO', {}],
+    ['/prueba/ajeno/401', 500, 'ERROR_INTERNO', {}],
+    ['/prueba/ajeno/404', 500, 'ERROR_INTERNO', {}],
+    ['/prueba/ajeno/413', 500, 'ERROR_INTERNO', {}],
+    ['/prueba/ajeno/503', 500, 'ERROR_INTERNO', {}],
     ['/prueba/saldo/REF123', 409, 'SALDO_INSUFICIENTE', { disponible: '100' }],
     ['/no/existe', 404, 'NO_ENCONTRADO', {}],
     ['/%E0%A4%A', 404, 'NO_ENCONTRADO', {}],
+    ['/prueba/saldo/%E0%A4%A', 422, 'VALIDACION', {}],
   ])('GET %s', async (ruta, estado, codigo, detalle) => {
     const respuesta = await fetch(base + ruta);
     const texto = await respuesta.text();
