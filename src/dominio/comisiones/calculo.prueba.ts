@@ -17,6 +17,7 @@ import {
   type DisponibleDeLaRed,
   type RepartoDeEnvio,
 } from './calculo.js';
+import { porcentajeRedondeado } from '../dinero/porcentajes.js';
 import type { Tarifa, TipoMaster } from './tarifa.js';
 
 const inicial = comoValida(leerTarifaInicialSinValidar());
@@ -262,6 +263,30 @@ describe('anulación', () => {
     });
   });
 
+  it('si la comisión por recoger alcanza, no toca la recogida del master ni su saldo', () => {
+    const anulacion = repartirAnulacion(agencia, {
+      devolverComision: true,
+      disponible: disponible(5_000n, 5_000n, 5_000n),
+    });
+    expect(anulacion.devolucion).toMatchObject({
+      deComisionPorRecoger: 700n,
+      deComisionRecogidaMaster: 0n,
+      deSaldoMaster: 0n,
+    });
+  });
+
+  it('si la recogida del master alcanza, no toca su saldo', () => {
+    const anulacion = repartirAnulacion(agencia, {
+      devolverComision: true,
+      disponible: disponible(100n, 5_000n, 5_000n),
+    });
+    expect(anulacion.devolucion).toMatchObject({
+      deComisionPorRecoger: 100n,
+      deComisionRecogidaMaster: 600n,
+      deSaldoMaster: 0n,
+    });
+  });
+
   it('si la red solo tiene 200, Send pone 1.800 y hay alerta', () => {
     const anulacion = repartirAnulacion(agencia, {
       devolverComision: true,
@@ -376,6 +401,19 @@ describe('monedero', () => {
     });
   });
 
+  it.each(['recarga', 'retiro'] as const)(
+    '%s: el IVA de 52,5 se redondea a 53 y la parte del agente de 122,5 a 122',
+    (tipo) => {
+      const r = calcularMonedero(conPorcentajes(100, 3_500), tipo, x(35_000n), CAPITAL);
+      expect(r.ok && r.valor).toMatchObject({
+        comision: 350n,
+        parteAgente: 122n,
+        iva: 53n,
+        send: 175n,
+      });
+    },
+  );
+
   it('la comisión se redondea hacia abajo, a favor del cliente', () => {
     const r = calcularMonedero(conPorcentajes(200, 5_000), 'recarga', x(1_049n), CAPITAL);
     expect(r.ok && r.valor.comision).toBe(20n); // 20,98
@@ -472,6 +510,12 @@ describe('propiedades con tarifas válidas al azar', () => {
           expect(d.deComisionPorRecoger).toBeLessThanOrEqual(porRecoger);
           expect(d.deComisionRecogidaMaster).toBeLessThanOrEqual(recogida);
           expect(d.deSaldoMaster).toBeLessThanOrEqual(saldo);
+          // Cada fuente se usa solo si las anteriores se agotaron
+          if (d.deComisionRecogidaMaster > 0n) expect(d.deComisionPorRecoger).toBe(porRecoger);
+          if (d.deSaldoMaster > 0n) {
+            expect(d.deComisionPorRecoger).toBe(porRecoger);
+            expect(d.deComisionRecogidaMaster).toBe(recogida);
+          }
           expect(d.poneSend).toBeGreaterThanOrEqual(reparto.iva);
           expect(d.redNoAlcanza).toBe(tomado < reparto.parteEnvia);
           expect(d.redNoAlcanza).toBe(porRecoger + recogida + saldo < reparto.parteEnvia);
@@ -488,9 +532,11 @@ describe('propiedades con tarifas válidas al azar', () => {
         fc.bigInt({ min: 1n, max: 1_000_000_000n }),
         tipoMasterAlAzar,
         (sinValidar, tipo, importe, agente) => {
-          const resultado = calcularMonedero(comoValida(sinValidar), tipo, x(importe), agente);
+          const tarifa = comoValida(sinValidar);
+          const resultado = calcularMonedero(tarifa, tipo, x(importe), agente);
           if (!resultado.ok) throw new Error(resultado.motivo);
           const r = resultado.valor;
+          expect(r.iva).toBe(porcentajeRedondeado(r.comision, tarifa.porcentajeIva));
           expect(r.parteAgente + r.iva).toBeLessThanOrEqual(r.comision);
           expect(r.parteAgente + r.iva + r.send).toBe(r.comision);
           expect(r.parteAgente).toBeGreaterThanOrEqual(0n);
