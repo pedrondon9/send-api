@@ -103,7 +103,8 @@ export class BaseDeDatos implements OnApplicationShutdown {
     const cliente = await this.pool.connect();
     let perdida: Error | undefined;
     const alPerder = (error: Error): void => {
-      perdida = error;
+      // El primero es la causa; después pg avisa además de que la conexión se ha cerrado
+      perdida ??= error;
     };
     cliente.on('error', alPerder);
     let inservible = true;

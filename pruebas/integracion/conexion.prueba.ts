@@ -1,3 +1,4 @@
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { Controller, Get, Inject, Module } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -6,11 +7,14 @@ import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BaseDeDatos, type Consultas } from '../../src/infra/base-de-datos/base-de-datos.js';
+import { leerConfiguracion } from '../../src/infra/configuracion/configuracion.js';
+import { crearRegistro } from '../../src/infra/registros/registro.js';
 import {
   conCliente,
   contenedorDePostgres,
   ejecutar,
   levantarApi,
+  urlDe,
   variablesDe,
 } from '../apoyo/postgres.js';
 
@@ -272,4 +276,90 @@ it.each([
   const { salida } = await ejecutar(programa, variablesDe(contenedor, { PUERTO: '0' }), mensaje);
   expect(salida).toContain(mensaje);
   expect(salida).not.toContain('"nivel":"error"');
+});
+
+describe('plazos que solo cubre una opción', () => {
+  /** Una BaseDeDatos aparte, con plazos propios, que se cierra al terminar. */
+  async function conBase(
+    cambios: Record<string, string>,
+    trabajo: (otra: BaseDeDatos) => Promise<void>,
+    urlAplicacion?: string,
+  ): Promise<void> {
+    const variables = variablesDe(contenedor, cambios);
+    if (urlAplicacion !== undefined) variables['BD_URL_APLICACION'] = urlAplicacion;
+    const otra = new BaseDeDatos({
+      proceso: 'prueba',
+      base: leerConfiguracion('api', variables).base,
+      registro: crearRegistro('prueba', { write: () => undefined }),
+    });
+    try {
+      await trabajo(otra);
+    } finally {
+      await otra.onApplicationShutdown();
+    }
+  }
+
+  it('una transacción quieta se corta por idle_in_transaction_session_timeout', async () => {
+    await conBase(
+      { BD_ESPERA_INACTIVA_MS: '500', BD_ESPERA_TRANSACCION_MS: '59000' },
+      async (otra) => {
+        await expect(
+          otra.transaccion(async (tx) => {
+            await tx.execute(sql`INSERT INTO apunte VALUES (41)`);
+            await esperar(1500);
+            await tx.execute(sql`SELECT 1`);
+          }),
+        ).rejects.toMatchObject({ code: '25P03' });
+      },
+    );
+    expect(await guardados()).not.toContain(41);
+  });
+
+  it('si el servidor deja de responder, query_timeout corta la consulta', async () => {
+    // Reenvía los datos hasta que se congela; entonces calla sin cerrar, como una red cortada
+    let congelado = false;
+    const sockets = new Set<Socket>();
+    const proxy = createServer((cliente) => {
+      const servidor = connect(contenedor.getPort(), contenedor.getHost());
+      for (const [de, a] of [
+        [cliente, servidor],
+        [servidor, cliente],
+      ] as const) {
+        sockets.add(de);
+        de.on('data', (datos) => {
+          if (!congelado) a.write(datos);
+        });
+        de.on('error', () => undefined);
+        de.on('close', () => a.destroy());
+      }
+    }).listen(0, '127.0.0.1');
+    await new Promise((resolver) => proxy.once('listening', resolver));
+    const destino = new URL(urlDe(contenedor, 'api_aplicacion'));
+    destino.host = `127.0.0.1:${String((proxy.address() as AddressInfo).port)}`;
+
+    try {
+      await conBase(
+        { BD_ESPERA_CONSULTA_MS: '500' },
+        async (otra) => {
+          await otra.consultas.execute(sql`SELECT 1`);
+          congelado = true;
+          const inicio = performance.now();
+          const plazo = esperar(6000).then(() => 'sin respuesta');
+          try {
+            await expect(
+              Promise.race([otra.consultas.execute(sql`SELECT 1`), plazo]),
+            ).rejects.toMatchObject({ cause: { message: 'Query read timeout' } });
+            expect(performance.now() - inicio).toBeLessThan(3000);
+          } finally {
+            // Antes de cerrar la base: si no, el cierre espera a la consulta colgada
+            for (const s of sockets) s.destroy();
+          }
+        },
+        destino.toString(),
+      );
+    } finally {
+      for (const s of sockets) s.destroy();
+      proxy.close();
+    }
+  });
 });
