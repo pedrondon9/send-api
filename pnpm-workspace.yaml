@@ -4,3 +4,8 @@ allowBuilds:
   esbuild: false
   protobufjs: false
   ssh2: false
+
+# openapi-typescript pide TypeScript 5, pero genera y compila bien con el 6: lo comprueba
+# pruebas/unitarias/contrato/tipos.prueba.ts. Solo es de desarrollo.
+overrides:
+  openapi-typescript>typescript:peer: ^6.0.0
