@@ -3,6 +3,7 @@ import { Controller, Get, Inject, Module } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BaseDeDatos } from '../../src/infra/base-de-datos/base-de-datos.js';
 import {
@@ -123,6 +124,33 @@ describe('transacciones', () => {
       }),
     ).rejects.toThrow('se ha revertido');
     expect(await guardados()).not.toContain(3);
+  });
+
+  it('una transacción de Drizzle dentro falla y no confirma nada a medias', async () => {
+    const fallo = new Error('fallo de negocio');
+    let anidada: unknown;
+    await expect(
+      base.transaccion(async (tx) => {
+        await tx.execute(sql`INSERT INTO apunte VALUES (21)`);
+        // Se esquiva el tipo a propósito, como haría quien no lo conoce
+        const conTransaccion = tx as unknown as NodePgDatabase;
+        await conTransaccion
+          .transaction((otra) => otra.execute(sql`INSERT INTO apunte VALUES (22)`))
+          .catch((error: unknown) => {
+            anidada = error;
+          });
+        await tx.execute(sql`INSERT INTO apunte VALUES (23)`);
+        throw fallo;
+      }),
+    ).rejects.toBe(fallo);
+    expect((await guardados()).filter((v) => v >= 21 && v <= 23)).toEqual([]);
+    expect(anidada).toBeInstanceOf(Error);
+
+    const suelta = base.consultas as unknown as NodePgDatabase;
+    await expect(
+      suelta.transaction((otra) => otra.execute(sql`INSERT INTO apunte VALUES (24)`)),
+    ).rejects.toThrow('BaseDeDatos.transaccion');
+    expect(await guardados()).not.toContain(24);
   });
 
   it('corta en su plazo una transacción larga aunque cada consulta sea corta', async () => {

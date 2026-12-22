@@ -6,7 +6,21 @@ import type { Registro } from '../registros/registro.js';
 import { opcionesDeConexion } from './conexion.js';
 import { migracionesPendientes } from './migraciones.js';
 
-export type Consultas = NodePgDatabase;
+/**
+ * Sin `transaction`: dentro de `BaseDeDatos.transaccion`, la de Drizzle confirmaría a medias la
+ * transacción de fuera. Se quita del tipo y, por si alguien lo esquiva, también falla al ejecutarse.
+ */
+export type Consultas = Omit<NodePgDatabase, 'transaction'>;
+
+const SIN_TRANSACCION_DE_DRIZZLE =
+  'No se usa la transacción de Drizzle: todo va en una sola BaseDeDatos.transaccion';
+
+function sinTransaccion(db: NodePgDatabase): Consultas {
+  Object.defineProperty(db, 'transaction', {
+    value: () => Promise.reject(new Error(SIN_TRANSACCION_DE_DRIZZLE)),
+  });
+  return db;
+}
 
 export const OPCIONES_DE_BASE = Symbol('OPCIONES_DE_BASE');
 
@@ -51,7 +65,7 @@ export class BaseDeDatos implements OnApplicationShutdown {
         registro.warn({ error }, 'Conexión inactiva perdida');
       });
     }
-    this.consultas = drizzle(this.pool);
+    this.consultas = sinTransaccion(drizzle(this.pool));
   }
 
   /**
@@ -73,7 +87,7 @@ export class BaseDeDatos implements OnApplicationShutdown {
     let inservible = true;
     try {
       await cliente.query('BEGIN');
-      const resultado = await trabajo(drizzle(cliente));
+      const resultado = await trabajo(sinTransaccion(drizzle(cliente)));
       const fin = await cliente.query('COMMIT');
       inservible = false;
       if (fin.command !== 'COMMIT') {
