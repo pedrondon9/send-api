@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import type { ConfiguracionDeBase } from '../configuracion/configuracion.js';
 import type { Registro } from '../registros/registro.js';
 import { opcionesDeConexion } from './conexion.js';
@@ -14,6 +14,28 @@ export type Consultas = Omit<NodePgDatabase, 'transaction'>;
 
 const SIN_TRANSACCION_DE_DRIZZLE =
   'No se usa la transacción de Drizzle: todo va en una sola BaseDeDatos.transaccion';
+
+const TRANSACCION_TERMINADA =
+  'La transacción ya ha terminado: esta consulta llega tarde y no se ejecuta';
+
+/**
+ * La conexión tal como la ve `trabajo`: deja de aceptar consultas en cuanto la transacción
+ * termina. Si no, una consulta rezagada se ejecutaría fuera de ella, ya confirmada o revertida,
+ * o en la conexión devuelta al pool y en manos de otra petición.
+ */
+function vigilada(cliente: PoolClient, abierta: () => boolean): PoolClient {
+  return new Proxy(cliente, {
+    get(objetivo, nombre): unknown {
+      if (nombre !== 'query') return Reflect.get(objetivo, nombre, objetivo);
+      // Drizzle solo usa la forma con promesa
+      return (...argumentos: unknown[]): unknown => {
+        if (!abierta()) return Promise.reject(new Error(TRANSACCION_TERMINADA));
+        const query: unknown = Reflect.get(objetivo, 'query', objetivo);
+        return Reflect.apply(query as (...a: unknown[]) => unknown, objetivo, argumentos);
+      };
+    },
+  });
+}
 
 function sinTransaccion(db: NodePgDatabase): Consultas {
   Object.defineProperty(db, 'transaction', {
@@ -85,9 +107,13 @@ export class BaseDeDatos implements OnApplicationShutdown {
     };
     cliente.on('error', alPerder);
     let inservible = true;
+    let abierta = true;
+    const tx = sinTransaccion(drizzle(vigilada(cliente, () => abierta)));
     try {
       await cliente.query('BEGIN');
-      const resultado = await trabajo(sinTransaccion(drizzle(cliente)));
+      const resultado = await trabajo(tx).finally(() => {
+        abierta = false;
+      });
       const fin = await cliente.query('COMMIT');
       inservible = false;
       if (fin.command !== 'COMMIT') {
@@ -104,6 +130,7 @@ export class BaseDeDatos implements OnApplicationShutdown {
       // Si la conexión se cortó, esa es la causa; el error recibido suele ser su consecuencia
       throw perdida ?? error;
     } finally {
+      abierta = false;
       cliente.off('error', alPerder);
       cliente.release(inservible);
     }

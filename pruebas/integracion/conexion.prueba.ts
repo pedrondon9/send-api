@@ -5,7 +5,7 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { BaseDeDatos } from '../../src/infra/base-de-datos/base-de-datos.js';
+import { BaseDeDatos, type Consultas } from '../../src/infra/base-de-datos/base-de-datos.js';
 import {
   conCliente,
   contenedorDePostgres,
@@ -151,6 +151,41 @@ describe('transacciones', () => {
       suelta.transaction((otra) => otra.execute(sql`INSERT INTO apunte VALUES (24)`)),
     ).rejects.toThrow('BaseDeDatos.transaccion');
     expect(await guardados()).not.toContain(24);
+  });
+
+  it('una consulta rezagada tras revertir falla y no guarda nada', async () => {
+    const fallo = new Error('fallo de negocio');
+    const rezagada = Promise.withResolvers<unknown>();
+    await expect(
+      base.transaccion((tx) =>
+        Promise.all([
+          (async () => {
+            await tx.execute(sql`INSERT INTO apunte VALUES (31)`);
+            throw fallo;
+          })(),
+          (async () => {
+            await esperar(300);
+            await tx
+              .execute(sql`INSERT INTO apunte VALUES (32)`)
+              .then(rezagada.resolve, rezagada.resolve);
+          })(),
+        ]),
+      ),
+    ).rejects.toBe(fallo);
+    const resultado = await rezagada.promise;
+    expect((await guardados()).filter((v) => v === 31 || v === 32)).toEqual([]);
+    expect(resultado).toBeInstanceOf(Error);
+  });
+
+  it('tx no sirve después de confirmar', async () => {
+    let guardada: Consultas | undefined;
+    await base.transaccion(async (tx) => {
+      guardada = tx;
+      await tx.execute(sql`INSERT INTO apunte VALUES (33)`);
+    });
+    await expect(guardada?.execute(sql`INSERT INTO apunte VALUES (34)`)).rejects.toThrow();
+    expect(await guardados()).toContain(33);
+    expect(await guardados()).not.toContain(34);
   });
 
   it('corta en su plazo una transacción larga aunque cada consulta sea corta', async () => {
