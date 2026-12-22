@@ -35,6 +35,25 @@ registrar(Referencia, 'Referencia');
 export const Id = uuid();
 registrar(Id, 'Id');
 
+export const MotivoNoConfirmar = z
+  .enum(['solicitante', 'relacion_reciente', 'participo', 'paso_pendiente', 'estado'])
+  .meta({
+    description:
+      'Por qué quien pregunta no puede confirmarla. solicitante: la pidió, o es la persona afectada. relacion_reciente: la regla de los 30 días. participo: en una incidencia, la abrió, la reabrió o resolvió la primera. paso_pendiente: falta un paso antes, como comprobar el teléfono nuevo. estado: ya no está pendiente de confirmar',
+  });
+registrar(MotivoNoConfirmar, 'MotivoNoConfirmar');
+
+/** Campos de toda petición de dos personas (petición 24 de las aplicaciones). */
+export const camposDeConfirmacion = {
+  puedeConfirmar: z.boolean().meta({
+    description:
+      'Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento',
+  }),
+  motivoNoConfirmar: MotivoNoConfirmar.nullable().meta({
+    description: 'null si puedeConfirmar es true',
+  }),
+};
+
 export const Ciudad = z
   .string()
   .min(2)
@@ -351,6 +370,7 @@ export const CambioTelefono = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(CambioTelefono, 'CambioTelefono');
 

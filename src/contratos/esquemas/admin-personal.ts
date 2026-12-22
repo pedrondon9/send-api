@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Bloqueo, EstadoCuenta, FechaHora, Id, Telefono } from './comunes.js';
+import { Bloqueo, EstadoCuenta, FechaHora, Id, Telefono, camposDeConfirmacion } from './comunes.js';
 import { registrar } from '../registro.js';
 
 export const RolCentral = z.enum(['superadmin', 'gestor', 'cajera_central', 'contable']);
@@ -41,6 +41,7 @@ export const Restablecimiento = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(Restablecimiento, 'Restablecimiento');
 
@@ -63,5 +64,6 @@ export const Nombramiento = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(Nombramiento, 'Nombramiento');

@@ -7,6 +7,7 @@ import {
   MasterResumen,
   Xaf,
   XafConSigno,
+  camposDeConfirmacion,
 } from './comunes.js';
 import { registrar, fecha } from '../registro.js';
 
@@ -44,6 +45,7 @@ export const AnulacionRecarga = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarla. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(AnulacionRecarga, 'AnulacionRecarga');
 
@@ -95,6 +97,7 @@ export const CambioCuentaDestino = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(CambioCuentaDestino, 'CambioCuentaDestino');
 
@@ -147,6 +150,7 @@ export const MovimientoCentral = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está por_confirmar',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(MovimientoCentral, 'MovimientoCentral');
 
@@ -179,5 +183,6 @@ export const TransferenciaDevuelta = z.strictObject({
   aFondosPorDevolver: z.boolean().meta({
     description: 'true: el master está de baja y el importe queda apartado en fondos_por_devolver',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(TransferenciaDevuelta, 'TransferenciaDevuelta');

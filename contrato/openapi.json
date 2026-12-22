@@ -21573,6 +21573,17 @@
         "type": "string",
         "format": "uuid"
       },
+      "MotivoNoConfirmar": {
+        "type": "string",
+        "enum": [
+          "solicitante",
+          "relacion_reciente",
+          "participo",
+          "paso_pendiente",
+          "estado"
+        ],
+        "description": "Por qué quien pregunta no puede confirmarla. solicitante: la pidió, o es la persona afectada. relacion_reciente: la regla de los 30 días. participo: en una incidencia, la abrió, la reabrió o resolvió la primera. paso_pendiente: falta un paso antes, como comprobar el teléfono nuevo. estado: ya no está pendiente de confirmar"
+      },
       "Ciudad": {
         "type": "string",
         "minLength": 2,
@@ -22478,6 +22489,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -22494,7 +22520,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -23305,6 +23333,21 @@
               ],
               "additionalProperties": false
             }
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -23316,7 +23359,9 @@
           "propuestaPor",
           "revisadaPor",
           "vigenteDesde",
-          "cambios"
+          "cambios",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -23539,6 +23584,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -23551,7 +23611,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -23679,6 +23741,21 @@
               }
             ],
             "description": "Plazo para confirmarla. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -23695,7 +23772,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -23855,6 +23934,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -23869,7 +23963,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -24012,6 +24108,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está por_confirmar"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -24030,7 +24141,9 @@
           "rechazadoPor",
           "motivoRechazo",
           "operacionBancaria",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -24157,6 +24270,21 @@
           "aFondosPorDevolver": {
             "type": "boolean",
             "description": "true: el master está de baja y el importe queda apartado en fondos_por_devolver"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -24176,7 +24304,9 @@
           "rechazadoPor",
           "motivoRechazo",
           "caducaEn",
-          "aFondosPorDevolver"
+          "aFondosPorDevolver",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -25308,6 +25438,21 @@
               }
             ],
             "description": "La que entregará el efectivo. null en un envío de la app"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -25325,7 +25470,9 @@
           "caducaEn",
           "yaAnulado",
           "faltaCubierta",
-          "agenciaDevolucion"
+          "agenciaDevolucion",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -25470,6 +25617,21 @@
               }
             ],
             "description": "Última petición para terminarla antes de tiempo"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -25482,7 +25644,9 @@
           "estado",
           "topeEnvios",
           "usado",
-          "levantamiento"
+          "levantamiento",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -25841,6 +26005,21 @@
               }
             ],
             "description": "Cuándo se pagó el envío. null si no es de un cobro"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -25865,7 +26044,9 @@
           "reclamacion",
           "tipo",
           "documentoPago",
-          "pagadaEn"
+          "pagadaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -26040,6 +26221,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -26053,7 +26249,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -26160,6 +26358,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -26176,7 +26389,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -26276,6 +26491,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -26291,7 +26521,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -26529,6 +26761,21 @@
               }
             ],
             "description": "Plazo para confirmarlo. null si no está pendiente"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -26542,7 +26789,9 @@
           "confirmadoPor",
           "rechazadoPor",
           "motivoRechazo",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -26776,6 +27025,21 @@
               }
             ],
             "description": "Plazo para confirmarla. null si no está por_confirmar"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -26793,7 +27057,9 @@
           "rechazadoPor",
           "motivoRechazo",
           "operacionBancaria",
-          "caducaEn"
+          "caducaEn",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },
@@ -26929,6 +27195,21 @@
               }
             ],
             "description": "El punto de venta del que sale el dinero. null si no sale de ninguno"
+          },
+          "puedeConfirmar": {
+            "type": "boolean",
+            "description": "Si quien pregunta puede confirmarla ahora. En una incidencia, resolverla; en una tarifa, aprobarla; en una espera, confirmar su levantamiento"
+          },
+          "motivoNoConfirmar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoNoConfirmar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null si puedeConfirmar es true"
           }
         },
         "required": [
@@ -26945,7 +27226,9 @@
           "rechazadoPor",
           "motivoRechazo",
           "caducaEn",
-          "agencia"
+          "agencia",
+          "puedeConfirmar",
+          "motivoNoConfirmar"
         ],
         "additionalProperties": false
       },

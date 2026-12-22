@@ -178,4 +178,19 @@ describe('Reglas del contrato', () => {
     const liquidacion = JSON.stringify(completo.components.schemas['Liquidacion']);
     expect(liquidacion).toContain('enviosPendientes');
   });
+
+  it('toda petición de dos personas dice si quien la mira puede confirmarla (petición 24)', () => {
+    const esquemas = completo.components.schemas;
+    const conCampos = (n: string) => {
+      const propiedadesDe = (esquemas[n]?.['properties'] ?? {}) as Record<string, unknown>;
+      return 'puedeConfirmar' in propiedadesDe && 'motivoNoConfirmar' in propiedadesDe;
+    };
+    const deDosPersonas = Object.keys(esquemas).filter((n) => {
+      const propiedadesDe = (esquemas[n]?.['properties'] ?? {}) as Record<string, unknown>;
+      return 'confirmadoPor' in propiedadesDe && 'rechazadoPor' in propiedadesDe;
+    });
+    expect(deDosPersonas.length).toBeGreaterThanOrEqual(12);
+    const otras = ['EsperaAdmin', 'TarifaVersion', 'Incidencia'];
+    expect([...deDosPersonas, ...otras].filter((n) => !conCampos(n))).toEqual([]);
+  });
 });

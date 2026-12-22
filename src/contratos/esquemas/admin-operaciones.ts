@@ -9,6 +9,7 @@ import {
   TipoOperacion,
   Xaf,
   XafConSigno,
+  camposDeConfirmacion,
 } from './comunes.js';
 import { registrar, fecha } from '../registro.js';
 
@@ -118,6 +119,7 @@ export const DevolucionComision = z.strictObject({
   agenciaDevolucion: Id.nullable().meta({
     description: 'La que entregará el efectivo. null en un envío de la app',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(DevolucionComision, 'DevolucionComision');
 
@@ -143,6 +145,7 @@ export const EsperaAdmin = z.strictObject({
     })
     .nullable()
     .meta({ description: 'Última petición para terminarla antes de tiempo' }),
+  ...camposDeConfirmacion,
 });
 registrar(EsperaAdmin, 'EsperaAdmin');
 
@@ -245,5 +248,6 @@ export const Incidencia = z.strictObject({
   pagadaEn: FechaHora.nullable().meta({
     description: 'Cuándo se pagó el envío. null si no es de un cobro',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(Incidencia, 'Incidencia');

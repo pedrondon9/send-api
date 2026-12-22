@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FechaHora, Id, Producto, Xaf, XafConSigno } from './comunes.js';
+import { FechaHora, Id, Producto, Xaf, XafConSigno, camposDeConfirmacion } from './comunes.js';
 import { registrar } from '../registro.js';
 
 export const PuntosBasicos = z.int().min(0).max(10000).meta({ description: '3000 = 30 %' });
@@ -52,6 +52,7 @@ export const TarifaVersion = z.strictObject({
       despues: z.string().nullable(),
     }),
   ),
+  ...camposDeConfirmacion,
 });
 registrar(TarifaVersion, 'TarifaVersion');
 
@@ -103,5 +104,6 @@ export const CambioParametros = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(CambioParametros, 'CambioParametros');

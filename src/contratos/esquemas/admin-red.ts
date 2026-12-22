@@ -11,6 +11,7 @@ import {
   Telefono,
   TipoMaster,
   Xaf,
+  camposDeConfirmacion,
 } from './comunes.js';
 import { registrar } from '../registro.js';
 
@@ -30,6 +31,7 @@ export const CambioCuentaBancaria = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(CambioCuentaBancaria, 'CambioCuentaBancaria');
 
@@ -92,6 +94,7 @@ export const BajaMaster = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarlo. null si no está pendiente',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(BajaMaster, 'BajaMaster');
 
@@ -172,6 +175,7 @@ export const SalidaFondos = z.strictObject({
   caducaEn: FechaHora.nullable().meta({
     description: 'Plazo para confirmarla. null si no está por_confirmar',
   }),
+  ...camposDeConfirmacion,
 });
 registrar(SalidaFondos, 'SalidaFondos');
 
@@ -198,5 +202,6 @@ export const PeticionReclamacion = z.strictObject({
     .strictObject({ id: Id, nombre: z.string().min(1).max(120) })
     .nullable()
     .meta({ description: 'El punto de venta del que sale el dinero. null si no sale de ninguno' }),
+  ...camposDeConfirmacion,
 });
 registrar(PeticionReclamacion, 'PeticionReclamacion');
