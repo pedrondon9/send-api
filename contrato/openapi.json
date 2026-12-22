@@ -23135,6 +23135,7 @@
         "type": "object",
         "properties": {
           "importeMinimo": {
+            "description": "Importe mínimo de envío. El máximo en agencia es el hasta del último tramo",
             "$ref": "#/components/schemas/Xaf"
           },
           "tramos": {
@@ -23144,10 +23145,11 @@
               "$ref": "#/components/schemas/Tramo"
             }
           },
-          "iva": {
+          "ivaPb": {
+            "description": "IVA, incluido en la comisión",
             "$ref": "#/components/schemas/PuntosBasicos"
           },
-          "pagoDeEnvioApp": {
+          "pagoDeEnvioAppPb": {
             "description": "Parte de quien paga un envío de la app, si su master es capital_propio. Si es interno, 0",
             "$ref": "#/components/schemas/PuntosBasicos"
           },
@@ -23157,16 +23159,16 @@
               "capital_propio": {
                 "type": "object",
                 "properties": {
-                  "envia": {
+                  "enviaPb": {
                     "$ref": "#/components/schemas/PuntosBasicos"
                   },
-                  "paga": {
+                  "pagaPb": {
                     "$ref": "#/components/schemas/PuntosBasicos"
                   }
                 },
                 "required": [
-                  "envia",
-                  "paga"
+                  "enviaPb",
+                  "pagaPb"
                 ],
                 "additionalProperties": false
               }
@@ -23183,32 +23185,32 @@
               "recarga": {
                 "type": "object",
                 "properties": {
-                  "cliente": {
+                  "clientePb": {
                     "$ref": "#/components/schemas/PuntosBasicos"
                   },
-                  "agente": {
+                  "agentePb": {
                     "$ref": "#/components/schemas/PuntosBasicos"
                   }
                 },
                 "required": [
-                  "cliente",
-                  "agente"
+                  "clientePb",
+                  "agentePb"
                 ],
                 "additionalProperties": false
               },
               "retiro": {
                 "type": "object",
                 "properties": {
-                  "cliente": {
+                  "clientePb": {
                     "$ref": "#/components/schemas/PuntosBasicos"
                   },
-                  "agente": {
+                  "agentePb": {
                     "$ref": "#/components/schemas/PuntosBasicos"
                   }
                 },
                 "required": [
-                  "cliente",
-                  "agente"
+                  "clientePb",
+                  "agentePb"
                 ],
                 "additionalProperties": false
               }
@@ -23218,7 +23220,15 @@
               "retiro"
             ],
             "additionalProperties": false,
-            "description": "cliente: parte del importe que se cobra como comisión. agente: parte de esa comisión, no del importe, para un master capital_propio. La parte del agente más el IVA no puede superar el 100 % de la comisión"
+            "description": "clientePb: parte del importe que se cobra como comisión. agentePb: parte de esa comisión, no del importe, para un master capital_propio. La parte del agente más el IVA no puede superar el 100 % de la comisión"
+          },
+          "appSobreAgenciaPb": {
+            "description": "Para sugerir en Administración la comisión de la app de cada tramo, como parte de la de agencia. No se aplica sola: cada tramo lleva la suya",
+            "$ref": "#/components/schemas/PuntosBasicos"
+          },
+          "appRedondeo": {
+            "description": "Múltiplo al que se redondea esa sugerencia. Mayor que 0",
+            "$ref": "#/components/schemas/Xaf"
           },
           "costeSmsPorEnvio": {
             "$ref": "#/components/schemas/Xaf"
@@ -23227,10 +23237,12 @@
         "required": [
           "importeMinimo",
           "tramos",
-          "iva",
-          "pagoDeEnvioApp",
+          "ivaPb",
+          "pagoDeEnvioAppPb",
           "agentes",
           "monedero",
+          "appSobreAgenciaPb",
+          "appRedondeo",
           "costeSmsPorEnvio"
         ],
         "additionalProperties": false
@@ -23393,6 +23405,55 @@
         ],
         "additionalProperties": false
       },
+      "ErrorDeTarifa": {
+        "type": "object",
+        "properties": {
+          "campo": {
+            "type": "string",
+            "description": "Camino dentro de comisiones, como tramos[2].agencia o ivaPb"
+          },
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "negativo",
+              "no_positivo",
+              "fuera_de_rango",
+              "porcentaje_no_valido",
+              "sin_tramos",
+              "tramos_no_crecientes",
+              "primer_tramo_bajo_minimo",
+              "porcentajes_superan_100",
+              "suma_fuera_de_rango"
+            ]
+          }
+        },
+        "required": [
+          "campo",
+          "motivo"
+        ],
+        "additionalProperties": false,
+        "description": "Una regla que la tarifa no cumple. También llega en detalle.errores de VALIDACION al crearla, editarla o proponerla"
+      },
+      "AvisoDeTarifa": {
+        "type": "object",
+        "properties": {
+          "campo": {
+            "type": "string"
+          },
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "send_no_cubre_sms"
+            ]
+          }
+        },
+        "required": [
+          "campo",
+          "motivo"
+        ],
+        "additionalProperties": false,
+        "description": "No impide aprobarla"
+      },
       "Simulacion": {
         "type": "object",
         "properties": {
@@ -23402,13 +23463,13 @@
           "errores": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ErrorDeTarifa"
             }
           },
           "avisos": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/AvisoDeTarifa"
             }
           },
           "agencia": {
