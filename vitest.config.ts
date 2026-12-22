@@ -16,7 +16,7 @@ export default defineConfig({
         test: {
           name: 'unitarias',
           include: ['src/**/*.prueba.ts', 'pruebas/unitarias/**/*.prueba.ts'],
-          setupFiles: ['pruebas/apoyo/sin-base-externa.ts'],
+          setupFiles: ['pruebas/apoyo/sin-base-externa.ts', 'pruebas/apoyo/propiedades.ts'],
           testTimeout: 60_000,
         },
       },

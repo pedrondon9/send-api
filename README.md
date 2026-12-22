@@ -27,6 +27,8 @@ pnpm prueba:integracion   # con PostgreSQL real, en contenedores propios
 ```
 Las pruebas nunca usan las bases de `.env`.
 
+Cada prueba por propiedades genera 100 ejemplos; la integración continua, 10.000. Para repetir en local lo de la integración continua: `PROPIEDADES_EJEMPLOS=10000 pnpm prueba`.
+
 ## Migraciones
 `pnpm migracion:nueva --name <nombre>` genera el archivo a partir de `src/infra/base-de-datos/esquema.ts`. Con `--custom`, uno vacío para escribir el SQL a mano. Cada tabla nueva da a `api_aplicacion` solo los permisos que necesita. Una migración ya aplicada no se edita.
 
