@@ -15,6 +15,8 @@ function base(version = '1.0.0'): Esquema {
   return {
     openapi: '3.1.0',
     info: { title: 'Prueba', version, description: 'Texto' },
+    servers: [{ url: '/api/v1' }],
+    security: [{ sesion: [] }],
     paths: {
       '/cosas': {
         post: {
@@ -56,6 +58,7 @@ function base(version = '1.0.0'): Esquema {
       },
     },
     components: {
+      securitySchemes: { sesion: { type: 'apiKey', in: 'cookie', name: '__Host-sesion' } },
       schemas: {
         Cosa: {
           type: 'object',
@@ -303,6 +306,126 @@ describe('clasifica cada cambio como docs/10', () => {
       cosa(c).properties['hijos'] = { type: 'array', items: { $ref: '#/components/schemas/Cosa' } };
     };
     expect(compararContratos(con(recursivo), con(recursivo))).toEqual([]);
+  });
+});
+
+describe('lo que el comparador no clasifica es mayor, nunca un parche', () => {
+  const lista = (c: Esquema, campo: Esquema) => (cosa(c).properties['lista'] = campo);
+  const deCadenas = { type: 'array', items: { type: 'string' } };
+  /** Una respuesta de error común con su propio esquema, que ninguna ruta usa de otra forma. */
+  const conError = (c: Esquema, campos: string[]) => {
+    const componentes = c['components'] as Esquema;
+    (componentes['schemas'] as Esquema)['Fallo'] = {
+      type: 'object',
+      properties: Object.fromEntries(campos.map((n) => [n, { type: 'string' }])),
+      required: campos,
+    };
+    componentes['responses'] = {
+      Error: {
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/Fallo' } } },
+      },
+    };
+  };
+
+  it.each<[string, (c: Esquema) => void, (c: Esquema) => void]>([
+    [
+      'cambiar la cookie de la sesión',
+      () => undefined,
+      (c) => {
+        const esquemas = (c['components'] as Esquema)['securitySchemes'] as Esquema;
+        (esquemas['sesion'] as Esquema)['name'] = 'otra-cookie';
+      },
+    ],
+    ['cambiar servers', () => undefined, (c) => (c['servers'] = [{ url: '/api/v2' }])],
+    ['cambiar la seguridad general', () => undefined, (c) => (c['security'] = [])],
+    [
+      'quitar security de una ruta pública',
+      (c) => (op(c).post['security'] = []),
+      (c) => delete op(c).post['security'],
+    ],
+    [
+      'añadir multipleOf',
+      () => undefined,
+      (c) => (cosa(c).properties['importe'] = { type: 'string', pattern: '^\\d+$', multipleOf: 5 }),
+    ],
+    [
+      'añadir uniqueItems',
+      (c) => lista(c, deCadenas),
+      (c) => lista(c, { ...deCadenas, uniqueItems: true }),
+    ],
+    [
+      'cambiar prefixItems',
+      (c) => lista(c, { type: 'array', prefixItems: [{ type: 'string' }] }),
+      (c) => lista(c, { type: 'array', prefixItems: [{ type: 'integer' }] }),
+    ],
+    [
+      'añadir not',
+      (c) => lista(c, deCadenas),
+      (c) => lista(c, { ...deCadenas, not: { maxItems: 0 } }),
+    ],
+    [
+      'algo junto a un $ref',
+      (c) => (cosa(c).properties['otra'] = { $ref: '#/components/schemas/Cosa' }),
+      (c) => (cosa(c).properties['otra'] = { $ref: '#/components/schemas/Cosa', default: {} }),
+    ],
+    [
+      'cambiar el operationId',
+      (c) => (op(c).post['operationId'] = 'crearCosa'),
+      (c) => (op(c).post['operationId'] = 'nuevaCosa'),
+    ],
+    [
+      'cambiar el estilo de un parámetro',
+      () => undefined,
+      (c) => (((op(c).post['parameters'] as Esquema[])[0] as Esquema)['style'] = 'deepObject'),
+    ],
+    [
+      'quitar un campo de la respuesta de error común',
+      (c) => {
+        conError(c, ['codigo', 'mensaje']);
+      },
+      (c) => {
+        conError(c, ['codigo']);
+      },
+    ],
+  ])('mayor: %s', (_nombre, preparar, cambiar) => {
+    const antes = con(preparar);
+    const despues = con((c) => {
+      preparar(c);
+      cambiar(c);
+    });
+    expect(nivelMasAlto(compararContratos(antes, despues))).toBe('mayor');
+    expect(
+      comprobarCompatibilidad(antes, {
+        ...despues,
+        info: { title: 'Prueba', version: '1.0.1', description: 'Texto' },
+      }).valido,
+    ).toBe(false);
+  });
+
+  it.each<[string, (c: Esquema) => void]>([
+    ['un título', (c) => ((c['info'] as Esquema)['title'] = 'Otro título')],
+    ['un resumen de ruta', (c) => (op(c).post['summary'] = 'Crea una cosa')],
+    [
+      'la descripción de una cookie',
+      (c) => {
+        const esquemas = (c['components'] as Esquema)['securitySchemes'] as Esquema;
+        (esquemas['sesion'] as Esquema)['description'] = 'La sesión';
+      },
+    ],
+  ])('parche: %s', (_nombre, cambiar) => {
+    expect(nivel(cambiar)).toBe('parche');
+  });
+
+  it('en el contrato real, cambiar la cookie o los servers sin subir la mayor falla', () => {
+    const publicado = contrato();
+    const conCookie = structuredClone(publicado);
+    conCookie.info.version = '1.0.1';
+    conCookie.components.securitySchemes['sesion'] = { type: 'apiKey', in: 'cookie', name: 'x' };
+    expect(comprobarCompatibilidad(publicado, conCookie).valido).toBe(false);
+    const conServers = structuredClone(publicado);
+    conServers.info.version = '1.1.0';
+    conServers.servers = [{ url: '/api/v2' }];
+    expect(comprobarCompatibilidad(publicado, conServers).valido).toBe(false);
   });
 });
 

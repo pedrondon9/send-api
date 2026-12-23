@@ -1,8 +1,9 @@
 /**
  * Compara dos versiones del contrato y clasifica cada diferencia según `docs/10`:
- * - **parche:** textos y ejemplos;
+ * - **parche:** textos y ejemplos (`description`, `summary`, `title` y `examples`);
  * - **menor:** rutas, campos opcionales o valores nuevos;
- * - **mayor:** todo lo demás.
+ * - **mayor:** todo lo demás. Una diferencia que el comparador no sabe clasificar es mayor: lo que
+ *   no entiende nunca pasa por un texto.
  *
  * El sentido importa. En una **entrada** (lo que envía la app) rompe lo que estrecha: un campo
  * nuevo obligatorio, un valor que ya no se admite, un límite más corto. En una **salida** (lo que
@@ -36,6 +37,55 @@ function objeto(valor: unknown): Objeto {
 
 function lista(valor: unknown): readonly unknown[] {
   return Array.isArray(valor) ? valor : [];
+}
+
+/** Lo único que puede cambiar en un parche. */
+const CLAVES_DE_TEXTO: ReadonlySet<string> = new Set([
+  'description',
+  'summary',
+  'title',
+  'examples',
+]);
+
+/** Palabras de un esquema que el comparador sabe clasificar. Las demás, si cambian, son mayores. */
+const CLAVES_DE_ESQUEMA: ReadonlySet<string> = new Set([
+  'type',
+  'enum',
+  'default',
+  'minLength',
+  'maxLength',
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'minItems',
+  'maxItems',
+  'minProperties',
+  'maxProperties',
+  'pattern',
+  'format',
+  'properties',
+  'required',
+  'additionalProperties',
+  'propertyNames',
+  'items',
+  'anyOf',
+  'oneOf',
+]);
+
+/** El valor sin sus textos, en todo el árbol, para saber si cambia algo más que un texto. */
+function sinTextos(valor: unknown): unknown {
+  if (Array.isArray(valor)) return valor.map(sinTextos);
+  if (!esObjeto(valor)) return valor;
+  return Object.fromEntries(
+    Object.entries(valor)
+      .filter(([clave]) => !CLAVES_DE_TEXTO.has(clave))
+      .map(([clave, hijo]) => [clave, sinTextos(hijo)]),
+  );
+}
+
+function iguales(a: unknown, b: unknown): boolean {
+  return JSON.stringify(sinTextos(a)) === JSON.stringify(sinTextos(b));
 }
 
 function textos(valor: unknown): readonly string[] {
@@ -83,6 +133,10 @@ class Comparador {
   comparar(a: unknown, b: unknown, sentido: Sentido, donde: string): void {
     const ra = resolver(this.antes, a);
     const rb = resolver(this.despues, b);
+    // Lo que acompaña a un $ref, salvo los textos, también cuenta
+    if (ra.ref !== undefined && rb.ref !== undefined) {
+      this.desconocidas(objeto(a), objeto(b), new Set(['$ref']), donde, 'junto al $ref');
+    }
     // Un esquema compartido se compara en cada sitio donde aparece, para decir dónde rompe
     const clave =
       ra.ref !== undefined && rb.ref !== undefined ? `${ra.ref}|${rb.ref}|${sentido}` : undefined;
@@ -114,7 +168,27 @@ class Comparador {
     );
   }
 
+  /**
+   * Las claves que nadie compara (ni `conocidas` ni textos): si cambian, mayor. Así lo que el
+   * comparador no entiende no se toma por un parche.
+   */
+  desconocidas(
+    a: Objeto,
+    b: Objeto,
+    conocidas: ReadonlySet<string>,
+    donde: string,
+    contexto?: string,
+  ): void {
+    const claves = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const clave of [...claves].sort()) {
+      if (conocidas.has(clave) || CLAVES_DE_TEXTO.has(clave)) continue;
+      if (iguales(a[clave], b[clave])) continue;
+      this.anotar('mayor', donde, `cambia ${clave}${contexto ? ` ${contexto}` : ''}`);
+    }
+  }
+
   private compararSinNulo(a: Objeto, b: Objeto, sentido: Sentido, donde: string): void {
+    this.desconocidas(a, b, CLAVES_DE_ESQUEMA, donde);
     const va = variantes(a);
     const vb = variantes(b);
     if (va !== undefined || vb !== undefined) {
@@ -278,6 +352,7 @@ class Comparador {
   }
 
   compararOperacion(a: Objeto, b: Objeto, donde: string): void {
+    this.desconocidas(a, b, CLAVES_DE_OPERACION, donde);
     this.compararApps(a, b, donde);
     if (a['x-permiso'] !== b['x-permiso']) {
       this.anotar('mayor', donde, `cambia el permiso a ${String(b['x-permiso'])}`);
@@ -329,6 +404,7 @@ class Comparador {
         this.anotar('mayor', lugar, 'desaparece el parámetro');
         continue;
       }
+      this.desconocidas(p, q, CLAVES_DE_PARAMETRO, lugar);
       if (p['required'] !== true && q['required'] === true) {
         this.anotar('mayor', lugar, 'pasa a obligatorio');
       } else if (p['required'] === true && q['required'] !== true) {
@@ -362,10 +438,11 @@ class Comparador {
     if (ca['required'] !== true && cb['required'] === true) {
       this.anotar('mayor', lugar, 'pasa a obligatorio');
     }
+    this.desconocidas(ca, cb, new Set(['required', 'content']), lugar);
     this.compararContenido(ca, cb, 'entrada', lugar);
   }
 
-  private compararContenido(a: Objeto, b: Objeto, sentido: Sentido, donde: string): void {
+  compararContenido(a: Objeto, b: Objeto, sentido: Sentido, donde: string): void {
     const ma = objeto(a['content']);
     const mb = objeto(b['content']);
     for (const tipo of Object.keys(ma)) {
@@ -373,7 +450,10 @@ class Comparador {
         this.anotar('mayor', donde, `deja de aceptar o dar ${tipo}`);
         continue;
       }
-      this.comparar(objeto(ma[tipo])['schema'], objeto(mb[tipo])['schema'], sentido, donde);
+      const xa = objeto(ma[tipo]);
+      const xb = objeto(mb[tipo]);
+      this.desconocidas(xa, xb, new Set(['schema']), donde, `de ${tipo}`);
+      this.comparar(xa['schema'], xb['schema'], sentido, donde);
     }
     for (const tipo of Object.keys(mb)) {
       if (!(tipo in ma)) this.segunSentido(sentido, 'salida', donde, `nuevo tipo ${tipo}`);
@@ -390,11 +470,32 @@ class Comparador {
       this.anotar('mayor', donde, `cambia la respuesta de ${ea.join(',')} a ${eb.join(',')}`);
       return;
     }
-    for (const estado of ea) {
-      const x = resolver(this.antes, ra[estado]).esquema;
-      const y = resolver(this.despues, rb[estado]).esquema;
-      this.compararContenido(x, y, 'salida', `${donde} respuesta ${estado}`);
+    for (const estado of ea)
+      this.compararRespuesta(ra[estado], rb[estado], `${donde} respuesta ${estado}`);
+
+    // Los estados de error son como x-errores: añadir o quitar uno es menor
+    const errores = (r: Objeto) => Object.keys(r).filter((e) => !e.startsWith('2'));
+    const xa = errores(ra);
+    const xb = errores(rb);
+    for (const estado of xb) {
+      if (!xa.includes(estado)) this.anotar('menor', donde, `puede responder el estado ${estado}`);
     }
+    for (const estado of xa) {
+      if (!xb.includes(estado)) {
+        this.anotar('menor', donde, `ya no responde el estado ${estado}`);
+      } else if (!iguales(ra[estado], rb[estado])) {
+        // Si las dos apuntan a la misma respuesta común, se compara una vez, en compararContratos
+        this.compararRespuesta(ra[estado], rb[estado], `${donde} respuesta ${estado}`);
+      }
+    }
+  }
+
+  compararRespuesta(a: unknown, b: unknown, donde: string): void {
+    const x = resolver(this.antes, a);
+    const y = resolver(this.despues, b);
+    if (x.ref !== y.ref) this.anotar('mayor', donde, 'cambia la respuesta común a la que apunta');
+    this.desconocidas(x.esquema, y.esquema, new Set(['content']), donde);
+    this.compararContenido(x.esquema, y.esquema, 'salida', donde);
   }
 }
 
@@ -484,6 +585,32 @@ function firma(documento: Objeto, variante: Objeto): string {
   return tipos(esquema).join('|') || JSON.stringify(esquema);
 }
 
+/** Lo que `compararOperacion` sabe clasificar. */
+const CLAVES_DE_OPERACION: ReadonlySet<string> = new Set([
+  'x-apps',
+  'x-permiso',
+  'x-errores',
+  'parameters',
+  'requestBody',
+  'responses',
+]);
+
+const CLAVES_DE_PARAMETRO: ReadonlySet<string> = new Set(['name', 'in', 'required', 'schema']);
+
+/**
+ * Lo que queda fuera de las rutas y de lo que se compara a través de ellas: `servers`, `security`,
+ * los esquemas de seguridad... Sin textos ni versión.
+ */
+function restoDelDocumento(documento: Objeto): unknown {
+  const sin = (o: Objeto, claves: readonly string[]) =>
+    Object.fromEntries(Object.entries(o).filter(([k]) => !claves.includes(k)));
+  return sinTextos({
+    ...sin(documento, ['paths', 'info', 'components']),
+    info: sin(objeto(documento['info']), ['version']),
+    components: sin(objeto(documento['components']), ['schemas', 'parameters', 'responses']),
+  });
+}
+
 function operaciones(documento: Objeto): Map<string, Objeto> {
   const mapa = new Map<string, Objeto>();
   for (const [ruta, item] of Object.entries(objeto(documento['paths']))) {
@@ -509,6 +636,13 @@ export function compararContratos(
   const comparador = new Comparador(antes, despues);
   const oa = operaciones(antes);
   const ob = operaciones(despues);
+  const rutasA = objeto(antes['paths']);
+  const rutasB = objeto(despues['paths']);
+  for (const ruta of Object.keys(rutasA)) {
+    if (ruta in rutasB) {
+      comparador.desconocidas(objeto(rutasA[ruta]), objeto(rutasB[ruta]), new Set(METODOS), ruta);
+    }
+  }
   for (const [clave, operacion] of oa) {
     const otra = ob.get(clave);
     if (otra === undefined) comparador.anotar('mayor', clave, 'desaparece la ruta');
@@ -516,6 +650,21 @@ export function compararContratos(
   }
   for (const clave of ob.keys()) {
     if (!oa.has(clave)) comparador.anotar('menor', clave, 'nueva ruta');
+  }
+  // Las respuestas comunes (la de error), una vez
+  const comunesA = objeto(objeto(antes['components'])['responses']);
+  const comunesB = objeto(objeto(despues['components'])['responses']);
+  for (const nombre of Object.keys(comunesA)) {
+    const lugar = `respuesta común ${nombre}`;
+    if (!(nombre in comunesB)) comparador.anotar('mayor', lugar, 'desaparece');
+    else comparador.compararRespuesta(comunesA[nombre], comunesB[nombre], lugar);
+  }
+  if (JSON.stringify(restoDelDocumento(antes)) !== JSON.stringify(restoDelDocumento(despues))) {
+    comparador.anotar(
+      'mayor',
+      '',
+      'cambia algo fuera de las rutas: servidores, seguridad o componentes',
+    );
   }
   if (comparador.cambios.length === 0 && sinVersion(antes) !== sinVersion(despues)) {
     comparador.anotar('parche', '', 'cambian textos o ejemplos');
