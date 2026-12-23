@@ -20,12 +20,14 @@ export async function baseMigrada(): Promise<StartedPostgreSqlContainer> {
   return contenedor;
 }
 
+/** `proceso` es el application_name de sus conexiones, para encontrarlas en pg_stat_activity. */
 export function baseDeDatosDe(
   contenedor: StartedPostgreSqlContainer,
   cambios: Record<string, string> = {},
+  proceso = 'prueba',
 ): BaseDeDatos {
   return new BaseDeDatos({
-    proceso: 'prueba',
+    proceso,
     base: leerConfiguracion('api', variablesDe(contenedor, cambios)).base,
     registro: crearRegistro('prueba', { write: () => undefined }),
   });

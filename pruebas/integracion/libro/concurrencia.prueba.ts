@@ -42,31 +42,57 @@ describe('concurrencia', () => {
     await e.ingresoBancario(m, 30_000n);
     for (const a of agencias) await e.recargarAgencia(a, 10_000n);
 
-    let interbloqueos = 0;
-    const resultados = await Promise.allSettled(
-      Array.from({ length: 200 }, async (_, i) => {
-        const agenciaId = agencias[i % agencias.length] ?? '';
-        const importe = x(BigInt(randomInt(1, 4_000)));
-        const haciaAgencia = randomInt(0, 2) === 0;
-        return reintentarSiInterbloqueo(
-          () =>
-            base.transaccion(async (tx) => {
-              const op = await e.operacion(haciaAgencia ? 'recarga_agente' : 'retirada_agente', tx);
-              const datos = { operacionId: op, agenciaId, importe };
-              return haciaAgencia
-                ? libro.recargaAgente(tx, datos)
-                : libro.retiradaAgente(tx, datos);
-            }),
-          5,
-        ).catch((error: unknown) => {
-          if ((error as { cause?: { code?: string } }).cause?.code === '40P01') interbloqueos++;
-          throw error;
-        });
-      }),
-    );
+    // PostgreSQL cuenta todos los interbloqueos, también los que el reintento resolvió. Cada
+    // conexión vuelca su cuenta con retraso, pero siempre al cerrarse: las 200 van en un pool
+    // propio, que se cierra antes de leerla
+    const interbloqueos = async (): Promise<string> =>
+      primera(
+        (
+          await base.consultas.execute<{ n: string }>(
+            sql`SELECT deadlocks::text AS n FROM pg_stat_database WHERE datname = current_database()`,
+          )
+        ).rows,
+      ).n;
+    const antes = await interbloqueos();
+    const propia = baseDeDatosDe(contenedor, { BD_POOL_MAXIMO: '40' }, 'prueba-200');
+    let resultados;
+    try {
+      resultados = await Promise.allSettled(
+        Array.from({ length: 200 }, (_, i) => {
+          const agenciaId = agencias[i % agencias.length] ?? '';
+          const importe = x(BigInt(randomInt(1, 4_000)));
+          const haciaAgencia = randomInt(0, 2) === 0;
+          return reintentarSiInterbloqueo(
+            () =>
+              propia.transaccion(async (tx) => {
+                const op = await e.operacion(
+                  haciaAgencia ? 'recarga_agente' : 'retirada_agente',
+                  tx,
+                );
+                const datos = { operacionId: op, agenciaId, importe };
+                return haciaAgencia
+                  ? libro.recargaAgente(tx, datos)
+                  : libro.retiradaAgente(tx, datos);
+              }),
+            5,
+          );
+        }),
+      );
+    } finally {
+      await propia.onApplicationShutdown();
+    }
+    await expect
+      .poll(async () => {
+        const { rows } = await base.consultas.execute(
+          sql`SELECT 1 FROM pg_stat_activity WHERE application_name = 'prueba-200'`,
+        );
+        return rows.length;
+      })
+      .toBe(0);
+    // Antes que los fallos: un interbloqueo es la causa, no la consecuencia
+    expect(await interbloqueos()).toBe(antes);
     const fallidas = resultados.filter((r) => r.status === 'rejected');
     expect(fallidas).toEqual([]);
-    expect(interbloqueos).toBe(0);
     const hechas = resultados.filter((r) => r.status === 'fulfilled' && r.value.ok).length;
     const rechazadas = resultados.filter(
       (r) => r.status === 'fulfilled' && !r.value.ok && r.value.motivo === 'saldo_insuficiente',
