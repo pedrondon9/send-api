@@ -830,37 +830,75 @@ describe('un cierre solo mueve las cuentas de su apertura', () => {
 });
 
 describe('incidencias', () => {
-  async function abrir(op: string, incidencia: string, agencia: string, importe: bigint) {
+  const COBRO: libro.Reclamado = { tipo: 'cobro' };
+  const NO_VALIDO = { ok: false, motivo: 'estado_no_valido' };
+
+  async function abrir(op: string, incidenciaId: string, reclamado: libro.Reclamado) {
     return e.cambios(() =>
-      e.tx((tx) =>
-        libro.abrirIncidencia(tx, {
-          operacionId: op,
-          incidenciaId: incidencia,
-          agenciaId: agencia,
-          importe: x(importe),
-        }),
-      ),
+      e.tx((tx) => libro.abrirIncidencia(tx, { operacionId: op, incidenciaId, reclamado })),
     );
   }
 
   async function resolver(
     op: string,
-    incidencia: string,
-    agencia: string,
-    importe: bigint,
+    incidenciaId: string,
+    reclamado: libro.Reclamado,
     aFavorDe: 'quien_reclama' | 'agencia',
   ) {
     return e.cambios(() =>
       e.tx((tx) =>
-        libro.resolverIncidencia(tx, {
-          operacionId: op,
-          incidenciaId: incidencia,
-          agenciaId: agencia,
-          importe: x(importe),
-          aFavorDe,
+        libro.resolverIncidencia(tx, { operacionId: op, incidenciaId, reclamado, aFavorDe }),
+      ),
+    );
+  }
+
+  /** Lo mismo, y los 100.000 del pago salen de la red: queda con los saldos que tenía. */
+  async function envioPagadoSinDejarSaldo(r: { a: string; m: string }): Promise<string> {
+    const op = await envioPagadoEn(r.a);
+    await e.retirarDeAgencia(r.a, 100_000n);
+    const sobra = await e.operacion('reembolso_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: sobra,
+          masterId: r.m,
+          origen: 'saldo',
+          importe: x(100_000n),
         }),
       ),
     );
+    return op;
+  }
+
+  /** Entrega `importe` de lo que debe la operación, en `agencia`. Devuelve la devolución. */
+  async function entregar(op: string, agencia: string, importe: bigint): Promise<string> {
+    const devolucionId = crypto.randomUUID();
+    exigir(
+      await e.tx((tx) =>
+        libro.entregarDevolucion(tx, {
+          operacionId: op,
+          devolucionId,
+          agenciaId: agencia,
+          importe: x(importe),
+        }),
+      ),
+    );
+    return devolucionId;
+  }
+
+  async function anuladoPorLaCentral(devolverComision: boolean): Promise<string> {
+    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    exigir(
+      await e.tx((tx) =>
+        libro.anularEnvioAgencia(tx, {
+          operacionId: op,
+          iva: x(300n),
+          quien: 'central',
+          devolverComision,
+        }),
+      ),
+    );
+    return op;
   }
 
   /** Un envío ya pagado en `agencia`, para reclamar su cobro. */
@@ -903,8 +941,8 @@ describe('incidencias', () => {
       ),
     );
     const incidencia = crypto.randomUUID();
-    const abierta = await abrir(op, incidencia, r.a, 100_000n);
-    expect(abierta.resultado).toMatchObject({ total: 73_000n, falta: 27_000n });
+    const abierta = await abrir(op, incidencia, COBRO);
+    expect(exigir(abierta.resultado)).toMatchObject({ total: 73_000n, falta: 27_000n });
     expect(abierta.cambios).toEqual({
       [`agente:${r.na}`]: -30_000n,
       [`comision_agencia:${r.na}`]: -700n,
@@ -912,7 +950,7 @@ describe('incidencias', () => {
       [`master:${r.nm}`]: -40_000n,
       [`incidencias_reservadas:${r.na}`]: 73_000n,
     });
-    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'quien_reclama');
+    const resuelta = await resolver(op, incidencia, COBRO, 'quien_reclama');
     expect(exigir(resuelta.resultado)).toMatchObject({ completado: null, poneSend: 27_000n });
     expect(resuelta.cambios).toEqual({
       [`incidencias_reservadas:${r.na}`]: -73_000n,
@@ -943,13 +981,13 @@ describe('incidencias', () => {
       ),
     );
     const incidencia = crypto.randomUUID();
-    const abierta = await abrir(op, incidencia, r.a, 100_000n);
+    const abierta = await abrir(op, incidencia, COBRO);
     expect(abierta.cambios).toEqual({
       [`agente:${r.na}`]: -60_000n,
       [`comision_agencia:${r.na}`]: -700n,
       [`incidencias_reservadas:${r.na}`]: 60_700n,
     });
-    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'quien_reclama');
+    const resuelta = await resolver(op, incidencia, COBRO, 'quien_reclama');
     expect(resuelta.cambios).toEqual({
       [`incidencias_reservadas:${r.na}`]: -60_700n,
       ingresos_send: -39_300n,
@@ -994,10 +1032,14 @@ describe('incidencias', () => {
     await e.estadoDelMaster(r.m, 'en_liquidacion', 'desactivada');
 
     const incidencia = crypto.randomUUID();
-    const abierta = await abrir(op, incidencia, r.a, 100_000n);
-    expect(abierta.resultado).toMatchObject({ asientoId: null, total: 0n, falta: 100_000n });
+    const abierta = await abrir(op, incidencia, { tipo: 'anulacion' });
+    expect(exigir(abierta.resultado)).toMatchObject({
+      asientoId: null,
+      total: 0n,
+      falta: 100_000n,
+    });
     expect(abierta.cambios).toEqual({});
-    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'quien_reclama');
+    const resuelta = await resolver(op, incidencia, { tipo: 'anulacion' }, 'quien_reclama');
     expect(resuelta.cambios).toEqual({
       ingresos_send: -100_000n,
       devoluciones_pendientes: 100_000n,
@@ -1005,20 +1047,83 @@ describe('incidencias', () => {
   });
 
   it('la de una entrega usa el importe de la devolución: A, A + C o C', async () => {
-    for (const importe of [100_000n, 102_000n, 2_000n]) {
-      const r = await red(importe);
-      const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const conComision = await anuladoPorLaCentral(true);
+    const sinComision = await anuladoPorLaCentral(false);
+    const r = await red();
+    const casos = [
+      [sinComision, 100_000n],
+      [conComision, 102_000n],
+    ] as [string, bigint][];
+    // C: la comisión se devuelve después, en otra devolución de la misma operación
+    const soloComision = await anuladoPorLaCentral(false);
+    exigir(await e.tx((tx) => libro.devolverComisionAgencia(tx, { operacionId: soloComision })));
+    await entregar(soloComision, fuente, 100_000n);
+    casos.push([soloComision, 2_000n]);
+    for (const [op, importe] of casos) {
+      const devolucionId = await entregar(op, r.a, importe);
+      const reclamado = { tipo: 'entrega', devolucionId } as const;
       const incidencia = crypto.randomUUID();
-      const abierta = await abrir(op, incidencia, r.a, importe);
+      const abierta = await abrir(op, incidencia, reclamado);
       expect(abierta.cambios).toEqual({
         [`agente:${r.na}`]: -importe,
         [`incidencias_reservadas:${r.na}`]: importe,
       });
-      const resuelta = await resolver(op, incidencia, r.a, importe, 'quien_reclama');
+      const resuelta = await resolver(op, incidencia, reclamado, 'quien_reclama');
       expect(resuelta.cambios).toEqual({
         [`incidencias_reservadas:${r.na}`]: -importe,
         devoluciones_pendientes: importe,
       });
+    }
+  });
+
+  it('A1 y A2: se resuelve siempre contra la agencia de su apertura', async () => {
+    const [a1, a2] = [await red(), await red(500_000n)];
+    const op = await envioPagadoEn(a1.a);
+    const incidenciaId = crypto.randomUUID();
+    // Con lo que antes decidía quien llama: aunque diga A2, paga A1
+    const datos = {
+      operacionId: op,
+      incidenciaId,
+      reclamado: COBRO,
+      agenciaId: a1.a,
+      importe: x(100_000n),
+      aFavorDe: 'quien_reclama' as const,
+    };
+    await e.tx((tx) => libro.abrirIncidencia(tx, datos));
+    const deA2 = { ...datos, agenciaId: a2.a };
+    const resuelta = await e.cambios(() => e.tx((tx) => libro.resolverIncidencia(tx, deA2)));
+    expect(resuelta.cambios).toEqual({
+      [`incidencias_reservadas:${a1.na}`]: -100_000n,
+      devoluciones_pendientes: 100_000n,
+    });
+
+    // Dos entregas de una operación, en dos agencias: la abierta por una no se resuelve con la otra
+    const dos = await anuladoPorLaCentral(false);
+    const enA1 = { tipo: 'entrega', devolucionId: await entregar(dos, a1.a, 60_000n) } as const;
+    const enA2 = { tipo: 'entrega', devolucionId: await entregar(dos, a2.a, 40_000n) } as const;
+    const incidencia = crypto.randomUUID();
+    exigir((await abrir(dos, incidencia, enA1)).resultado);
+    for (const lado of ['quien_reclama', 'agencia'] as const) {
+      expect(await resolver(dos, incidencia, enA2, lado)).toEqual({
+        resultado: NO_VALIDO,
+        cambios: {},
+      });
+    }
+    exigir((await resolver(dos, incidencia, enA1, 'agencia')).resultado);
+  });
+
+  it('no se reclama un paso que no ocurrió', async () => {
+    const pendiente = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const central = await anuladoPorLaCentral(false);
+    const casos = [
+      [pendiente, COBRO],
+      [central, { tipo: 'anulacion' }],
+      [central, { tipo: 'entrega', devolucionId: crypto.randomUUID() }],
+    ] as [string, libro.Reclamado][];
+    for (const [op, reclamado] of casos) {
+      const id = crypto.randomUUID();
+      expect((await abrir(op, id, reclamado)).resultado).toEqual(NO_VALIDO);
+      expect((await resolver(op, id, reclamado, 'quien_reclama')).resultado).toEqual(NO_VALIDO);
     }
   });
 
@@ -1029,67 +1134,70 @@ describe('incidencias', () => {
   ])('a favor de la agencia, tomando %s: cada cuenta recupera lo suyo', async (_caso, saldos) => {
     const r = await red();
     await e.fijarRed(r.a, r.m, fuente, saldos);
-    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const op = await envioPagadoSinDejarSaldo(r);
     const antes = await e.saldos();
     const incidencia = crypto.randomUUID();
-    await abrir(op, incidencia, r.a, 100_000n);
-    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'agencia');
+    await abrir(op, incidencia, COBRO);
+    const resuelta = await resolver(op, incidencia, COBRO, 'agencia');
     expect(exigir(resuelta.resultado).poneSend).toBe(0n);
     expect(await e.saldos()).toEqual(antes);
   });
 
   it('a favor de quien reclama completa lo apartado una vez, con lo que entró después', async () => {
     const r = await red(10_000n);
-    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const op = await envioPagadoSinDejarSaldo(r);
     const incidencia = crypto.randomUUID();
-    await abrir(op, incidencia, r.a, 50_000n);
+    await abrir(op, incidencia, COBRO);
     await e.ingresoBancario(r.m, 15_000n);
-    const resuelta = await resolver(op, incidencia, r.a, 50_000n, 'quien_reclama');
+    const resuelta = await resolver(op, incidencia, COBRO, 'quien_reclama');
     const valor = exigir(resuelta.resultado);
     expect(valor.completado).toMatchObject({ total: 15_000n });
-    expect(valor.poneSend).toBe(25_000n);
+    expect(valor.poneSend).toBe(75_000n);
     expect(resuelta.cambios).toEqual({
       [`master:${r.nm}`]: -15_000n,
       [`incidencias_reservadas:${r.na}`]: -10_000n,
-      ingresos_send: -25_000n,
-      devoluciones_pendientes: 50_000n,
+      ingresos_send: -75_000n,
+      devoluciones_pendientes: 100_000n,
     });
   });
 
   it('dos incidencias del mismo envío: ningún índice lo impide, y repetir un paso sí falla', async () => {
-    const r = await red(300_000n);
-    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
-    const [primera, segunda] = [crypto.randomUUID(), crypto.randomUUID()];
-    await abrir(op, primera, r.a, 100_000n);
-    await abrir(op, segunda, r.a, 102_000n);
-    await expect(abrir(op, primera, r.a, 100_000n)).rejects.toMatchObject({
-      cause: { code: '23505' },
-    });
-    exigir((await resolver(op, primera, r.a, 100_000n, 'quien_reclama')).resultado);
-    exigir((await resolver(op, segunda, r.a, 102_000n, 'agencia')).resultado);
-    for (const [id, importe] of [
-      [primera, 100_000n],
-      [segunda, 102_000n],
-    ] as const) {
+    const r = await red();
+    const op = await anuladoPorLaCentral(false);
+    exigir(await e.tx((tx) => libro.devolverComisionAgencia(tx, { operacionId: op })));
+    const casos = [];
+    for (const importe of [100_000n, 2_000n]) {
+      const devolucionId = await entregar(op, r.a, importe);
+      casos.push({
+        id: crypto.randomUUID(),
+        reclamado: { tipo: 'entrega', devolucionId } as const,
+      });
+    }
+    for (const { id, reclamado } of casos) exigir((await abrir(op, id, reclamado)).resultado);
+    for (const { id, reclamado } of casos) {
+      expect((await abrir(op, id, reclamado)).resultado).toEqual(NO_VALIDO);
+    }
+    for (const [i, { id, reclamado }] of casos.entries()) {
+      const lado = i === 0 ? 'quien_reclama' : 'agencia';
+      exigir((await resolver(op, id, reclamado, lado)).resultado);
+    }
+    for (const { id, reclamado } of casos) {
       for (const lado of ['quien_reclama', 'agencia'] as const) {
-        expect((await resolver(op, id, r.a, importe, lado)).resultado).toEqual({
-          ok: false,
-          motivo: 'estado_no_valido',
-        });
+        expect((await resolver(op, id, reclamado, lado)).resultado).toEqual(NO_VALIDO);
       }
     }
   });
 
   it('una incidencia reabierta aparta y resuelve otra vez, con sus propios asientos', async () => {
-    const r = await red(100_000n);
-    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const r = await red();
+    const op = await envioPagadoEn(r.a);
     const primera = crypto.randomUUID();
-    await abrir(op, primera, r.a, 100_000n);
-    exigir((await resolver(op, primera, r.a, 100_000n, 'agencia')).resultado);
+    await abrir(op, primera, COBRO);
+    exigir((await resolver(op, primera, COBRO, 'agencia')).resultado);
     const reabierta = crypto.randomUUID();
-    const abierta = await abrir(op, reabierta, r.a, 100_000n);
+    const abierta = await abrir(op, reabierta, COBRO);
     expect(abierta.cambios[`incidencias_reservadas:${r.na}`]).toBe(100_000n);
-    const resuelta = await resolver(op, reabierta, r.a, 100_000n, 'quien_reclama');
+    const resuelta = await resolver(op, reabierta, COBRO, 'quien_reclama');
     expect(resuelta.cambios).toEqual({
       [`incidencias_reservadas:${r.na}`]: -100_000n,
       devoluciones_pendientes: 100_000n,

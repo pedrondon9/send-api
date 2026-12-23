@@ -784,24 +784,60 @@ export interface IncidenciaAbierta {
   readonly falta: Xaf;
 }
 
+/** El paso que se reclama. De su asiento salen la agencia reclamada y el importe. */
+export type Reclamado =
+  /** Un envío que anuló el agente, o el cobro de uno pagado: se reclama A. */
+  | { readonly tipo: 'anulacion' | 'cobro' }
+  /** Una devolución que consta como entregada: se reclama su importe. */
+  | { readonly tipo: 'entrega'; readonly devolucionId: string };
+
 export interface DatosIncidencia {
   readonly operacionId: string;
   readonly incidenciaId: string;
-  /** La reclamada: la que anuló, entregó o pagó. */
-  readonly agenciaId: string;
-  /** D: A en una anulación o un cobro; el importe de la devolución en una entrega. */
-  readonly importe: Xaf;
+  readonly reclamado: Reclamado;
 }
 
-async function cuentasDeIncidencia(tx: Consultas, d: DatosIncidencia) {
-  const red = await redDeAgencia(tx, d.agenciaId);
+const ASIENTOS_RECLAMADOS: Readonly<Record<Reclamado['tipo'], readonly TipoDeAsiento[]>> = {
+  anulacion: ['anulacion_envio_agente'],
+  cobro: ['pago_envio_agencia', 'pago_envio_app'],
+  entrega: ['entrega_devolucion'],
+};
+
+/**
+ * La agencia reclamada y D: a quién y cuánto abonó el paso que se reclama. `undefined` si ese paso
+ * no ocurrió, como la entrega que aún no se ha hecho o la anulación que hizo la central.
+ */
+async function loReclamado(
+  tx: Consultas,
+  d: DatosIncidencia,
+): Promise<{ readonly agenciaId: string; readonly importe: Xaf } | undefined> {
+  const { reclamado } = d;
+  const abono = (await asientosDe(tx, { operacionId: d.operacionId }))
+    .filter((a) => ASIENTOS_RECLAMADOS[reclamado.tipo].includes(a.tipo))
+    .filter((a) => reclamado.tipo !== 'entrega' || a.devolucionId === reclamado.devolucionId)
+    .flatMap((a) => a.movimientos)
+    .find((m) => m.tipoCuenta === 'agente');
+  if (abono === undefined) return undefined;
+  return { agenciaId: agenciaDe(abono), importe: abono.importe as Xaf };
+}
+
+/** Contra qué agencia se abrió, si se apartó algo. */
+function agenciaDeLaApertura(previos: readonly AsientoLeido[]): string | undefined {
+  const reserva = unAsiento(previos, ['incidencia_abrir'])?.movimientos.find(
+    (m) => m.tipoCuenta === 'incidencias_reservadas',
+  );
+  return reserva === undefined ? undefined : agenciaDe(reserva);
+}
+
+async function cuentasDeIncidencia(tx: Consultas, agenciaId: string) {
+  const red = await redDeAgencia(tx, agenciaId);
   await bloquearMaster(tx, red.masterId);
   const ids = await idsDeCuentas(tx, {
     unicas: ['ingresos_send', 'devoluciones_pendientes'],
     deAgencia: [
-      [d.agenciaId, 'agente'],
-      [d.agenciaId, 'comision_agencia'],
-      [d.agenciaId, 'incidencias_reservadas'],
+      [agenciaId, 'agente'],
+      [agenciaId, 'comision_agencia'],
+      [agenciaId, 'incidencias_reservadas'],
     ],
     deMaster: [
       [red.masterId, 'comision_master'],
@@ -810,12 +846,12 @@ async function cuentasDeIncidencia(tx: Consultas, d: DatosIncidencia) {
   });
   // En el orden en que se toman
   const origenes = [
-    cuentaDe(ids, `agente:${d.agenciaId}`),
-    cuentaDe(ids, `comision_agencia:${d.agenciaId}`),
+    cuentaDe(ids, `agente:${agenciaId}`),
+    cuentaDe(ids, `comision_agencia:${agenciaId}`),
     cuentaDe(ids, `comision_master:${red.masterId}`),
     cuentaDe(ids, `master:${red.masterId}`),
   ] as const;
-  const reservadas = cuentaDe(ids, `incidencias_reservadas:${d.agenciaId}`);
+  const reservadas = cuentaDe(ids, `incidencias_reservadas:${agenciaId}`);
   const cuentas = await bloquearCuentas(tx, ids.values());
   const saldos = origenes.map((id) => {
     const cuenta = cuentas.get(id);
@@ -837,7 +873,7 @@ function apartadoDe(tomado: readonly bigint[]): Apartado {
 
 async function apartar(
   tx: Consultas,
-  d: DatosIncidencia,
+  d: Pick<DatosIncidencia, 'operacionId' | 'incidenciaId'>,
   tipo: 'incidencia_abrir' | 'incidencia_completar',
   origenes: readonly string[],
   reservadas: string,
@@ -868,15 +904,21 @@ async function apartar(
 /**
  * agente −x1 · comision_agencia −x2 · comision_master −x3 · master −x4 ·
  * incidencias_reservadas +X, con X ≤ D, cada una hasta su saldo y en ese orden. Nunca toca
- * reembolsos_reservados. Bloquea antes la fila del master.
+ * reembolsos_reservados. Bloquea antes la fila del master. La agencia y D salen del asiento que se
+ * reclama: si ese paso no ocurrió, `estado_no_valido`.
  */
 export async function abrirIncidencia(
   tx: Consultas,
   d: DatosIncidencia,
-): Promise<IncidenciaAbierta> {
-  positivo(d.importe, 'El importe');
-  const { origenes, reservadas, saldos } = await cuentasDeIncidencia(tx, d);
-  return apartar(tx, d, 'incidencia_abrir', origenes, reservadas, saldos, d.importe);
+): Promise<ResultadoDelLibro<IncidenciaAbierta>> {
+  const reclamado = await loReclamado(tx, d);
+  if (reclamado === undefined) return fallo('estado_no_valido');
+  const { origenes, reservadas, saldos } = await cuentasDeIncidencia(tx, reclamado.agenciaId);
+  const previos = await asientosDe(tx, { incidenciaId: d.incidenciaId });
+  if (previos.length > 0) return fallo('estado_no_valido');
+  return exito(
+    await apartar(tx, d, 'incidencia_abrir', origenes, reservadas, saldos, reclamado.importe),
+  );
 }
 
 export interface IncidenciaResuelta {
@@ -894,14 +936,26 @@ export interface IncidenciaResuelta {
  * - A favor de quien reclama: completa lo apartado una vez y escribe incidencias_reservadas −X ·
  *   ingresos_send −(D−X) · devoluciones_pendientes +D. Nunca falla por saldo.
  * - A favor de la agencia: incidencias_reservadas −X · cada cuenta recupera lo suyo.
- * Lo apartado se lee de los asientos de la incidencia. Repetir la resolución: `estado_no_valido`.
+ * Lo apartado se lee de los asientos de la incidencia, y la agencia es siempre la de su apertura:
+ * si lo reclamado señala a otra, `estado_no_valido`.
+ *
+ * Repetir la resolución da `estado_no_valido` solo si la primera escribió un asiento. A favor de la
+ * agencia y sin nada apartado no lo hay, y el libro no puede saber que ya se resolvió: lo impide el
+ * estado de `incidencia`, que comprueba quien llama con su fila bloqueada (fase 07, docs/ESTADO.md).
  */
 export async function resolverIncidencia(
   tx: Consultas,
   d: DatosIncidencia & { readonly aFavorDe: 'quien_reclama' | 'agencia' },
 ): Promise<ResultadoDelLibro<IncidenciaResuelta>> {
-  positivo(d.importe, 'El importe');
-  const { ids, origenes, reservadas, saldos } = await cuentasDeIncidencia(tx, d);
+  const reclamado = await loReclamado(tx, d);
+  if (reclamado === undefined) return fallo('estado_no_valido');
+  const abiertaContra = agenciaDeLaApertura(await asientosDe(tx, { incidenciaId: d.incidenciaId }));
+  if (abiertaContra !== undefined && abiertaContra !== reclamado.agenciaId) {
+    return fallo('estado_no_valido');
+  }
+  const { importe } = reclamado;
+  const { ids, origenes, reservadas, saldos } = await cuentasDeIncidencia(tx, reclamado.agenciaId);
+  // Otra vez, ya con las cuentas bloqueadas: pudo resolverse mientras se esperaba
   const previos = await asientosDe(tx, { incidenciaId: d.incidenciaId });
   if (
     previos.some(
@@ -919,7 +973,7 @@ export async function resolverIncidencia(
       .reduce((s, m) => s - m.importe, 0n),
   );
   const antes = tomadoAntes.reduce((s, t) => s + t, 0n);
-  if (antes > d.importe) throw new ErrorDelLibro('Lo apartado supera el importe reclamado');
+  if (antes > importe) return fallo('estado_no_valido');
 
   if (d.aFavorDe === 'agencia') {
     const resultado = await registrar(tx, {
@@ -947,7 +1001,7 @@ export async function resolverIncidencia(
     origenes,
     reservadas,
     saldos,
-    (d.importe - antes) as Xaf,
+    (importe - antes) as Xaf,
   );
   const total = antes + completado.total;
   const resultado = await registrar(tx, {
@@ -956,8 +1010,8 @@ export async function resolverIncidencia(
     incidenciaId: d.incidenciaId,
     movimientos: [
       { cuentaId: reservadas, importe: 0n - total },
-      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: -(d.importe - total) },
-      { cuentaId: cuentaDe(ids, 'devoluciones_pendientes'), importe: d.importe },
+      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: -(importe - total) },
+      { cuentaId: cuentaDe(ids, 'devoluciones_pendientes'), importe },
     ],
   });
   if (!resultado.ok) return resultado;
@@ -967,7 +1021,7 @@ export async function resolverIncidencia(
     asientoId: resultado.valor,
     completado: completadoDeVerdad,
     apartado,
-    poneSend: (d.importe - total) as Xaf,
+    poneSend: (importe - total) as Xaf,
   });
 }
 

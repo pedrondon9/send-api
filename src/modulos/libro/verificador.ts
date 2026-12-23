@@ -197,6 +197,18 @@ export async function verificarLibro(consultas: Consultas): Promise<ProblemaDelL
     LIMIT ${LIMITE}`);
   anotar(null, 'Una salida no se cierra con las cuentas de su petición', salidas.rows);
 
+  // Una incidencia es contra una sola agencia, y al resolverla no le queda nada apartado
+  const incidencias = await consultas.execute(sql`
+    SELECT a.incidencia_id AS incidencia
+    FROM asiento a JOIN movimiento m ON m.asiento_id = a.id JOIN cuenta c ON c.id = m.cuenta_id
+    WHERE a.incidencia_id IS NOT NULL
+    GROUP BY a.incidencia_id
+    HAVING count(DISTINCT c.agencia_id) > 1
+      OR (bool_or(a.clase = 'resolver')
+          AND coalesce(sum(m.importe) FILTER (WHERE c.tipo = 'incidencias_reservadas'), 0) <> 0)
+    LIMIT ${LIMITE}`);
+  anotar(14, 'Una incidencia no se resuelve contra la agencia de su apertura', incidencias.rows);
+
   // 13. Ninguna operación entrega más de lo que debía devolver
   const entregas = await consultas.execute(sql`
     SELECT a.operacion_id AS operacion, sum(m.importe)::text AS por_entregar

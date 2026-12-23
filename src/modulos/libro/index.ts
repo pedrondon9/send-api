@@ -42,6 +42,7 @@ export {
   type IncidenciaResuelta,
   type OrigenDeCompensacion,
   type OrigenDeSalida,
+  type Reclamado,
 } from './asientos.js';
 export { ErrorDelLibro, invertir, type MotivoDelLibro, type ResultadoDelLibro } from './nucleo.js';
 export { crearCuentaDeCliente } from './clientes.js';

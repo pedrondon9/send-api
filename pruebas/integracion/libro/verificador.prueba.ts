@@ -321,6 +321,29 @@ it('detecta un cierre que no va a las cuentas ni con los importes de su apertura
   }
   expect(await senalados(DISTINTO)).toEqual([]);
 
+  // Una incidencia resuelta contra otra agencia que la de su apertura
+  const incidencia = {
+    operacionId: pagado,
+    incidenciaId: crypto.randomUUID(),
+    reclamado: { tipo: 'cobro' },
+  } as const;
+  exigir(await e.tx((tx) => libro.abrirIncidencia(tx, incidencia)));
+  const resuelta = exigir(
+    await e.tx((tx) => libro.resolverIncidencia(tx, { ...incidencia, aFavorDe: 'agencia' })),
+  );
+  const [reserva, ajena] = [
+    await cuenta('incidencias_reservadas', a2),
+    await cuenta('incidencias_reservadas', a1),
+  ];
+  await sinDisparadores(mover, [resuelta.asientoId, reserva, ajena]);
+  expect(await problemas()).toContainEqual(
+    expect.objectContaining({
+      invariante: 14,
+      detalle: { incidencia: incidencia.incidenciaId },
+    }),
+  );
+  await sinDisparadores(mover, [resuelta.asientoId, ajena, reserva]);
+
   // Una entrega de más de lo que debía su operación
   const entrega = exigir(
     await e.tx((tx) =>
