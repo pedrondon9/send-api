@@ -71,7 +71,7 @@ export interface ResultadoDeProceso {
  * Solo recibe las variables indicadas, no las de quien lanza las pruebas.
  */
 export function ejecutar(
-  programa: 'api' | 'trabajador' | 'migrar',
+  programa: 'api' | 'trabajador' | 'migrar' | 'verificar-libro',
   variables: Record<string, string>,
   hasta?: string,
 ): Promise<ResultadoDeProceso> {

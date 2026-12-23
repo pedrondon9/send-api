@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { ErrorDeConfiguracion } from './error-de-configuracion.js';
 import { analizarUrlDeBaseDeDatos, type DatosDeConexion } from './url-base-de-datos.js';
 
-export type Proceso = 'api' | 'trabajador' | 'migracion';
+/** `verificador` es `pnpm libro:verificar`: solo lee, con el usuario de la aplicación. */
+export type Proceso = 'api' | 'trabajador' | 'migracion' | 'verificador';
 
 export interface ConfiguracionDeBase {
   readonly conexion: DatosDeConexion;
