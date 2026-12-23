@@ -9632,9 +9632,8 @@
                     "maxLength": 120
                   },
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Sin espacios ni guiones"
+                    "description": "Sin espacios ni guiones",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   },
                   "motivo": {
                     "type": "string",
@@ -9821,9 +9820,8 @@
                 "type": "object",
                 "properties": {
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada"
+                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   }
                 },
                 "required": [
@@ -16488,9 +16486,8 @@
                     "maxLength": 120
                   },
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Sin espacios ni guiones"
+                    "description": "Sin espacios ni guiones",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   },
                   "motivo": {
                     "type": "string",
@@ -16676,9 +16673,8 @@
                 "type": "object",
                 "properties": {
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada"
+                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   }
                 },
                 "required": [
@@ -17449,9 +17445,8 @@
                     "maxLength": 120
                   },
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Sin espacios ni guiones"
+                    "description": "Sin espacios ni guiones",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   },
                   "motivo": {
                     "type": "string",
@@ -17636,9 +17631,8 @@
                 "type": "object",
                 "properties": {
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada"
+                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   }
                 },
                 "required": [
@@ -21556,6 +21550,11 @@
           "+240222123456"
         ]
       },
+      "NumeroDeCuenta": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]{8,34}$",
+        "description": "Número de cuenta completo, sin espacios ni guiones"
+      },
       "FechaHora": {
         "type": "string",
         "format": "date-time",
@@ -22151,8 +22150,7 @@
           "numero": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^[A-Z0-9]{8,34}$"
+                "$ref": "#/components/schemas/NumeroDeCuenta"
               },
               {
                 "type": "null"
@@ -23875,8 +23873,7 @@
           "numero": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^[A-Z0-9]{8,34}$"
+                "$ref": "#/components/schemas/NumeroDeCuenta"
               },
               {
                 "type": "null"

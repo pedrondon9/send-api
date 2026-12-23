@@ -122,22 +122,52 @@ describe('Reglas del contrato', () => {
     expect(encontrados.sort()).toEqual([...excepciones].sort());
   });
 
-  it('el número completo de una cuenta solo sale en las cuentas de destino (docs/02)', () => {
-    // Reembolso: quien lo tiene en_proceso. Salidas de Send y de fondos por devolver: quien puede
-    // confirmarlas, quien las transfiere y quien las concilia. Las demás salidas llevan los últimos 4
-    const permitidos = new Set(['CuentaDestino', 'CuentaDestinoSend']);
-    const encontrados: string[] = [];
-    let revisados = 0;
-    for (const o of todas) {
-      for (const p of propiedades(completo, salida(o.op), 'salida')) {
-        if (p.nombre !== 'numero' || !JSON.stringify(p.esquema).includes('8,34')) continue;
-        revisados++;
-        const contenedor = p.camino.split('→').pop()?.split('.')[0] ?? '';
-        if (!permitidos.has(contenedor)) encontrados.push(`${nombre(o)} ${p.camino}`);
+  describe('número de cuenta completo (docs/02 y docs/06)', () => {
+    const esNumeroDeCuenta = (e: unknown): boolean => {
+      const x = e as { $ref?: string; anyOf?: unknown[] } | undefined;
+      if (x?.$ref) return x.$ref.endsWith('/NumeroDeCuenta');
+      return (x?.anyOf ?? []).some(esNumeroDeCuenta);
+    };
+
+    it('solo sale en las cuentas de destino', () => {
+      // Reembolso: quien lo tiene en_proceso. Salidas de Send y de fondos por devolver: quien puede
+      // confirmarlas, quien las transfiere y quien las concilia. Las demás salidas llevan los últimos 4
+      const permitidos = ['CuentaDestino', 'CuentaDestinoSend'];
+      const contenedores = new Set<string>();
+      const encontrados: string[] = [];
+      for (const o of todas) {
+        for (const p of propiedades(completo, salida(o.op), 'salida')) {
+          if (!esNumeroDeCuenta(p.esquema)) continue;
+          const contenedor = p.camino.split('→').pop()?.split('.')[0] ?? '';
+          contenedores.add(contenedor);
+          if (!permitidos.includes(contenedor)) encontrados.push(`${nombre(o)} ${p.camino}`);
+        }
       }
-    }
-    expect(revisados).toBeGreaterThan(0);
-    expect(encontrados).toEqual([]);
+      expect(encontrados).toEqual([]);
+      expect([...contenedores].sort()).toEqual(permitidos);
+    });
+
+    it('nunca va en línea: el patrón solo está en NumeroDeCuenta', () => {
+      const { NumeroDeCuenta, ...otros } = completo.components.schemas;
+      const patron = (NumeroDeCuenta as { pattern?: string } | undefined)?.pattern;
+      expect(patron).toBe('^[A-Z0-9]{8,34}$');
+      const resto = JSON.stringify({ ...completo, components: { ...completo.components, schemas: otros } });
+      expect(resto).not.toContain(JSON.stringify(patron));
+    });
+
+    it('en una cuenta de una salida, numero es siempre un NumeroDeCuenta', () => {
+      // Una cuenta se reconoce por ultimos4: un numero a su lado con otra forma escaparía al resto
+      const mal: string[] = [];
+      for (const o of todas) {
+        const lista = propiedades(completo, salida(o.op), 'salida');
+        for (const p of lista.filter((x) => x.nombre === 'ultimos4')) {
+          const objeto = p.camino.slice(0, -'.ultimos4'.length);
+          const numero = lista.find((x) => x.camino === `${objeto}.numero`);
+          if (numero && !esNumeroDeCuenta(numero.esquema)) mal.push(`${nombre(o)} ${numero.camino}`);
+        }
+      }
+      expect(mal).toEqual([]);
+    });
   });
 
   describe('importes de entrada (decisión 54)', () => {

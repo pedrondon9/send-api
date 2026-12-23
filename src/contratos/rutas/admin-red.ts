@@ -14,6 +14,7 @@ import {
   CambioTelefono,
   Id,
   Invitacion,
+  NumeroDeCuenta,
   RecargaMaster,
   RecargaPunto,
   ReclamacionMaster,
@@ -191,10 +192,7 @@ export const rutasAdminRed = [
     cuerpo: z.strictObject({
       banco: z.string().min(2).max(80),
       titular: z.string().min(1).max(120),
-      numero: z
-        .string()
-        .regex(/^[A-Z0-9]{8,34}$/)
-        .meta({ description: 'Sin espacios ni guiones' }),
+      numero: NumeroDeCuenta.meta({ description: 'Sin espacios ni guiones' }),
       motivo: z.string().min(4).max(300),
     }),
     respuesta: { estado: 201, esquema: CambioCuentaBancaria },
@@ -233,13 +231,10 @@ export const rutasAdminRed = [
     idempotente: true,
     parametros: z.strictObject({ id: Id }),
     cuerpo: z.strictObject({
-      numero: z
-        .string()
-        .regex(/^[A-Z0-9]{8,34}$/)
-        .meta({
-          description:
-            'Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada',
-        }),
+      numero: NumeroDeCuenta.meta({
+        description:
+          'Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada',
+      }),
     }),
     respuesta: { estado: 200, esquema: CambioCuentaBancaria },
     errores: [

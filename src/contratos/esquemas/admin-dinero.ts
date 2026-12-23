@@ -5,6 +5,7 @@ import {
   Id,
   JustificanteCentral,
   MasterResumen,
+  NumeroDeCuenta,
   Xaf,
   XafConSigno,
   camposDeConfirmacion,
@@ -64,14 +65,10 @@ export const CuentaDestinoSend = z.strictObject({
     .string()
     .regex(/^[A-Z0-9]{4}$/)
     .meta({ description: 'Últimos 4 caracteres del número' }),
-  numero: z
-    .string()
-    .regex(/^[A-Z0-9]{8,34}$/)
-    .nullable()
-    .meta({
-      description:
-        'Completo solo en una salida, para quien puede confirmarla, quien la confirmó y debe transferirla, y quien puede conciliarla. null en los demás casos y en la lista de cuentas',
-    }),
+  numero: NumeroDeCuenta.nullable().meta({
+    description:
+      'Completo solo en una salida, para quien puede confirmarla, quien la confirmó y debe transferirla, y quien puede conciliarla. null en los demás casos y en la lista de cuentas',
+  }),
   vigente: z.boolean().meta({
     description:
       'Una salida pedida hacia una cuenta que deja de estar vigente no se puede confirmar: se rechaza y se pide otra',

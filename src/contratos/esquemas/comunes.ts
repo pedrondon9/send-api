@@ -23,6 +23,16 @@ export const Telefono = z
   .meta({ examples: ['+240222123456'] });
 registrar(Telefono, 'Telefono');
 
+/**
+ * Número de cuenta bancaria completo, sin espacios ni guiones. Solo sale en las salidas que dice
+ * `docs/02`; en las demás, los últimos 4.
+ */
+export const NumeroDeCuenta = z
+  .string()
+  .regex(/^[A-Z0-9]{8,34}$/)
+  .meta({ description: 'Número de cuenta completo, sin espacios ni guiones' });
+registrar(NumeroDeCuenta, 'NumeroDeCuenta');
+
 export const FechaHora = fechaHora().meta({ description: 'UTC. Se muestra en Africa/Malabo' });
 registrar(FechaHora, 'FechaHora');
 
@@ -275,11 +285,9 @@ export const CuentaDestino = z.strictObject({
     .string()
     .regex(/^[A-Z0-9]{4}$/)
     .meta({ description: 'Últimos 4 caracteres del número' }),
-  numero: z
-    .string()
-    .regex(/^[A-Z0-9]{8,34}$/)
-    .nullable()
-    .meta({ description: 'Completo solo para quien lo tiene en_proceso. null para los demás' }),
+  numero: NumeroDeCuenta.nullable().meta({
+    description: 'Completo solo para quien lo tiene en_proceso. null para los demás',
+  }),
 });
 registrar(CuentaDestino, 'CuentaDestino');
 
