@@ -196,6 +196,27 @@ it('detecta una salida que no sale de la cuenta de su tipo de operación', async
   await sinDisparadores(mover, [peticion, comision, saldo]);
 });
 
+it('detecta un asiento que mueve dinero entre dos redes', async () => {
+  const [m1, m2] = [await e.master('MR1'), await e.master('MR2')];
+  const agencia = await e.agencia('AR1', m1);
+  await e.ingresoBancario(m1, 1_000n);
+  const op = await e.operacion('recarga_agente');
+  const recarga = exigir(
+    await e.tx((tx) =>
+      libro.recargaAgente(tx, { operacionId: op, agenciaId: agencia, importe: x(1_000n) }),
+    ),
+  );
+  const [propia, ajena] = [await cuenta('master', m1), await cuenta('master', m2)];
+  const mover = 'UPDATE movimiento SET cuenta_id = $3 WHERE asiento_id = $1 AND cuenta_id = $2';
+  await sinDisparadores(mover, [recarga, propia, ajena]);
+  expect(await problemas()).toContainEqual({
+    invariante: 8,
+    descripcion: 'Un asiento mueve dinero entre dos redes distintas',
+    detalle: { asiento: recarga, tipo: 'recarga_agente', redes: '2' },
+  });
+  await sinDisparadores(mover, [recarga, ajena, propia]);
+});
+
 it('un inverso alterado se detecta', async () => {
   const m = await e.master('MI2');
   const op = await e.operacion('recarga_master');
