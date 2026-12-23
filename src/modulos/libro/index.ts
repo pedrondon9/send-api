@@ -1,0 +1,48 @@
+// El libro: el único módulo que escribe en `cuenta`, `asiento` y `movimiento`. Los demás solo
+// usan estas funciones, dentro de su BaseDeDatos.transaccion. `registrar` no sale de aquí:
+// nadie compone movimientos a mano.
+export {
+  abrirIncidencia,
+  anularEnvioAgencia,
+  anularEnvioApp,
+  anularRecargaMaster,
+  anularRetiro,
+  aportacionCapital,
+  comisionASaldo,
+  compensacionReclamacion,
+  devolverComisionAgencia,
+  devolverComisionApp,
+  entregarDevolucion,
+  envioAgencia,
+  envioApp,
+  pagoEnvioAgencia,
+  pagoEnvioApp,
+  recargaAgente,
+  recargaMasterBanco,
+  recargaMonedero,
+  recargaTesoreria,
+  recogidaComision,
+  reembolsoAprobacion,
+  reembolsoPeticion,
+  reembolsoRechazo,
+  reinversion,
+  resolverIncidencia,
+  retiradaAgente,
+  retiroPago,
+  retiroReserva,
+  salidaCentralPeticion,
+  salidaCentralRechazo,
+  salidaCentralTransferencia,
+  transferenciaDevuelta,
+  type AnulacionAppEscrita,
+  type AnulacionEscrita,
+  type Apartado,
+  type DevolucionDeComisionEscrita,
+  type IncidenciaAbierta,
+  type IncidenciaResuelta,
+  type OrigenDeCompensacion,
+  type OrigenDeSalida,
+} from './asientos.js';
+export { ErrorDelLibro, invertir, type MotivoDelLibro, type ResultadoDelLibro } from './nucleo.js';
+export { crearCuentaDeCliente } from './clientes.js';
+export { verificarLibro, type ProblemaDelLibro } from './verificador.js';

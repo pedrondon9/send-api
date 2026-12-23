@@ -1,0 +1,1367 @@
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { BaseDeDatos } from '../../../src/infra/base-de-datos/base-de-datos.js';
+import * as libro from '../../../src/modulos/libro/index.js';
+import { baseDeDatosDe, baseMigrada, Escenario, exigir, x } from '../../apoyo/libro.js';
+
+// Cada asiento de la tabla de docs/04, con los números de docs/04 y de docs/revision-inicial.md.
+// Tarifa inicial: envío de 100.000 en agencia, C 2.000, e 700, p 700, v 300.
+
+let contenedor: StartedPostgreSqlContainer;
+let base: BaseDeDatos;
+let e: Escenario;
+/** Una agencia de otra red con mucho saldo, para preparar comisiones. */
+let fuente: string;
+
+beforeAll(async () => {
+  contenedor = await baseMigrada();
+  base = baseDeDatosDe(contenedor);
+  e = new Escenario(base);
+  const mf = await e.master('MF');
+  fuente = await e.agencia('FUENTE', mf);
+  await e.ingresoBancario(mf, 10_000_000n);
+  await e.recargarAgencia(fuente, 9_000_000n);
+});
+
+afterEach(() => e.comprobarLibro());
+
+afterAll(async () => {
+  await base.onApplicationShutdown();
+  await contenedor.stop();
+});
+
+/** Deja ingresos_send en al menos `minimo`, compensando desde una red con saldo. */
+async function subirGanancias(minimo: bigint): Promise<void> {
+  const actual = await e.saldo('ingresos_send');
+  if (actual >= minimo) return;
+  const m = await e.master(`G${crypto.randomUUID()}`);
+  await e.ingresoBancario(m, minimo - actual);
+  const op = await e.operacion('compensacion_reclamacion');
+  exigir(
+    await e.tx((tx) =>
+      libro.compensacionReclamacion(tx, {
+        operacionId: op,
+        masterId: m,
+        origen: { cuenta: 'master' },
+        importe: x(minimo - actual),
+      }),
+    ),
+  );
+}
+
+let contador = 0;
+/** Un master y una agencia nuevos, con `saldo` en el agente. */
+async function red(saldo = 0n): Promise<{ m: string; a: string; nm: string; na: string }> {
+  contador++;
+  const nm = `M${String(contador)}`;
+  const na = `A${String(contador)}`;
+  const m = await e.master(nm);
+  const a = await e.agencia(na, m);
+  if (saldo > 0n) {
+    await e.ingresoBancario(m, saldo);
+    await e.recargarAgencia(a, saldo);
+  }
+  return { m, a, nm, na };
+}
+
+describe('envíos', () => {
+  it('envío en agencia y su pago, con los dos masters capital_propio', async () => {
+    const origen = await red(102_000n);
+    const pago = await red();
+    const op = await e.operacion('envio_agencia');
+    const envio = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.envioAgencia(tx, {
+          operacionId: op,
+          agenciaId: origen.a,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+        }),
+      ),
+    );
+    exigir(envio.resultado);
+    expect(envio.cambios).toEqual({
+      [`agente:${origen.na}`]: -102_000n,
+      envios_pendientes: 100_000n,
+      [`comision_agencia:${origen.na}`]: 700n,
+      por_repartir: 1_300n,
+    });
+
+    const pagado = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.pagoEnvioAgencia(tx, {
+          operacionId: op,
+          agenciaPagoId: pago.a,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+          partePaga: x(700n),
+          iva: x(300n),
+        }),
+      ),
+    );
+    exigir(pagado.resultado);
+    expect(pagado.cambios).toEqual({
+      envios_pendientes: -100_000n,
+      [`agente:${pago.na}`]: 100_000n,
+      por_repartir: -1_300n,
+      [`comision_agencia:${pago.na}`]: 700n,
+      iva_por_pagar: 300n,
+      ingresos_send: 300n,
+    });
+  });
+
+  it('sin saldo en el agente, el envío no escribe nada', async () => {
+    const origen = await red(1_000n);
+    const op = await e.operacion('envio_agencia');
+    const antes = await e.asientos();
+    const { resultado, cambios } = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.envioAgencia(tx, {
+          operacionId: op,
+          agenciaId: origen.a,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+        }),
+      ),
+    );
+    expect(resultado).toEqual({ ok: false, motivo: 'saldo_insuficiente' });
+    expect(cambios).toEqual({});
+    expect(await e.asientos()).toBe(antes);
+  });
+
+  it('F26: lo abonado nunca supera la comisión, ni una agencia de la empresa recibe comisión', async () => {
+    const origen = await red(102_000n);
+    const op = await e.envio(origen.a, 100_000n, 2_000n, 700n);
+    const pago = await red();
+    await expect(
+      e.tx((tx) =>
+        libro.pagoEnvioAgencia(tx, {
+          operacionId: op,
+          agenciaPagoId: pago.a,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+          partePaga: x(1_100n),
+          iva: x(300n),
+        }),
+      ),
+    ).rejects.toThrow(libro.ErrorDelLibro);
+    // Con otro importe o comisión que los de la apertura, tampoco
+    await expect(
+      e.tx((tx) =>
+        libro.pagoEnvioAgencia(tx, {
+          operacionId: op,
+          agenciaPagoId: pago.a,
+          importe: x(90_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+          partePaga: x(700n),
+          iva: x(300n),
+        }),
+      ),
+    ).rejects.toThrow(libro.ErrorDelLibro);
+
+    const empresa = await e.empresa();
+    const propia = await e.agencia('PROPIA', empresa);
+    await e.ingresoBancario(empresa, 102_000n);
+    await e.recargarAgencia(propia, 102_000n);
+    const opPropia = await e.operacion('envio_agencia');
+    await expect(
+      e.tx((tx) =>
+        libro.envioAgencia(tx, {
+          operacionId: opPropia,
+          agenciaId: propia,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+        }),
+      ),
+    ).rejects.toThrow(libro.ErrorDelLibro);
+    // Con e = 0, lo que falta va a Send al pagar
+    exigir(
+      await e.tx((tx) =>
+        libro.envioAgencia(tx, {
+          operacionId: opPropia,
+          agenciaId: propia,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(0n),
+        }),
+      ),
+    );
+    const pagado = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.pagoEnvioAgencia(tx, {
+          operacionId: opPropia,
+          agenciaPagoId: propia,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(0n),
+          partePaga: x(0n),
+          iva: x(300n),
+        }),
+      ),
+    );
+    expect(pagado.cambios).toEqual({
+      envios_pendientes: -100_000n,
+      [`agente:PROPIA`]: 100_000n,
+      por_repartir: -2_000n,
+      iva_por_pagar: 300n,
+      ingresos_send: 1_700n,
+    });
+  });
+
+  it('envío desde la app y su pago: C 800, paga 400, IVA 120, Send 280', async () => {
+    const cliente = await e.cliente('C1');
+    const recarga = await red(200_000n);
+    const opRecarga = await e.operacion('recarga_monedero');
+    exigir(
+      await e.tx((tx) =>
+        libro.recargaMonedero(tx, {
+          operacionId: opRecarga,
+          agenciaId: recarga.a,
+          clienteId: cliente,
+          importe: x(150_000n),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
+      ),
+    );
+    const op = await e.operacion('envio_app');
+    const envio = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.envioApp(tx, {
+          operacionId: op,
+          clienteId: cliente,
+          importe: x(100_000n),
+          comision: x(800n),
+        }),
+      ),
+    );
+    expect(envio.cambios).toEqual({
+      'cliente:C1': -100_800n,
+      envios_pendientes: 100_000n,
+      por_repartir: 800n,
+    });
+    const pago = await red();
+    const pagado = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.pagoEnvioApp(tx, {
+          operacionId: op,
+          agenciaPagoId: pago.a,
+          importe: x(100_000n),
+          comision: x(800n),
+          partePaga: x(400n),
+          iva: x(120n),
+        }),
+      ),
+    );
+    expect(pagado.cambios).toEqual({
+      envios_pendientes: -100_000n,
+      [`agente:${pago.na}`]: 100_000n,
+      por_repartir: -800n,
+      [`comision_agencia:${pago.na}`]: 400n,
+      iva_por_pagar: 120n,
+      ingresos_send: 280n,
+    });
+  });
+});
+
+describe('monedero', () => {
+  it('recarga de 20.000 con un 2 % al cliente y un 50 % al agente, y al 0 %', async () => {
+    const r = await red(40_000n);
+    const cliente = await e.cliente('C2');
+    const op = await e.operacion('recarga_monedero');
+    const con = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.recargaMonedero(tx, {
+          operacionId: op,
+          agenciaId: r.a,
+          clienteId: cliente,
+          importe: x(20_000n),
+          comision: x(400n),
+          parteAgente: x(200n),
+          iva: x(60n),
+        }),
+      ),
+    );
+    expect(con.cambios).toEqual({
+      [`agente:${r.na}`]: -20_000n,
+      'cliente:C2': 19_600n,
+      [`comision_agencia:${r.na}`]: 200n,
+      iva_por_pagar: 60n,
+      ingresos_send: 140n,
+    });
+    const op0 = await e.operacion('recarga_monedero');
+    const sin = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.recargaMonedero(tx, {
+          operacionId: op0,
+          agenciaId: r.a,
+          clienteId: cliente,
+          importe: x(20_000n),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
+      ),
+    );
+    expect(sin.cambios).toEqual({ [`agente:${r.na}`]: -20_000n, 'cliente:C2': 20_000n });
+  });
+
+  it('retiro de 10.000 al 0 %: reserva, pago, y anular otro con su inverso, una sola vez', async () => {
+    const r = await red(50_000n);
+    const cliente = await e.cliente('C3');
+    const opRecarga = await e.operacion('recarga_monedero');
+    exigir(
+      await e.tx((tx) =>
+        libro.recargaMonedero(tx, {
+          operacionId: opRecarga,
+          agenciaId: r.a,
+          clienteId: cliente,
+          importe: x(30_000n),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
+      ),
+    );
+    const reservar = async () => {
+      const op = await e.operacion('retiro_monedero');
+      const reserva = await e.cambios(() =>
+        e.tx((tx) =>
+          libro.retiroReserva(tx, {
+            operacionId: op,
+            clienteId: cliente,
+            importe: x(10_000n),
+            comision: x(0n),
+          }),
+        ),
+      );
+      expect(reserva.cambios).toEqual({ 'cliente:C3': -10_000n, envios_pendientes: 10_000n });
+      return op;
+    };
+    const pagar = (op: string) =>
+      e.tx((tx) =>
+        libro.retiroPago(tx, {
+          operacionId: op,
+          agenciaId: r.a,
+          importe: x(10_000n),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
+      );
+
+    const pagado = await reservar();
+    const pago = await e.cambios(() => pagar(pagado));
+    expect(pago.cambios).toEqual({ envios_pendientes: -10_000n, [`agente:${r.na}`]: 10_000n });
+    expect(await e.tx((tx) => libro.anularRetiro(tx, pagado))).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+
+    const anulado = await reservar();
+    const anulacion = await e.cambios(() => e.tx((tx) => libro.anularRetiro(tx, anulado)));
+    exigir(anulacion.resultado);
+    expect(anulacion.cambios).toEqual({ 'cliente:C3': 10_000n, envios_pendientes: -10_000n });
+    expect(await e.tx((tx) => libro.anularRetiro(tx, anulado))).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+    expect(await pagar(anulado)).toEqual({ ok: false, motivo: 'estado_no_valido' });
+  });
+});
+
+describe('anulación y devolver comisión', () => {
+  const anular = (
+    op: string,
+    agencia: string,
+    d: { quien: 'agente' } | { quien: 'central'; devolverComision: boolean },
+  ) =>
+    e.tx((tx) =>
+      libro.anularEnvioAgencia(tx, {
+        operacionId: op,
+        agenciaOrigenId: agencia,
+        importe: x(100_000n),
+        comision: x(2_000n),
+        parteEnvia: x(700n),
+        iva: x(300n),
+        ...d,
+      }),
+    );
+
+  it('anula el agente: el importe vuelve a su saldo y comision_agencia conserva los 700', async () => {
+    const r = await red(102_000n);
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    const { resultado, cambios } = await e.cambios(() => anular(op, r.a, { quien: 'agente' }));
+    expect(exigir(resultado).devolucion).toBeNull();
+    expect(cambios).toEqual({
+      envios_pendientes: -100_000n,
+      [`agente:${r.na}`]: 100_000n,
+      por_repartir: -1_300n,
+      iva_por_pagar: 300n,
+      ingresos_send: 1_000n,
+    });
+    expect(await e.saldo(`comision_agencia:${r.na}`)).toBe(700n);
+    // Una sola anulación, y ya no se paga
+    expect(await anular(op, r.a, { quien: 'central', devolverComision: false })).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+  });
+
+  it('anula la central: el importe espera en devoluciones_pendientes y solo llega a quien entrega', async () => {
+    const r = await red(102_000n);
+    const entrega = await red();
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    const anulada = await e.cambios(() =>
+      anular(op, r.a, { quien: 'central', devolverComision: false }),
+    );
+    expect(anulada.cambios).toEqual({
+      envios_pendientes: -100_000n,
+      devoluciones_pendientes: 100_000n,
+      por_repartir: -1_300n,
+      iva_por_pagar: 300n,
+      ingresos_send: 1_000n,
+    });
+    const entregada = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.entregarDevolucion(tx, {
+          operacionId: op,
+          devolucionId: crypto.randomUUID(),
+          agenciaId: entrega.a,
+          importe: x(100_000n),
+        }),
+      ),
+    );
+    expect(entregada.cambios).toEqual({
+      devoluciones_pendientes: -100_000n,
+      [`agente:${entrega.na}`]: 100_000n,
+    });
+  });
+
+  it('anular después de recoger y cobrar su comisión: cuadra y no falla', async () => {
+    const r = await red(102_000n);
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    await e.recoger(r.a, 700n);
+    const opSaldo = await e.operacion('comision_a_saldo');
+    exigir(
+      await e.tx((tx) =>
+        libro.comisionASaldo(tx, { operacionId: opSaldo, masterId: r.m, importe: x(700n) }),
+      ),
+    );
+    const opReembolso = await e.operacion('reembolso_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: opReembolso,
+          masterId: r.m,
+          origen: 'saldo',
+          importe: x(700n),
+        }),
+      ),
+    );
+    exigir(await e.tx((tx) => libro.reembolsoAprobacion(tx, opReembolso)));
+    const { cambios } = await e.cambios(() =>
+      anular(op, r.a, { quien: 'central', devolverComision: false }),
+    );
+    expect(cambios).toEqual({
+      envios_pendientes: -100_000n,
+      devoluciones_pendientes: 100_000n,
+      por_repartir: -1_300n,
+      iva_por_pagar: 300n,
+      ingresos_send: 1_000n,
+    });
+  });
+
+  it.each([
+    {
+      caso: 'de una cuenta',
+      red: { agente: 102_000n, comisionAgencia: 0n, comisionMaster: 0n, master: 0n },
+      antes: (): Promise<void> => Promise.resolve(),
+      toma: { ca: 700n, cm: 0n, ms: 0n, send: 1_300n, noAlcanza: false },
+    },
+    {
+      caso: 'de dos cuentas',
+      red: { agente: 102_000n, comisionAgencia: 0n, comisionMaster: 0n, master: 0n },
+      antes: (a: string) => e.recoger(a, 500n),
+      toma: { ca: 200n, cm: 500n, ms: 0n, send: 1_300n, noAlcanza: false },
+    },
+    {
+      caso: 'de las tres cuentas',
+      red: { agente: 102_000n, comisionAgencia: 0n, comisionMaster: 0n, master: 300n },
+      antes: (a: string) => e.recoger(a, 700n),
+      toma: { ca: 0n, cm: 700n, ms: 0n, send: 1_300n, noAlcanza: false },
+    },
+    {
+      caso: 'sin saldo suficiente: Send pone lo que falta',
+      red: { agente: 102_000n, comisionAgencia: 0n, comisionMaster: 0n, master: 0n },
+      antes: async (a: string) => {
+        await e.recoger(a, 700n);
+      },
+      toma: { ca: 0n, cm: 200n, ms: 0n, send: 1_800n, noAlcanza: true },
+      reservar: 500n,
+    },
+  ])('devolver comisión con el envío pendiente, $caso', async (caso) => {
+    const r = await red();
+    await e.fijarRed(r.a, r.m, fuente, caso.red);
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    await caso.antes(r.a);
+    if (caso.reservar !== undefined) {
+      // Lo apartado para un cobro de comisión no se toca
+      const cobro = await e.operacion('comision_efectivo');
+      exigir(
+        await e.tx((tx) =>
+          libro.reembolsoPeticion(tx, {
+            operacionId: cobro,
+            masterId: r.m,
+            origen: 'comision',
+            importe: x(caso.reservar),
+          }),
+        ),
+      );
+    }
+    if (caso.caso === 'de las tres cuentas') {
+      // Deja 100 en la comisión del master y 600 más en su saldo
+      const opSaldo = await e.operacion('comision_a_saldo');
+      exigir(
+        await e.tx((tx) =>
+          libro.comisionASaldo(tx, { operacionId: opSaldo, masterId: r.m, importe: x(600n) }),
+        ),
+      );
+      caso.toma = { ca: 0n, cm: 100n, ms: 600n, send: 1_300n, noAlcanza: false };
+    }
+    const { resultado, cambios } = await e.cambios(() =>
+      anular(op, r.a, { quien: 'central', devolverComision: true }),
+    );
+    const { devolucion } = exigir(resultado);
+    expect(devolucion).toMatchObject({
+      deComisionPorRecoger: caso.toma.ca,
+      deComisionRecogidaMaster: caso.toma.cm,
+      deSaldoMaster: caso.toma.ms,
+      poneSend: caso.toma.send,
+      redNoAlcanza: caso.toma.noAlcanza,
+    });
+    // Las dos partes forman una sola devolución de A + C
+    expect(cambios).toMatchObject({
+      envios_pendientes: -100_000n,
+      devoluciones_pendientes: 102_000n,
+      por_repartir: -1_300n,
+      iva_por_pagar: 300n,
+      ingresos_send: 1_000n - caso.toma.send,
+    });
+    expect(cambios[`reembolsos_reservados:${r.nm}`]).toBeUndefined();
+  });
+
+  it('devolver comisión de un envío ya anulado crea una devolución de C, una sola vez', async () => {
+    const r = await red(102_000n);
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    exigir(await anular(op, r.a, { quien: 'agente' }));
+    const devolver = () =>
+      e.tx((tx) =>
+        libro.devolverComisionAgencia(tx, {
+          operacionId: op,
+          agenciaOrigenId: r.a,
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+        }),
+      );
+    const { cambios } = await e.cambios(devolver);
+    expect(cambios).toEqual({
+      [`comision_agencia:${r.na}`]: -700n,
+      ingresos_send: -1_300n,
+      devoluciones_pendientes: 2_000n,
+    });
+    expect(await devolver()).toEqual({ ok: false, motivo: 'estado_no_valido' });
+  });
+
+  it('anular un envío de la app, con y sin devolver la comisión', async () => {
+    const cliente = await e.cliente('C4');
+    const r = await red(300_000n);
+    const opRecarga = await e.operacion('recarga_monedero');
+    exigir(
+      await e.tx((tx) =>
+        libro.recargaMonedero(tx, {
+          operacionId: opRecarga,
+          agenciaId: r.a,
+          clienteId: cliente,
+          importe: x(250_000n),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
+      ),
+    );
+    const enviar = async () => {
+      const op = await e.operacion('envio_app');
+      exigir(
+        await e.tx((tx) =>
+          libro.envioApp(tx, {
+            operacionId: op,
+            clienteId: cliente,
+            importe: x(100_000n),
+            comision: x(800n),
+          }),
+        ),
+      );
+      return op;
+    };
+    const anularApp = (op: string, devolverComision: boolean) =>
+      e.tx((tx) =>
+        libro.anularEnvioApp(tx, {
+          operacionId: op,
+          clienteId: cliente,
+          importe: x(100_000n),
+          comision: x(800n),
+          iva: x(120n),
+          devolverComision,
+        }),
+      );
+    const sin = await e.cambios(async () => anularApp(await enviar(), false));
+    expect(sin.cambios).toEqual({
+      'cliente:C4': -800n,
+      iva_por_pagar: 120n,
+      ingresos_send: 680n,
+    });
+    const op = await enviar();
+    const con = await e.cambios(() => anularApp(op, true));
+    expect(con.cambios).toEqual({
+      'cliente:C4': 100_800n,
+      envios_pendientes: -100_000n,
+      por_repartir: -800n,
+      iva_por_pagar: 120n,
+      ingresos_send: -120n,
+    });
+    expect(
+      await e.tx((tx) =>
+        libro.devolverComisionApp(tx, { operacionId: op, clienteId: cliente, comision: x(800n) }),
+      ),
+    ).toEqual({ ok: false, motivo: 'estado_no_valido' });
+  });
+});
+
+describe('incidencias', () => {
+  async function abrir(op: string, incidencia: string, agencia: string, importe: bigint) {
+    return e.cambios(() =>
+      e.tx((tx) =>
+        libro.abrirIncidencia(tx, {
+          operacionId: op,
+          incidenciaId: incidencia,
+          agenciaId: agencia,
+          importe: x(importe),
+        }),
+      ),
+    );
+  }
+
+  async function resolver(
+    op: string,
+    incidencia: string,
+    agencia: string,
+    importe: bigint,
+    aFavorDe: 'quien_reclama' | 'agencia',
+  ) {
+    return e.cambios(() =>
+      e.tx((tx) =>
+        libro.resolverIncidencia(tx, {
+          operacionId: op,
+          incidenciaId: incidencia,
+          agenciaId: agencia,
+          importe: x(importe),
+          aFavorDe,
+        }),
+      ),
+    );
+  }
+
+  /** Un envío ya pagado en `agencia`, para reclamar su cobro. */
+  async function envioPagadoEn(agencia: string): Promise<string> {
+    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    exigir(
+      await e.tx((tx) =>
+        libro.pagoEnvioAgencia(tx, {
+          operacionId: op,
+          agenciaPagoId: agencia,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+          partePaga: x(0n),
+          iva: x(300n),
+        }),
+      ),
+    );
+    return op;
+  }
+
+  it('el ejemplo de docs/04: aparta 73.000 y Send adelanta 27.000', async () => {
+    const r = await red();
+    await e.fijarRed(r.a, r.m, fuente, {
+      agente: 0n,
+      comisionAgencia: 700n,
+      comisionMaster: 2_300n,
+      master: 40_000n,
+    });
+    // El pago del envío deja 100.000 en el agente: se quedan 30.000
+    const op = await envioPagadoEn(r.a);
+    await e.retirarDeAgencia(r.a, 70_000n);
+    // Lo retirado va al master: se aparta para un reembolso, que la incidencia no toca
+    const opSobra = await e.operacion('reembolso_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: opSobra,
+          masterId: r.m,
+          origen: 'saldo',
+          importe: x(70_000n),
+        }),
+      ),
+    );
+    const incidencia = crypto.randomUUID();
+    const abierta = await abrir(op, incidencia, r.a, 100_000n);
+    expect(abierta.resultado).toMatchObject({ total: 73_000n, falta: 27_000n });
+    expect(abierta.cambios).toEqual({
+      [`agente:${r.na}`]: -30_000n,
+      [`comision_agencia:${r.na}`]: -700n,
+      [`comision_master:${r.nm}`]: -2_300n,
+      [`master:${r.nm}`]: -40_000n,
+      [`incidencias_reservadas:${r.na}`]: 73_000n,
+    });
+    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'quien_reclama');
+    expect(exigir(resuelta.resultado)).toMatchObject({ completado: null, poneSend: 27_000n });
+    expect(resuelta.cambios).toEqual({
+      [`incidencias_reservadas:${r.na}`]: -73_000n,
+      ingresos_send: -27_000n,
+      devoluciones_pendientes: 100_000n,
+    });
+  });
+
+  it('incidencia de cobro: la agencia que pagó tiene 60.000 y su red 700; Send pone 39.300', async () => {
+    const r = await red();
+    await e.fijarRed(r.a, r.m, fuente, {
+      agente: 0n,
+      comisionAgencia: 700n,
+      comisionMaster: 0n,
+      master: 0n,
+    });
+    const op = await envioPagadoEn(r.a);
+    await e.retirarDeAgencia(r.a, 40_000n);
+    const opSobra = await e.operacion('reembolso_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: opSobra,
+          masterId: r.m,
+          origen: 'saldo',
+          importe: x(40_000n),
+        }),
+      ),
+    );
+    const incidencia = crypto.randomUUID();
+    const abierta = await abrir(op, incidencia, r.a, 100_000n);
+    expect(abierta.cambios).toEqual({
+      [`agente:${r.na}`]: -60_000n,
+      [`comision_agencia:${r.na}`]: -700n,
+      [`incidencias_reservadas:${r.na}`]: 60_700n,
+    });
+    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'quien_reclama');
+    expect(resuelta.cambios).toEqual({
+      [`incidencias_reservadas:${r.na}`]: -60_700n,
+      ingresos_send: -39_300n,
+      devoluciones_pendientes: 100_000n,
+    });
+  });
+
+  it('con el master de baja no se aparta nada y paga Send', async () => {
+    const r = await red(102_000n);
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    exigir(
+      await e.tx((tx) =>
+        libro.anularEnvioAgencia(tx, {
+          operacionId: op,
+          agenciaOrigenId: r.a,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+          iva: x(300n),
+          quien: 'agente',
+        }),
+      ),
+    );
+    // Liquidación: todo vuelve al banco antes de la baja
+    await e.recoger(r.a, 700n);
+    const opSaldo = await e.operacion('comision_a_saldo');
+    exigir(
+      await e.tx((tx) =>
+        libro.comisionASaldo(tx, { operacionId: opSaldo, masterId: r.m, importe: x(700n) }),
+      ),
+    );
+    await e.retirarDeAgencia(r.a, 100_000n);
+    const opReembolso = await e.operacion('reembolso_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: opReembolso,
+          masterId: r.m,
+          origen: 'saldo',
+          importe: x(100_700n),
+        }),
+      ),
+    );
+    exigir(await e.tx((tx) => libro.reembolsoAprobacion(tx, opReembolso)));
+    await e.estadoDelMaster(r.m, 'en_liquidacion', 'desactivada');
+
+    const incidencia = crypto.randomUUID();
+    const abierta = await abrir(op, incidencia, r.a, 100_000n);
+    expect(abierta.resultado).toMatchObject({ asientoId: null, total: 0n, falta: 100_000n });
+    expect(abierta.cambios).toEqual({});
+    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'quien_reclama');
+    expect(resuelta.cambios).toEqual({
+      ingresos_send: -100_000n,
+      devoluciones_pendientes: 100_000n,
+    });
+  });
+
+  it('la de una entrega usa el importe de la devolución: A, A + C o C', async () => {
+    for (const importe of [100_000n, 102_000n, 2_000n]) {
+      const r = await red(importe);
+      const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+      const incidencia = crypto.randomUUID();
+      const abierta = await abrir(op, incidencia, r.a, importe);
+      expect(abierta.cambios).toEqual({
+        [`agente:${r.na}`]: -importe,
+        [`incidencias_reservadas:${r.na}`]: importe,
+      });
+      const resuelta = await resolver(op, incidencia, r.a, importe, 'quien_reclama');
+      expect(resuelta.cambios).toEqual({
+        [`incidencias_reservadas:${r.na}`]: -importe,
+        devoluciones_pendientes: importe,
+      });
+    }
+  });
+
+  it.each([
+    ['de una cuenta', { agente: 5_000n, comisionAgencia: 0n, comisionMaster: 0n, master: 0n }],
+    ['de varias', { agente: 3_000n, comisionAgencia: 400n, comisionMaster: 600n, master: 1_000n }],
+    ['de ninguna', { agente: 0n, comisionAgencia: 0n, comisionMaster: 0n, master: 0n }],
+  ])('a favor de la agencia, tomando %s: cada cuenta recupera lo suyo', async (_caso, saldos) => {
+    const r = await red();
+    await e.fijarRed(r.a, r.m, fuente, saldos);
+    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const antes = await e.saldos();
+    const incidencia = crypto.randomUUID();
+    await abrir(op, incidencia, r.a, 100_000n);
+    const resuelta = await resolver(op, incidencia, r.a, 100_000n, 'agencia');
+    expect(exigir(resuelta.resultado).poneSend).toBe(0n);
+    expect(await e.saldos()).toEqual(antes);
+  });
+
+  it('a favor de quien reclama completa lo apartado una vez, con lo que entró después', async () => {
+    const r = await red(10_000n);
+    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const incidencia = crypto.randomUUID();
+    await abrir(op, incidencia, r.a, 50_000n);
+    await e.ingresoBancario(r.m, 15_000n);
+    const resuelta = await resolver(op, incidencia, r.a, 50_000n, 'quien_reclama');
+    const valor = exigir(resuelta.resultado);
+    expect(valor.completado).toMatchObject({ total: 15_000n });
+    expect(valor.poneSend).toBe(25_000n);
+    expect(resuelta.cambios).toEqual({
+      [`master:${r.nm}`]: -15_000n,
+      [`incidencias_reservadas:${r.na}`]: -10_000n,
+      ingresos_send: -25_000n,
+      devoluciones_pendientes: 50_000n,
+    });
+  });
+
+  it('dos incidencias del mismo envío: ningún índice lo impide, y repetir un paso sí falla', async () => {
+    const r = await red(300_000n);
+    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const [primera, segunda] = [crypto.randomUUID(), crypto.randomUUID()];
+    await abrir(op, primera, r.a, 100_000n);
+    await abrir(op, segunda, r.a, 102_000n);
+    await expect(abrir(op, primera, r.a, 100_000n)).rejects.toMatchObject({
+      cause: { code: '23505' },
+    });
+    exigir((await resolver(op, primera, r.a, 100_000n, 'quien_reclama')).resultado);
+    exigir((await resolver(op, segunda, r.a, 102_000n, 'agencia')).resultado);
+    for (const [id, importe] of [
+      [primera, 100_000n],
+      [segunda, 102_000n],
+    ] as const) {
+      for (const lado of ['quien_reclama', 'agencia'] as const) {
+        expect((await resolver(op, id, r.a, importe, lado)).resultado).toEqual({
+          ok: false,
+          motivo: 'estado_no_valido',
+        });
+      }
+    }
+  });
+
+  it('una incidencia reabierta aparta y resuelve otra vez, con sus propios asientos', async () => {
+    const r = await red(100_000n);
+    const op = await e.envio(fuente, 100_000n, 2_000n, 700n);
+    const primera = crypto.randomUUID();
+    await abrir(op, primera, r.a, 100_000n);
+    exigir((await resolver(op, primera, r.a, 100_000n, 'agencia')).resultado);
+    const reabierta = crypto.randomUUID();
+    const abierta = await abrir(op, reabierta, r.a, 100_000n);
+    expect(abierta.cambios[`incidencias_reservadas:${r.na}`]).toBe(100_000n);
+    const resuelta = await resolver(op, reabierta, r.a, 100_000n, 'quien_reclama');
+    expect(resuelta.cambios).toEqual({
+      [`incidencias_reservadas:${r.na}`]: -100_000n,
+      devoluciones_pendientes: 100_000n,
+    });
+  });
+});
+
+describe('dinero del master', () => {
+  it('recarga por ingreso, a un punto de venta, retirada, recogida y comisión a saldo', async () => {
+    const r = await red();
+    const op = await e.operacion('recarga_master');
+    const ingreso = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.recargaMasterBanco(tx, { operacionId: op, masterId: r.m, importe: x(300_000n) }),
+      ),
+    );
+    expect(ingreso.cambios).toEqual({ banco_respaldo: -300_000n, [`master:${r.nm}`]: 300_000n });
+    const recarga = await e.cambios(() => e.recargarAgencia(r.a, 200_000n));
+    expect(recarga.cambios).toEqual({
+      [`master:${r.nm}`]: -200_000n,
+      [`agente:${r.na}`]: 200_000n,
+    });
+    const retirada = await e.cambios(() => e.retirarDeAgencia(r.a, 50_000n));
+    expect(retirada.cambios).toEqual({ [`agente:${r.na}`]: -50_000n, [`master:${r.nm}`]: 50_000n });
+
+    await e.envio(r.a, 100_000n, 2_000n, 700n);
+    const otro = await red();
+    const recogida = await e.cambios(() => e.recoger(r.a, 700n));
+    // F26: la comisión de una agencia solo va a su master, nunca a otro
+    expect(recogida.cambios).toEqual({
+      [`comision_agencia:${r.na}`]: -700n,
+      [`comision_master:${r.nm}`]: 700n,
+    });
+    expect(await e.saldo(`comision_master:${otro.nm}`)).toBe(0n);
+    const opSaldo = await e.operacion('comision_a_saldo');
+    const aSaldo = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.comisionASaldo(tx, { operacionId: opSaldo, masterId: r.m, importe: x(700n) }),
+      ),
+    );
+    expect(aSaldo.cambios).toEqual({
+      [`comision_master:${r.nm}`]: -700n,
+      [`master:${r.nm}`]: 700n,
+    });
+    // Recoger más de lo que hay no escribe nada
+    const opDeMas = await e.operacion('recogida_comision');
+    expect(
+      await e.tx((tx) =>
+        libro.recogidaComision(tx, { operacionId: opDeMas, agenciaId: r.a, importe: x(1n) }),
+      ),
+    ).toEqual({ ok: false, motivo: 'saldo_insuficiente' });
+  });
+
+  it('anular una recarga aceptada: su inverso, una sola vez, y sin saldo no cambia nada', async () => {
+    const r = await red();
+    const op = await e.operacion('recarga_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.recargaMasterBanco(tx, { operacionId: op, masterId: r.m, importe: x(80_000n) }),
+      ),
+    );
+    const anulada = await e.cambios(() => e.tx((tx) => libro.anularRecargaMaster(tx, op)));
+    exigir(anulada.resultado);
+    expect(anulada.cambios).toEqual({ banco_respaldo: 80_000n, [`master:${r.nm}`]: -80_000n });
+    expect(await e.tx((tx) => libro.anularRecargaMaster(tx, op))).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+
+    const gastada = await e.operacion('recarga_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.recargaMasterBanco(tx, { operacionId: gastada, masterId: r.m, importe: x(80_000n) }),
+      ),
+    );
+    await e.recargarAgencia(r.a, 50_000n);
+    const sinSaldo = await e.cambios(() => e.tx((tx) => libro.anularRecargaMaster(tx, gastada)));
+    expect(sinSaldo.resultado).toEqual({ ok: false, motivo: 'saldo_insuficiente' });
+    expect(sinSaldo.cambios).toEqual({});
+  });
+
+  it('F27: la tesorería sube con capital o ganancias y solo recarga al master de la empresa', async () => {
+    const empresa = await e.empresa();
+    const aportacion = await e.operacion('aportacion_capital');
+    const capital = await e.cambios(() =>
+      e.tx((tx) => libro.aportacionCapital(tx, { operacionId: aportacion, importe: x(500_000n) })),
+    );
+    expect(capital.cambios).toEqual({ banco_respaldo: -500_000n, tesoreria_central: 500_000n });
+    const op = await e.operacion('recarga_interna');
+    const recarga = await e.cambios(() =>
+      e.tx((tx) => libro.recargaTesoreria(tx, { operacionId: op, importe: x(200_000n) })),
+    );
+    expect(recarga.cambios).toEqual({ tesoreria_central: -200_000n, 'master:EMPRESA': 200_000n });
+    const anulada = await e.cambios(() => e.tx((tx) => libro.anularRecargaMaster(tx, op)));
+    expect(anulada.cambios).toEqual({ tesoreria_central: 200_000n, 'master:EMPRESA': -200_000n });
+    expect(empresa).toBeDefined();
+    // Sin saldo en la tesorería, no hay recarga
+    const deMas = await e.operacion('recarga_interna');
+    const saldo = await e.saldo('tesoreria_central');
+    expect(
+      await e.tx((tx) =>
+        libro.recargaTesoreria(tx, { operacionId: deMas, importe: x(saldo + 1n) }),
+      ),
+    ).toEqual({ ok: false, motivo: 'saldo_insuficiente' });
+  });
+
+  it('reinversión, solo hasta las ganancias', async () => {
+    const r = await red(102_000n);
+    const pago = await red();
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    exigir(
+      await e.tx((tx) =>
+        libro.pagoEnvioAgencia(tx, {
+          operacionId: op,
+          agenciaPagoId: pago.a,
+          importe: x(100_000n),
+          comision: x(2_000n),
+          parteEnvia: x(700n),
+          partePaga: x(700n),
+          iva: x(300n),
+        }),
+      ),
+    );
+    await subirGanancias(1_000n);
+    const ganancias = await e.saldo('ingresos_send');
+    const deMas = await e.operacion('reinversion');
+    expect(
+      await e.tx((tx) =>
+        libro.reinversion(tx, {
+          operacionId: deMas,
+          importe: x((ganancias > 0n ? ganancias : 0n) + 1n),
+        }),
+      ),
+    ).toEqual({ ok: false, motivo: 'saldo_insuficiente' });
+    if (ganancias > 0n) {
+      const opBien = await e.operacion('reinversion');
+      const { cambios } = await e.cambios(() =>
+        e.tx((tx) => libro.reinversion(tx, { operacionId: opBien, importe: x(ganancias) })),
+      );
+      expect(cambios).toEqual({ ingresos_send: -ganancias, tesoreria_central: ganancias });
+    }
+  });
+});
+
+describe('reembolsos, salidas y transferencias devueltas', () => {
+  async function reembolsoAprobado(
+    masterId: string,
+    origen: 'saldo' | 'comision',
+    importe: bigint,
+  ) {
+    const op = await e.operacion(origen === 'saldo' ? 'reembolso_master' : 'comision_efectivo');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, { operacionId: op, masterId, origen, importe: x(importe) }),
+      ),
+    );
+    const aprobado = await e.cambios(() => e.tx((tx) => libro.reembolsoAprobacion(tx, op)));
+    exigir(aprobado.resultado);
+    return { op, cambios: aprobado.cambios };
+  }
+
+  it('reembolso: petición, aprobación y transferencia devuelta al saldo, una sola vez', async () => {
+    const r = await red();
+    await e.ingresoBancario(r.m, 300_000n);
+    const op = await e.operacion('reembolso_master');
+    const pedido = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: op,
+          masterId: r.m,
+          origen: 'saldo',
+          importe: x(300_000n),
+        }),
+      ),
+    );
+    expect(pedido.cambios).toEqual({
+      [`master:${r.nm}`]: -300_000n,
+      [`reembolsos_reservados:${r.nm}`]: 300_000n,
+    });
+    const aprobado = await e.cambios(() => e.tx((tx) => libro.reembolsoAprobacion(tx, op)));
+    expect(aprobado.cambios).toEqual({
+      [`reembolsos_reservados:${r.nm}`]: -300_000n,
+      banco_respaldo: 300_000n,
+    });
+    expect(await e.tx((tx) => libro.reembolsoRechazo(tx, op))).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+    const devuelta = await e.cambios(() => e.tx((tx) => libro.transferenciaDevuelta(tx, op)));
+    expect(devuelta.cambios).toEqual({ banco_respaldo: -300_000n, [`master:${r.nm}`]: 300_000n });
+    expect(await e.tx((tx) => libro.transferenciaDevuelta(tx, op))).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+  });
+
+  it('reembolso rechazado: vuelve a su origen y ya no se aprueba', async () => {
+    const r = await red();
+    await e.fijarRed(r.a, r.m, fuente, {
+      agente: 0n,
+      comisionAgencia: 0n,
+      comisionMaster: 900n,
+      master: 0n,
+    });
+    const op = await e.operacion('comision_efectivo');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: op,
+          masterId: r.m,
+          origen: 'comision',
+          importe: x(900n),
+        }),
+      ),
+    );
+    const rechazo = await e.cambios(() => e.tx((tx) => libro.reembolsoRechazo(tx, op)));
+    expect(rechazo.cambios).toEqual({
+      [`comision_master:${r.nm}`]: 900n,
+      [`reembolsos_reservados:${r.nm}`]: -900n,
+    });
+    expect(await e.tx((tx) => libro.reembolsoAprobacion(tx, op))).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+  });
+
+  it('transferencia devuelta a la comisión del master, y a fondos_por_devolver con el master de baja', async () => {
+    const r = await red();
+    await e.fijarRed(r.a, r.m, fuente, {
+      agente: 0n,
+      comisionAgencia: 0n,
+      comisionMaster: 900n,
+      master: 0n,
+    });
+    const cobro = await reembolsoAprobado(r.m, 'comision', 900n);
+    const devuelta = await e.cambios(() => e.tx((tx) => libro.transferenciaDevuelta(tx, cobro.op)));
+    expect(devuelta.cambios).toEqual({ banco_respaldo: -900n, [`comision_master:${r.nm}`]: 900n });
+
+    const baja = await red();
+    await e.ingresoBancario(baja.m, 300_000n);
+    const reembolso = await reembolsoAprobado(baja.m, 'saldo', 300_000n);
+    await e.estadoDelMaster(baja.m, 'en_liquidacion', 'desactivada');
+    const aFondos = await e.cambios(() =>
+      e.tx((tx) => libro.transferenciaDevuelta(tx, reembolso.op)),
+    );
+    expect(aFondos.cambios).toEqual({
+      banco_respaldo: -300_000n,
+      [`fondos_por_devolver:${baja.nm}`]: 300_000n,
+    });
+
+    // De ahí solo sale hacia el banco, y si vuelve, vuelve a fondos_por_devolver
+    const salida = await e.operacion('devolucion_fondos');
+    const pedida = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.salidaCentralPeticion(tx, {
+          operacionId: salida,
+          origen: { cuenta: 'fondos_por_devolver', masterId: baja.m },
+          importe: x(300_000n),
+        }),
+      ),
+    );
+    expect(pedida.cambios).toEqual({
+      [`fondos_por_devolver:${baja.nm}`]: -300_000n,
+      salidas_reservadas: 300_000n,
+    });
+    const transferida = await e.cambios(() =>
+      e.tx((tx) => libro.salidaCentralTransferencia(tx, salida)),
+    );
+    expect(transferida.cambios).toEqual({
+      salidas_reservadas: -300_000n,
+      banco_respaldo: 300_000n,
+    });
+    const otraVez = await e.cambios(() => e.tx((tx) => libro.transferenciaDevuelta(tx, salida)));
+    expect(otraVez.cambios).toEqual({
+      banco_respaldo: -300_000n,
+      [`fondos_por_devolver:${baja.nm}`]: 300_000n,
+    });
+  });
+
+  it.each(['ingresos_send', 'iva_por_pagar', 'tesoreria_central'] as const)(
+    'salida de la central desde %s: petición, transferencia, devuelta, y rechazo de otra',
+    async (cuenta) => {
+      // Llena las tres cuentas
+      const r = await red(102_000n);
+      const pago = await red();
+      const op = await e.envio(r.a, 100_000n, 2_000n, 0n);
+      exigir(
+        await e.tx((tx) =>
+          libro.pagoEnvioAgencia(tx, {
+            operacionId: op,
+            agenciaPagoId: pago.a,
+            importe: x(100_000n),
+            comision: x(2_000n),
+            parteEnvia: x(0n),
+            partePaga: x(0n),
+            iva: x(1_000n),
+          }),
+        ),
+      );
+      const aportacion = await e.operacion('aportacion_capital');
+      exigir(
+        await e.tx((tx) =>
+          libro.aportacionCapital(tx, { operacionId: aportacion, importe: x(1_000n) }),
+        ),
+      );
+      await subirGanancias(1_000n);
+      const tipo = {
+        ingresos_send: 'retirada_ganancias',
+        iva_por_pagar: 'pago_iva',
+        tesoreria_central: 'devolucion_capital',
+      }[cuenta];
+      const pedir = async () => {
+        const salida = await e.operacion(tipo);
+        exigir(
+          await e.tx((tx) =>
+            libro.salidaCentralPeticion(tx, {
+              operacionId: salida,
+              origen: { cuenta },
+              importe: x(500n),
+            }),
+          ),
+        );
+        return salida;
+      };
+      const salida = await pedir();
+      exigir(await e.tx((tx) => libro.salidaCentralTransferencia(tx, salida)));
+      const devuelta = await e.cambios(() => e.tx((tx) => libro.transferenciaDevuelta(tx, salida)));
+      expect(devuelta.cambios).toEqual({ banco_respaldo: -500n, [cuenta]: 500n });
+
+      const rechazada = await pedir();
+      const rechazo = await e.cambios(() =>
+        e.tx((tx) => libro.salidaCentralRechazo(tx, rechazada)),
+      );
+      expect(rechazo.cambios).toEqual({ [cuenta]: 500n, salidas_reservadas: -500n });
+      expect(await e.tx((tx) => libro.salidaCentralTransferencia(tx, rechazada))).toEqual({
+        ok: false,
+        motivo: 'estado_no_valido',
+      });
+    },
+  );
+});
+
+describe('compensación de una reclamación', () => {
+  it('desde cada origen, parcial y total, y sin saldo no cambia nada', async () => {
+    const r = await red();
+    await e.fijarRed(r.a, r.m, fuente, {
+      agente: 4_000n,
+      comisionAgencia: 300n,
+      comisionMaster: 600n,
+      master: 5_000n,
+    });
+    const compensar = async (origen: libro.OrigenDeCompensacion, importe: bigint) => {
+      const op = await e.operacion('compensacion_reclamacion');
+      return e.cambios(() =>
+        e.tx((tx) =>
+          libro.compensacionReclamacion(tx, {
+            operacionId: op,
+            masterId: r.m,
+            origen,
+            importe: x(importe),
+          }),
+        ),
+      );
+    };
+    expect((await compensar({ cuenta: 'master' }, 2_000n)).cambios).toEqual({
+      [`master:${r.nm}`]: -2_000n,
+      ingresos_send: 2_000n,
+    });
+    expect((await compensar({ cuenta: 'master' }, 3_000n)).cambios).toEqual({
+      [`master:${r.nm}`]: -3_000n,
+      ingresos_send: 3_000n,
+    });
+    expect((await compensar({ cuenta: 'comision_master' }, 600n)).cambios).toEqual({
+      [`comision_master:${r.nm}`]: -600n,
+      ingresos_send: 600n,
+    });
+    expect((await compensar({ cuenta: 'agente', agenciaId: r.a }, 4_000n)).cambios).toEqual({
+      [`agente:${r.na}`]: -4_000n,
+      ingresos_send: 4_000n,
+    });
+    expect((await compensar({ cuenta: 'comision_agencia', agenciaId: r.a }, 100n)).cambios).toEqual(
+      {
+        [`comision_agencia:${r.na}`]: -100n,
+        ingresos_send: 100n,
+      },
+    );
+    const sinSaldo = await compensar({ cuenta: 'comision_agencia', agenciaId: r.a }, 201n);
+    expect(sinSaldo.resultado).toEqual({ ok: false, motivo: 'saldo_insuficiente' });
+    expect(sinSaldo.cambios).toEqual({});
+    expect((await compensar({ cuenta: 'fondos_por_devolver' }, 1n)).resultado).toEqual({
+      ok: false,
+      motivo: 'saldo_insuficiente',
+    });
+  });
+
+  it('nunca desde un punto de venta de otra red, ni contra la empresa', async () => {
+    const r = await red();
+    const otra = await red(10_000n);
+    const op = await e.operacion('compensacion_reclamacion');
+    await expect(
+      e.tx((tx) =>
+        libro.compensacionReclamacion(tx, {
+          operacionId: op,
+          masterId: r.m,
+          origen: { cuenta: 'agente', agenciaId: otra.a },
+          importe: x(1_000n),
+        }),
+      ),
+    ).rejects.toThrow(libro.ErrorDelLibro);
+    const empresa = await e.empresa();
+    await expect(
+      e.tx((tx) =>
+        libro.compensacionReclamacion(tx, {
+          operacionId: op,
+          masterId: empresa,
+          origen: { cuenta: 'master' },
+          importe: x(1n),
+        }),
+      ),
+    ).rejects.toThrow(libro.ErrorDelLibro);
+  });
+
+  it('compensa desde fondos_por_devolver de un master de baja', async () => {
+    const r = await red();
+    await e.ingresoBancario(r.m, 9_000n);
+    const op = await e.operacion('reembolso_master');
+    exigir(
+      await e.tx((tx) =>
+        libro.reembolsoPeticion(tx, {
+          operacionId: op,
+          masterId: r.m,
+          origen: 'saldo',
+          importe: x(9_000n),
+        }),
+      ),
+    );
+    exigir(await e.tx((tx) => libro.reembolsoAprobacion(tx, op)));
+    await e.estadoDelMaster(r.m, 'en_liquidacion', 'desactivada');
+    exigir(await e.tx((tx) => libro.transferenciaDevuelta(tx, op)));
+    const compensacion = await e.operacion('compensacion_reclamacion');
+    const { cambios } = await e.cambios(() =>
+      e.tx((tx) =>
+        libro.compensacionReclamacion(tx, {
+          operacionId: compensacion,
+          masterId: r.m,
+          origen: { cuenta: 'fondos_por_devolver' },
+          importe: x(9_000n),
+        }),
+      ),
+    );
+    expect(cambios).toEqual({ [`fondos_por_devolver:${r.nm}`]: -9_000n, ingresos_send: 9_000n });
+  });
+});

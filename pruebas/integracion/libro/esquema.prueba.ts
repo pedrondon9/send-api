@@ -1,7 +1,8 @@
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { baseMigrada, clienteDe, codigoDeFallo } from '../../apoyo/libro.js';
+import { randomUUID } from 'node:crypto';
+import { baseMigrada, clienteDe, codigoDeFallo, primera } from '../../apoyo/libro.js';
 
 const PROHIBIDO = '23001';
 const SIN_PERMISO = '42501';
@@ -43,9 +44,9 @@ afterAll(async () => {
 async function nuevoMaster(esEmpresa = false): Promise<string> {
   const { rows } = await app.query<{ id: string }>(
     'INSERT INTO master (nombre, es_empresa, limite_puntos) VALUES ($1, $2, 5) RETURNING id',
-    [`M ${String(Math.random())}`, esEmpresa],
+    [`M ${randomUUID()}`, esEmpresa],
   );
-  return rows[0]!.id;
+  return primera(rows).id;
 }
 
 async function nuevaAgencia(masterId: string): Promise<string> {
@@ -53,7 +54,7 @@ async function nuevaAgencia(masterId: string): Promise<string> {
     "INSERT INTO agencia (master_id, nombre) VALUES ($1, 'A') RETURNING id",
     [masterId],
   );
-  return rows[0]!.id;
+  return primera(rows).id;
 }
 
 async function cuenta(tipo: string, titular?: string): Promise<string> {
@@ -62,7 +63,7 @@ async function cuenta(tipo: string, titular?: string): Promise<string> {
        AND coalesce(master_id, agencia_id, cliente_id)::text IS NOT DISTINCT FROM $2`,
     [tipo, titular ?? null],
   );
-  return rows[0]!.id;
+  return primera(rows).id;
 }
 
 describe('claves foráneas pendientes', () => {
@@ -149,7 +150,7 @@ describe('master y agencia', () => {
       expect(await codigoDeFallo(estado(e))).toBe(PROHIBIDO);
     }
     const { rows } = await admin.query<{ id: string }>('SELECT id FROM master WHERE es_empresa');
-    const empresa = rows[0]!.id;
+    const empresa = primera(rows).id;
     for (const e of ['en_liquidacion', 'desactivada']) {
       expect(await codigoDeFallo(estado(e, empresa))).toBe(PROHIBIDO);
     }
@@ -221,7 +222,7 @@ describe('asientos y movimientos', () => {
       'INSERT INTO operacion (tipo) VALUES ($1) RETURNING id',
       [tipo],
     );
-    return rows[0]!.id;
+    return primera(rows).id;
   }
 
   async function asientoDirecto(
@@ -238,11 +239,11 @@ describe('asientos y movimientos', () => {
       for (const [c, importe] of movimientos) {
         await app.query(
           'INSERT INTO movimiento (asiento_id, cuenta_id, importe) VALUES ($1, $2, $3)',
-          [rows[0]!.id, c, importe.toString()],
+          [primera(rows).id, c, importe.toString()],
         );
       }
       await app.query('COMMIT');
-      return rows[0]!.id;
+      return primera(rows).id;
     } catch (error) {
       await app.query('ROLLBACK');
       throw error;
@@ -297,7 +298,7 @@ describe('asientos y movimientos', () => {
       "INSERT INTO asiento (operacion_id, tipo, clase) VALUES ($1, 'recarga_master_banco', 'apertura') RETURNING id",
       [op],
     );
-    const id = rows[0]!.id;
+    const id = primera(rows).id;
     await app.query(
       'INSERT INTO movimiento (asiento_id, cuenta_id, importe) VALUES ($1, $2, -900), ($1, $3, 900)',
       [id, banco, cm],
