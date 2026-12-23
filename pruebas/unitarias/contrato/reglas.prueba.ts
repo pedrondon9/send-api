@@ -140,7 +140,24 @@ describe('Reglas del contrato', () => {
     expect(encontrados).toEqual([]);
   });
 
-  it('ninguna entrada de dinero admite "0" (decisión 54)', () => {
+  describe('importes de entrada (decisión 54)', () => {
+    /** Palabras que dicen que un campo es una cantidad de XAF, y las que dicen que no lo es. */
+    const DINERO = new Set(
+      'importe importes saldo saldos comision comisiones iva ganancia ganancias capital efectivo deuda xaf contado hasta monto coste redondeo minimo maximo tope umbral total'.split(
+        ' ',
+      ),
+    );
+    const NO_DINERO = new Set('pb puntos porcentaje numero version id dias horas minutos segundos'.split(' '));
+    const esNombreDeDinero = (n: string) => {
+      const palabras = n
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .toLowerCase()
+        .split(/[^a-z]+/);
+      return palabras.some((p) => DINERO.has(p)) && !palabras.some((p) => NO_DINERO.has(p));
+    };
+    // Textos de cifras que no son importes, y enteros que son contadores o plazos
+    const CIFRAS_QUE_NO_SON_DINERO = new Set(['pin', 'pinActual', 'codigo']);
+    const ENTEROS_QUE_NO_SON_DINERO = new Set(['limite', 'dias', 'limitePuntos']);
     // Pueden ser 0: la comisión que vio la persona (una recarga al 0 %), el efectivo de la caja y
     // los valores de una tarifa, que valida validarTarifa
     const admitenCero = [
@@ -148,24 +165,71 @@ describe('Reglas del contrato', () => {
       /^POST \/agencia\/caja\/(abrir cuerpo\.efectivo|cerrar cuerpo\.contado)$/,
       /^(POST|PUT) \/admin\/tarifas(\/\{id\}|\/simular)? cuerpo\.comisiones→Comisiones\./,
     ];
-    const conCero: string[] = [];
-    let positivos = 0;
+
+    const esquemas = completo.components.schemas;
+    const nombreDeRef = (r: string) => r.split('/').pop() ?? '';
+    /** Los `$ref` de un campo, también dentro de un `anyOf` con null. */
+    const refsDe = (e: unknown): string[] => {
+      const x = e as { $ref?: string; anyOf?: unknown[] } | undefined;
+      if (x?.$ref) return [nombreDeRef(x.$ref)];
+      return (x?.anyOf ?? []).flatMap(refsDe);
+    };
+    /** Las formas de un campo, con los `$ref` resueltos y sin el null. */
+    interface Forma {
+      readonly type?: unknown;
+      readonly pattern?: string;
+      readonly format?: string;
+    }
+    const formasDe = (e: unknown): Forma[] => {
+      const x = e as { $ref?: string; anyOf?: unknown[] } | undefined;
+      if (x?.$ref) return [(esquemas[nombreDeRef(x.$ref)] ?? {}) as Forma];
+      if (x?.anyOf) return x.anyOf.flatMap(formasDe);
+      return x ? [x as Forma] : [];
+    };
+
+    /** Cada campo de cada entrada: cuerpo, consulta y ruta. */
+    const campos: { donde: string; nombre: string; esquema: unknown }[] = [];
     for (const o of todas) {
       for (const entrada of entradas(o.op)) {
-        const directas = [{ camino: entrada.nombre, esquema: entrada.esquema }];
-        const anidadas = propiedades(completo, entrada.esquema, entrada.nombre);
-        for (const p of [...directas, ...anidadas]) {
-          const ref = (p.esquema as { $ref?: string } | undefined)?.$ref;
-          if (ref?.endsWith('/XafPositivo')) positivos++;
-          if (ref?.endsWith('/Xaf')) {
-            const donde = `${nombre(o)} ${p.camino}`;
-            if (!admitenCero.some((re) => re.test(donde))) conCero.push(donde);
-          }
+        campos.push({ donde: `${nombre(o)} ${entrada.nombre}`, nombre: entrada.nombre, esquema: entrada.esquema });
+        for (const p of propiedades(completo, entrada.esquema, entrada.nombre)) {
+          campos.push({ donde: `${nombre(o)} ${p.camino}`, nombre: p.nombre, esquema: p.esquema });
         }
       }
     }
-    expect(conCero).toEqual([]);
-    expect(positivos).toBeGreaterThanOrEqual(20);
+    const esImporte = (e: unknown) => refsDe(e).some((r) => r === 'Xaf' || r === 'XafPositivo');
+
+    it('todo campo con nombre de dinero es un $ref a Xaf o XafPositivo', () => {
+      const mal = campos.filter(({ nombre: n, esquema }) => {
+        if (!esNombreDeDinero(n) || esImporte(esquema)) return false;
+        // Un objeto (las comisiones de una tarifa), un sí o no (efectivoCobrado) o una fecha
+        // (hasta) no son una cantidad
+        return formasDe(esquema).some(
+          (f) => f.type !== 'object' && f.type !== 'boolean' && f.type !== 'null' && f.format === undefined,
+        );
+      });
+      expect(mal.map((c) => c.donde)).toEqual([]);
+    });
+
+    it('ningún importe va en línea: un texto de cifras o un entero tiene que ser otra cosa', () => {
+      const mal = campos.filter(({ nombre: n, esquema }) => {
+        if (refsDe(esquema).length > 0) return false;
+        return formasDe(esquema).some((f) => {
+          if (f.type === 'integer' || f.type === 'number') return !ENTEROS_QUE_NO_SON_DINERO.has(n);
+          const cifras = f.type === 'string' && f.pattern !== undefined && ['1000', '100000'].some((t) => new RegExp(f.pattern ?? '').test(t));
+          return cifras && !CIFRAS_QUE_NO_SON_DINERO.has(n);
+        });
+      });
+      expect(mal.map((c) => c.donde)).toEqual([]);
+    });
+
+    it('ninguna entrada de dinero admite "0": Xaf solo donde está escrito', () => {
+      const conCero = campos
+        .filter((c) => refsDe(c.esquema).includes('Xaf'))
+        .map((c) => c.donde)
+        .filter((donde) => !admitenCero.some((re) => re.test(donde)));
+      expect(conCero).toEqual([]);
+    });
   });
 
   it('una devolución sin agencia operativa se asigna al master de la empresa (M34)', () => {
