@@ -535,6 +535,47 @@ describe('anulación y devolver comisión', () => {
     expect(await devolver()).toEqual({ ok: false, motivo: 'estado_no_valido' });
   });
 
+  it('devolver la comisión de un envío no anulado, pendiente o pagado, da estado_no_valido', async () => {
+    const r = await red(204_000n);
+    const cliente = await e.cliente('SINANULAR');
+    const recarga = await e.operacion('recarga_monedero');
+    exigir(
+      await e.tx((tx) =>
+        libro.recargaMonedero(tx, {
+          operacionId: recarga,
+          agenciaId: r.a,
+          clienteId: cliente,
+          importe: x(100_800n),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
+      ),
+    );
+    const enAgencia = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    const app = await e.operacion('envio_app');
+    exigir(
+      await e.tx((tx) =>
+        libro.envioApp(tx, {
+          operacionId: app,
+          clienteId: cliente,
+          importe: x(100_000n),
+          comision: x(800n),
+        }),
+      ),
+    );
+    const devolver = [
+      () => e.tx((tx) => libro.devolverComisionAgencia(tx, { operacionId: enAgencia })),
+      () => e.tx((tx) => libro.devolverComisionApp(tx, { operacionId: app })),
+    ];
+    const nada = { resultado: { ok: false, motivo: 'estado_no_valido' }, cambios: {} };
+    for (const d of devolver) expect(await e.cambios<unknown>(d)).toEqual(nada);
+    const pago = { agenciaPagoId: r.a, partePaga: x(400n), iva: x(120n) };
+    exigir(await e.tx((tx) => libro.pagoEnvioAgencia(tx, { ...pago, operacionId: enAgencia })));
+    exigir(await e.tx((tx) => libro.pagoEnvioApp(tx, { ...pago, operacionId: app })));
+    for (const d of devolver) expect(await e.cambios<unknown>(d)).toEqual(nada);
+  });
+
   it('anular un envío de la app, con y sin devolver la comisión', async () => {
     const cliente = await e.cliente('C4');
     const r = await red(300_000n);

@@ -545,6 +545,17 @@ export async function anularEnvioAgencia(
   return exito({ asientoId: anulacion.valor, devolucion: devolucion.valor });
 }
 
+/** El envío está anulado, su comisión no se ha devuelto y hay algo que devolver. */
+function puedeDevolverComision(asientos: readonly AsientoLeido[], comision: Xaf): boolean {
+  const anulado = unAsiento(asientos, [
+    'anulacion_envio_agente',
+    'anulacion_envio_central',
+    'anulacion_envio_app',
+  ]);
+  const devuelta = unAsiento(asientos, ['devolver_comision_agencia', 'devolver_comision_app']);
+  return anulado !== undefined && devuelta === undefined && comision > 0n;
+}
+
 interface CuentasDeLaDevolucion {
   readonly comisionAgencia: string;
   readonly comisionMaster: string;
@@ -610,7 +621,7 @@ export async function devolverComisionAgencia(
   const red = await redDeAgencia(tx, origen);
   await bloquearMaster(tx, red.masterId);
   const asientos = await asientosDe(tx, { operacionId: d.operacionId });
-  if (unAsiento(asientos, ['devolver_comision_agencia'])) return fallo('estado_no_valido');
+  if (!puedeDevolverComision(asientos, comision)) return fallo('estado_no_valido');
   const ids = await idsDeCuentas(tx, {
     unicas: ['ingresos_send', 'devoluciones_pendientes'],
     deAgencia: [[origen, 'comision_agencia']],
@@ -721,7 +732,7 @@ export async function devolverComisionApp(
   d: { readonly operacionId: string },
 ): Promise<ResultadoDelLibro<string>> {
   const { asientos, comision, pagador } = await leerApertura(tx, d.operacionId, 'envio_app');
-  if (unAsiento(asientos, ['devolver_comision_app'])) return fallo('estado_no_valido');
+  if (!puedeDevolverComision(asientos, comision)) return fallo('estado_no_valido');
   const ids = await idsDeCuentas(tx, { unicas: ['ingresos_send'] });
   return escribirDevolucionApp(tx, d.operacionId, pagador.cuentaId, ids, comision);
 }
