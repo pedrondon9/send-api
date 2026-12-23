@@ -21,10 +21,19 @@ let contenedor: StartedPostgreSqlContainer;
 let base: BaseDeDatos;
 let e: Escenario;
 
+// Cientos de operaciones hacen cola por 40 conexiones y por la misma fila. Con los plazos normales,
+// en una máquina cargada fallaría la espera y no el libro, que es lo que se prueba
+const CON_COLA = {
+  BD_POOL_MAXIMO: '40',
+  BD_ESPERA_CONEXION_MS: '25000',
+  BD_ESPERA_BLOQUEO_MS: '20000',
+  BD_ESPERA_CONSULTA_MS: '25000',
+};
+
 beforeAll(async () => {
   contenedor = await baseMigrada();
   // Pool grande: las 200 operaciones compiten de verdad por las mismas filas
-  base = baseDeDatosDe(contenedor, { BD_POOL_MAXIMO: '40' });
+  base = baseDeDatosDe(contenedor, CON_COLA);
   e = new Escenario(base);
 });
 
@@ -54,7 +63,7 @@ describe('concurrencia', () => {
         ).rows,
       ).n;
     const antes = await interbloqueos();
-    const propia = baseDeDatosDe(contenedor, { BD_POOL_MAXIMO: '40' }, 'prueba-200');
+    const propia = baseDeDatosDe(contenedor, CON_COLA, 'prueba-200');
     let resultados;
     try {
       resultados = await Promise.allSettled(
