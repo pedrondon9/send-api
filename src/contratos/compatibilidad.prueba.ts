@@ -273,6 +273,26 @@ describe('clasifica cada cambio como docs/10', () => {
     expect(compararContratos(antes, despues).filter((c) => c.nivel !== 'parche')).toEqual([]);
   });
 
+  it('un esquema en línea que pasa a un $ref igual no es un cambio, aunque admita null', () => {
+    const numero = { type: 'string', pattern: '^[A-Z0-9]{8,34}$' };
+    const antes = con((c) => {
+      cosa(c).properties['numero'] = { anyOf: [numero, { type: 'null' }] };
+      cuerpo(c).properties['numero'] = numero;
+    });
+    const despues = con((c) => {
+      ((c['components'] as Esquema)['schemas'] as Esquema)['Numero'] = numero;
+      const ref = { $ref: '#/components/schemas/Numero' };
+      cosa(c).properties['numero'] = { anyOf: [ref, { type: 'null' }] };
+      cuerpo(c).properties['numero'] = ref;
+    });
+    expect(compararContratos(antes, despues).filter((c) => c.nivel !== 'parche')).toEqual([]);
+    const otroPatron = structuredClone(despues);
+    (((otroPatron['components'] as Esquema)['schemas'] as Esquema)['Numero'] as Esquema)[
+      'pattern'
+    ] = '^[0-9]{8,34}$';
+    expect(nivelMasAlto(compararContratos(antes, otroPatron))).toBe('mayor');
+  });
+
   it('dice dónde está cada cambio', () => {
     const cambios = compararContratos(
       base(),

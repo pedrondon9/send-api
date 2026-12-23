@@ -160,6 +160,11 @@ class Comparador {
       if (eb.nulo) this.segunSentido(sentido, 'salida', donde, 'ahora puede ser null');
       else this.segunSentido(sentido, 'entrada', donde, 'ya no admite null');
     }
+    // Sin el null puede quedar un $ref ({ anyOf: [{ $ref }, { type: 'null' }] }): se sigue
+    if (typeof ea.esquema['$ref'] === 'string' || typeof eb.esquema['$ref'] === 'string') {
+      this.comparar(ea.esquema, eb.esquema, sentido, donde);
+      return;
+    }
     this.compararSinNulo(
       normalizar(this.antes, ea.esquema),
       normalizar(this.despues, eb.esquema),
