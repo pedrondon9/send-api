@@ -49,8 +49,7 @@
                     "registro",
                     "caduca",
                     "reenviarDesde"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -116,8 +115,7 @@
                   "required": [
                     "permiso",
                     "caduca"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -464,8 +462,7 @@
                   "required": [
                     "recuperacion",
                     "caduca"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -596,8 +593,7 @@
                   "required": [
                     "caduca",
                     "reenviarDesde"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -745,8 +741,7 @@
                   "required": [
                     "uri",
                     "codigosRecuperacion"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1279,8 +1274,7 @@
                   "required": [
                     "cambio",
                     "caduca"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1426,8 +1420,7 @@
                   "required": [
                     "caduca",
                     "reenviarDesde"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1585,8 +1578,7 @@
                     "contrato",
                     "api",
                     "minimoCliente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1855,8 +1847,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1986,8 +1977,7 @@
                     "required": [
                       "dia",
                       "enviado"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               }
@@ -2068,7 +2058,7 @@
                 "type": "object",
                 "properties": {
                   "destinatario": {
-                    "$ref": "#/components/schemas/Destinatario"
+                    "$ref": "#/components/schemas/DestinatarioEntrada"
                   },
                   "importe": {
                     "$ref": "#/components/schemas/XafPositivo"
@@ -2573,8 +2563,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2641,8 +2630,7 @@
                   },
                   "required": [
                     "nombre"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2712,8 +2700,7 @@
                     "comision",
                     "total",
                     "comisionAgente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2821,7 +2808,7 @@
                     "additionalProperties": false
                   },
                   "destinatario": {
-                    "$ref": "#/components/schemas/Destinatario"
+                    "$ref": "#/components/schemas/DestinatarioEntrada"
                   },
                   "importe": {
                     "$ref": "#/components/schemas/XafPositivo"
@@ -4200,8 +4187,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4256,8 +4242,7 @@
                   "required": [
                     "agencia",
                     "invitacion"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4858,8 +4843,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5278,8 +5262,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5384,8 +5367,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5862,8 +5844,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -6145,8 +6126,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -6519,8 +6499,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -6737,8 +6716,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -7156,8 +7134,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -7514,8 +7491,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -7760,8 +7736,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -8108,8 +8083,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -8389,8 +8363,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -8850,8 +8823,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -9193,8 +9165,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -9632,9 +9603,8 @@
                     "maxLength": 120
                   },
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Sin espacios ni guiones"
+                    "description": "Sin espacios ni guiones",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   },
                   "motivo": {
                     "type": "string",
@@ -9732,8 +9702,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -9821,9 +9790,8 @@
                 "type": "object",
                 "properties": {
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada"
+                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   }
                 },
                 "required": [
@@ -10001,8 +9969,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -10337,8 +10304,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -10676,8 +10642,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -10732,8 +10697,7 @@
                   "required": [
                     "master",
                     "invitacion"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -10993,8 +10957,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -11420,8 +11383,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -12443,8 +12405,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -12676,8 +12637,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -12779,8 +12739,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -13318,8 +13277,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -13621,8 +13579,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -13849,8 +13806,7 @@
                   "required": [
                     "recarga",
                     "peticion"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -13977,8 +13933,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -14226,8 +14181,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -15008,8 +14962,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -15432,8 +15385,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -15865,8 +15817,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -16395,8 +16346,7 @@
                   },
                   "required": [
                     "elementos"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -16488,9 +16438,8 @@
                     "maxLength": 120
                   },
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Sin espacios ni guiones"
+                    "description": "Sin espacios ni guiones",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   },
                   "motivo": {
                     "type": "string",
@@ -16587,8 +16536,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -16676,9 +16624,8 @@
                 "type": "object",
                 "properties": {
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada"
+                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   }
                 },
                 "required": [
@@ -16858,8 +16805,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -17363,8 +17309,7 @@
                   },
                   "required": [
                     "elementos"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -17449,9 +17394,8 @@
                     "maxLength": 120
                   },
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Sin espacios ni guiones"
+                    "description": "Sin espacios ni guiones",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   },
                   "motivo": {
                     "type": "string",
@@ -17547,8 +17491,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -17636,9 +17579,8 @@
                 "type": "object",
                 "properties": {
                   "numero": {
-                    "type": "string",
-                    "pattern": "^[A-Z0-9]{8,34}$",
-                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada"
+                    "description": "Completo, obtenido del titular y no de quien lo pidió. Si no coincide, VALIDACION con detalle.motivo numero_no_coincide y no cambia nada",
+                    "$ref": "#/components/schemas/NumeroDeCuenta"
                   }
                 },
                 "required": [
@@ -17816,8 +17758,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -18164,8 +18105,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -18240,7 +18180,7 @@
                 "type": "object",
                 "properties": {
                   "comisiones": {
-                    "$ref": "#/components/schemas/Comisiones"
+                    "$ref": "#/components/schemas/ComisionesEntrada"
                   }
                 },
                 "required": [
@@ -18322,7 +18262,7 @@
                 "type": "object",
                 "properties": {
                   "comisiones": {
-                    "$ref": "#/components/schemas/Comisiones"
+                    "$ref": "#/components/schemas/ComisionesEntrada"
                   }
                 },
                 "required": [
@@ -18387,7 +18327,7 @@
                 "type": "object",
                 "properties": {
                   "comisiones": {
-                    "$ref": "#/components/schemas/Comisiones"
+                    "$ref": "#/components/schemas/ComisionesEntrada"
                   },
                   "importe": {
                     "$ref": "#/components/schemas/XafPositivo"
@@ -18869,8 +18809,7 @@
                   "required": [
                     "parametros",
                     "cambio"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -19014,8 +18953,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -19247,8 +19185,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -19331,8 +19268,7 @@
                     "usuario",
                     "invitacion",
                     "nombramiento"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -19975,8 +19911,7 @@
                   "required": [
                     "restablecimiento",
                     "invitacion"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -20103,8 +20038,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -20177,8 +20111,7 @@
                   "required": [
                     "restablecimiento",
                     "invitacion"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -20371,8 +20304,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -20449,8 +20381,7 @@
                     "nombramiento",
                     "usuario",
                     "invitacion"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -20718,8 +20649,7 @@
                     "elementos",
                     "siguiente",
                     "totalAprobado"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "text/csv": {
@@ -20856,8 +20786,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "text/csv": {
@@ -20950,8 +20879,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -21105,8 +21033,7 @@
                     "verificado",
                     "pendiente",
                     "noEncontrado"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "text/csv": {
@@ -21242,8 +21169,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "text/csv": {
@@ -21366,8 +21292,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "text/csv": {
@@ -21492,8 +21417,7 @@
           "mensaje",
           "detalle",
           "peticion"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Entrada": {
         "type": "object",
@@ -21523,8 +21447,7 @@
         "required": [
           "estado",
           "metodo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Xaf": {
         "description": "Importe en XAF, entero, como texto",
@@ -21555,6 +21478,11 @@
         "examples": [
           "+240222123456"
         ]
+      },
+      "NumeroDeCuenta": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]{8,34}$",
+        "description": "Número de cuenta completo, sin espacios ni guiones"
       },
       "FechaHora": {
         "type": "string",
@@ -21635,8 +21563,7 @@
           "banco",
           "titular",
           "ultimos4"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Bloqueo": {
         "type": "object",
@@ -21677,8 +21604,7 @@
           "motivo",
           "desde",
           "hasta"
-        ],
-        "additionalProperties": false
+        ]
       },
       "TipoOperacion": {
         "type": "string",
@@ -21751,8 +21677,7 @@
           "id",
           "nombre",
           "tipo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Espera": {
         "type": "object",
@@ -21797,7 +21722,6 @@
           "topeEnvios",
           "disponible"
         ],
-        "additionalProperties": false,
         "description": "Salidas de dinero en espera tras recuperar la contraseña, desbloquear el PIN o cambiar el teléfono"
       },
       "Yo": {
@@ -21857,8 +21781,7 @@
                   "id",
                   "nombre",
                   "ciudad"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -21905,10 +21828,30 @@
           "pinCreado",
           "pinBloqueado",
           "espera"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Destinatario": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "telefono": {
+            "$ref": "#/components/schemas/Telefono"
+          },
+          "ciudad": {
+            "$ref": "#/components/schemas/Ciudad"
+          }
+        },
+        "required": [
+          "nombre",
+          "telefono",
+          "ciudad"
+        ]
+      },
+      "DestinatarioEntrada": {
         "type": "object",
         "properties": {
           "nombre": {
@@ -22004,8 +21947,7 @@
           "objeto",
           "creada",
           "resuelta"
-        ],
-        "additionalProperties": false
+        ]
       },
       "AgenciaAdmin": {
         "type": "object",
@@ -22127,8 +22069,7 @@
           "segundoFactorActivo",
           "invitacionCaducaEn",
           "bloqueo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CuentaDestino": {
         "type": "object",
@@ -22151,8 +22092,7 @@
           "numero": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^[A-Z0-9]{8,34}$"
+                "$ref": "#/components/schemas/NumeroDeCuenta"
               },
               {
                 "type": "null"
@@ -22166,8 +22106,7 @@
           "titular",
           "ultimos4",
           "numero"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ReembolsoAdmin": {
         "type": "object",
@@ -22363,8 +22302,7 @@
           "conciliacion",
           "motivoRechazo",
           "tomableDesde"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Invitacion": {
         "type": "object",
@@ -22393,8 +22331,7 @@
           "enlaceVisible",
           "enlace",
           "caduca"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CambioTelefono": {
         "type": "object",
@@ -22523,8 +22460,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "TipoOperacionCliente": {
         "type": "string",
@@ -22556,8 +22492,7 @@
             "required": [
               "id",
               "nombre"
-            ],
-            "additionalProperties": false
+            ]
           },
           "importe": {
             "$ref": "#/components/schemas/Xaf"
@@ -22615,8 +22550,7 @@
           "aceptada",
           "motivoAnulacion",
           "anuladaEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Recogida": {
         "type": "object",
@@ -22645,16 +22579,14 @@
                 "id",
                 "nombre",
                 "importe"
-              ],
-              "additionalProperties": false
+              ]
             }
           }
         },
         "required": [
           "total",
           "agencias"
-        ],
-        "additionalProperties": false
+        ]
       },
       "JustificanteCentral": {
         "type": "object",
@@ -22718,8 +22650,7 @@
           "subidoPor",
           "motivo",
           "repetidoEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "OperacionBancaria": {
         "type": "object",
@@ -22853,8 +22784,7 @@
                   "fechaValor",
                   "importeVisto",
                   "nota"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -22876,8 +22806,7 @@
           "puedeVerificar",
           "justificantes",
           "verificacion"
-        ],
-        "additionalProperties": false
+        ]
       },
       "RecargaMaster": {
         "type": "object",
@@ -23015,8 +22944,7 @@
           "aceptada",
           "cerradaPor",
           "motivoCierre"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ReclamacionMaster": {
         "type": "object",
@@ -23042,8 +22970,7 @@
             "required": [
               "id",
               "nombre"
-            ],
-            "additionalProperties": false
+            ]
           },
           "incidencia": {
             "$ref": "#/components/schemas/Id"
@@ -23102,8 +23029,7 @@
           "pendiente",
           "perdida",
           "cerradaEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PuntosBasicos": {
         "type": "integer",
@@ -23112,6 +23038,25 @@
         "description": "3000 = 30 %"
       },
       "Tramo": {
+        "type": "object",
+        "properties": {
+          "hasta": {
+            "$ref": "#/components/schemas/Xaf"
+          },
+          "agencia": {
+            "$ref": "#/components/schemas/Xaf"
+          },
+          "app": {
+            "$ref": "#/components/schemas/Xaf"
+          }
+        },
+        "required": [
+          "hasta",
+          "agencia",
+          "app"
+        ]
+      },
+      "TramoEntrada": {
         "type": "object",
         "properties": {
           "hasta": {
@@ -23143,6 +23088,116 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Tramo"
+            }
+          },
+          "ivaPb": {
+            "description": "IVA, incluido en la comisión",
+            "$ref": "#/components/schemas/PuntosBasicos"
+          },
+          "pagoDeEnvioAppPb": {
+            "description": "Parte de quien paga un envío de la app, si su master es capital_propio. Si es interno, 0",
+            "$ref": "#/components/schemas/PuntosBasicos"
+          },
+          "agentes": {
+            "type": "object",
+            "properties": {
+              "capital_propio": {
+                "type": "object",
+                "properties": {
+                  "enviaPb": {
+                    "$ref": "#/components/schemas/PuntosBasicos"
+                  },
+                  "pagaPb": {
+                    "$ref": "#/components/schemas/PuntosBasicos"
+                  }
+                },
+                "required": [
+                  "enviaPb",
+                  "pagaPb"
+                ]
+              }
+            },
+            "required": [
+              "capital_propio"
+            ],
+            "description": "Parte de un master capital_propio. La del tipo interno es siempre 0 % y no se configura"
+          },
+          "monedero": {
+            "type": "object",
+            "properties": {
+              "recarga": {
+                "type": "object",
+                "properties": {
+                  "clientePb": {
+                    "$ref": "#/components/schemas/PuntosBasicos"
+                  },
+                  "agentePb": {
+                    "$ref": "#/components/schemas/PuntosBasicos"
+                  }
+                },
+                "required": [
+                  "clientePb",
+                  "agentePb"
+                ]
+              },
+              "retiro": {
+                "type": "object",
+                "properties": {
+                  "clientePb": {
+                    "$ref": "#/components/schemas/PuntosBasicos"
+                  },
+                  "agentePb": {
+                    "$ref": "#/components/schemas/PuntosBasicos"
+                  }
+                },
+                "required": [
+                  "clientePb",
+                  "agentePb"
+                ]
+              }
+            },
+            "required": [
+              "recarga",
+              "retiro"
+            ],
+            "description": "clientePb: parte del importe que se cobra como comisión. agentePb: parte de esa comisión, no del importe, para un master capital_propio. La parte del agente más el IVA no puede superar el 100 % de la comisión"
+          },
+          "appSobreAgenciaPb": {
+            "description": "Para sugerir en Administración la comisión de la app de cada tramo, como parte de la de agencia. No se aplica sola: cada tramo lleva la suya",
+            "$ref": "#/components/schemas/PuntosBasicos"
+          },
+          "appRedondeo": {
+            "description": "Múltiplo al que se redondea esa sugerencia. Mayor que 0",
+            "$ref": "#/components/schemas/Xaf"
+          },
+          "costeSmsPorEnvio": {
+            "$ref": "#/components/schemas/Xaf"
+          }
+        },
+        "required": [
+          "importeMinimo",
+          "tramos",
+          "ivaPb",
+          "pagoDeEnvioAppPb",
+          "agentes",
+          "monedero",
+          "appSobreAgenciaPb",
+          "appRedondeo",
+          "costeSmsPorEnvio"
+        ]
+      },
+      "ComisionesEntrada": {
+        "type": "object",
+        "properties": {
+          "importeMinimo": {
+            "description": "Importe mínimo de envío. El máximo en agencia es el hasta del último tramo",
+            "$ref": "#/components/schemas/Xaf"
+          },
+          "tramos": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TramoEntrada"
             }
           },
           "ivaPb": {
@@ -23342,8 +23397,7 @@
                 "campo",
                 "antes",
                 "despues"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "puedeConfirmar": {
@@ -23374,8 +23428,7 @@
           "cambios",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Reparto": {
         "type": "object",
@@ -23402,8 +23455,7 @@
           "partePaga",
           "iva",
           "send"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ErrorDeTarifa": {
         "type": "object",
@@ -23431,7 +23483,6 @@
           "campo",
           "motivo"
         ],
-        "additionalProperties": false,
         "description": "Una regla que la tarifa no cumple. También llega en detalle.errores de VALIDACION al crearla, editarla o proponerla"
       },
       "AvisoDeTarifa": {
@@ -23451,7 +23502,6 @@
           "campo",
           "motivo"
         ],
-        "additionalProperties": false,
         "description": "No impide aprobarla"
       },
       "Simulacion": {
@@ -23499,8 +23549,7 @@
           "avisos",
           "agencia",
           "app"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ProductoEstado": {
         "type": "object",
@@ -23519,8 +23568,7 @@
           "producto",
           "activo",
           "modificable"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Parametro": {
         "type": "object",
@@ -23544,8 +23592,7 @@
           "valor",
           "descripcion",
           "dosPersonas"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CambioParametros": {
         "type": "object",
@@ -23573,8 +23620,7 @@
                 "clave",
                 "anterior",
                 "nuevo"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "motivo": {
@@ -23675,8 +23721,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Tesoreria": {
         "type": "object",
@@ -23705,8 +23750,7 @@
           "ivaPorPagar",
           "salidasReservadas",
           "fondosPorDevolver"
-        ],
-        "additionalProperties": false
+        ]
       },
       "AnulacionRecarga": {
         "type": "object",
@@ -23836,8 +23880,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "UsoCuentaSend": {
         "type": "string",
@@ -23875,8 +23918,7 @@
           "numero": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^[A-Z0-9]{8,34}$"
+                "$ref": "#/components/schemas/NumeroDeCuenta"
               },
               {
                 "type": "null"
@@ -23901,8 +23943,7 @@
           "numero",
           "vigente",
           "registradaEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CambioCuentaDestino": {
         "type": "object",
@@ -24027,8 +24068,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "MovimientoCentral": {
         "type": "object",
@@ -24205,8 +24245,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "TransferenciaDevuelta": {
         "type": "object",
@@ -24368,8 +24407,7 @@
           "aFondosPorDevolver",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ReembolsoConciliacion": {
         "type": "object",
@@ -24542,8 +24580,7 @@
           "resueltoPor",
           "resueltoEn",
           "motivoRechazo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Informe": {
         "type": "object",
@@ -24591,8 +24628,7 @@
               "iva",
               "send",
               "porRepartir"
-            ],
-            "additionalProperties": false
+            ]
           },
           "ciudades": {
             "type": "array",
@@ -24614,8 +24650,7 @@
                 "ciudad",
                 "operaciones",
                 "importe"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "canales": {
@@ -24646,8 +24681,7 @@
                 "operaciones",
                 "importe",
                 "comision"
-              ],
-              "additionalProperties": false
+              ]
             }
           }
         },
@@ -24660,8 +24694,7 @@
           "reparto",
           "ciudades",
           "canales"
-        ],
-        "additionalProperties": false
+        ]
       },
       "RegistroAuditoria": {
         "type": "object",
@@ -24706,8 +24739,7 @@
           "accion",
           "objeto",
           "motivo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Aprobacion": {
         "type": "object",
@@ -24810,8 +24842,7 @@
           "resueltoEn",
           "motivo",
           "motivoRechazo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "EfectivoDevuelto": {
         "type": "object",
@@ -24860,8 +24891,7 @@
             "required": [
               "id",
               "nombre"
-            ],
-            "additionalProperties": false
+            ]
           },
           "agente": {
             "type": "string",
@@ -24905,8 +24935,7 @@
           "fecha",
           "avisoRemitente",
           "incidencia"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ResumenAdmin": {
         "type": "object",
@@ -24946,8 +24975,7 @@
           "agentesEnLinea",
           "agentesTotal",
           "alertasAbiertas"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PuntoActividad": {
         "type": "object",
@@ -24973,8 +25001,7 @@
           "envios",
           "cobros",
           "importe"
-        ],
-        "additionalProperties": false
+        ]
       },
       "OperacionAdmin": {
         "type": "object",
@@ -25088,8 +25115,7 @@
                   "motivo",
                   "desde",
                   "por"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -25112,8 +25138,7 @@
           "creada",
           "terminada",
           "retencion"
-        ],
-        "additionalProperties": false
+        ]
       },
       "OperacionAdminDetalle": {
         "type": "object",
@@ -25227,8 +25252,7 @@
                   "motivo",
                   "desde",
                   "por"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -25262,8 +25286,7 @@
                 "fecha",
                 "hecho",
                 "autor"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "asientos": {
@@ -25302,8 +25325,7 @@
                       "cuenta",
                       "titular",
                       "importe"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
@@ -25312,8 +25334,7 @@
                 "tipo",
                 "fecha",
                 "movimientos"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "puedeAnular": {
@@ -25347,8 +25368,7 @@
           "asientos",
           "puedeAnular",
           "comisionDevuelta"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ClienteAdmin": {
         "type": "object",
@@ -25385,8 +25405,7 @@
           "verificado",
           "bloqueado",
           "creado"
-        ],
-        "additionalProperties": false
+        ]
       },
       "DevolucionComision": {
         "type": "object",
@@ -25534,8 +25553,7 @@
           "agenciaDevolucion",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "EsperaAdmin": {
         "type": "object",
@@ -25670,8 +25688,7 @@
                   "confirmadoPor",
                   "rechazadoPor",
                   "motivoRechazo"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -25708,8 +25725,7 @@
           "levantamiento",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "DevolucionAdmin": {
         "type": "object",
@@ -25753,8 +25769,7 @@
             "required": [
               "id",
               "nombre"
-            ],
-            "additionalProperties": false
+            ]
           },
           "agenciaEntrega": {
             "type": "object",
@@ -25772,7 +25787,6 @@
               "id",
               "nombre"
             ],
-            "additionalProperties": false,
             "description": "La que debe entregar el efectivo y recibirá el importe en su saldo"
           },
           "agenciaOperativa": {
@@ -25826,8 +25840,7 @@
           "creada",
           "entregada",
           "beneficiario"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Incidencia": {
         "type": "object",
@@ -25898,7 +25911,6 @@
               "id",
               "nombre"
             ],
-            "additionalProperties": false,
             "description": "La reclamada: la que anuló, la que entregó o, en un cobro, la que pagó"
           },
           "importe": {
@@ -26003,7 +26015,6 @@
               "saldoMaster",
               "send"
             ],
-            "additionalProperties": false,
             "description": "De dónde sale el dinero, en este orden. Los tres primeros suman apartado"
           },
           "reclamacion": {
@@ -26047,8 +26058,7 @@
                 "required": [
                   "tipo",
                   "ultimos4"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -26108,8 +26118,7 @@
           "pagadaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "RolCentral": {
         "type": "string",
@@ -26196,8 +26205,7 @@
           "ultimoAcceso",
           "invitacionCaducaEn",
           "bloqueo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Restablecimiento": {
         "type": "object",
@@ -26313,8 +26321,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Nombramiento": {
         "type": "object",
@@ -26453,8 +26460,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CambioCuentaBancaria": {
         "type": "object",
@@ -26585,8 +26591,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Master": {
         "type": "object",
@@ -26705,8 +26710,7 @@
           "comisionRecogida",
           "reembolsosReservados",
           "cuentaBancaria"
-        ],
-        "additionalProperties": false
+        ]
       },
       "MasterEntrada": {
         "type": "object",
@@ -26853,8 +26857,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Liquidacion": {
         "type": "object",
@@ -26921,8 +26924,7 @@
           "puedeDarDeBaja",
           "reclamacionPendiente",
           "incidenciasSinCubrir"
-        ],
-        "additionalProperties": false
+        ]
       },
       "FondosPorDevolver": {
         "type": "object",
@@ -26969,8 +26971,7 @@
           "saldo",
           "cuentaNueva",
           "salida"
-        ],
-        "additionalProperties": false
+        ]
       },
       "SalidaFondos": {
         "type": "object",
@@ -27121,8 +27122,7 @@
           "caducaEn",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PeticionReclamacion": {
         "type": "object",
@@ -27248,8 +27248,7 @@
                 "required": [
                   "id",
                   "nombre"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -27290,8 +27289,7 @@
           "agencia",
           "puedeConfirmar",
           "motivoNoConfirmar"
-        ],
-        "additionalProperties": false
+        ]
       },
       "DocumentoEntrada": {
         "type": "object",
@@ -27359,8 +27357,7 @@
           "entradas",
           "salidas",
           "abiertaEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ResumenAgencia": {
         "type": "object",
@@ -27384,7 +27381,6 @@
               "nombre",
               "tipo"
             ],
-            "additionalProperties": false,
             "description": "El tipo del punto de venta se hereda de él"
           },
           "comisionPorRecoger": {
@@ -27421,8 +27417,7 @@
           "productos",
           "recargasPendientes",
           "devolucionesPendientes"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CierreCaja": {
         "type": "object",
@@ -27445,8 +27440,7 @@
           "contado",
           "diferencia",
           "cerradaEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "MovimientoAgencia": {
         "type": "object",
@@ -27512,8 +27506,7 @@
           "persona",
           "documentoFinal",
           "fecha"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Recibo": {
         "type": "object",
@@ -27623,8 +27616,7 @@
           "total",
           "codigo",
           "telefonoSoporte"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ResultadoAgente": {
         "type": "object",
@@ -27655,8 +27647,7 @@
           "saldo",
           "efectivo",
           "recibo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CobroEncontrado": {
         "type": "object",
@@ -27695,8 +27686,7 @@
           "destinatario",
           "importe",
           "comisionAgente"
-        ],
-        "additionalProperties": false
+        ]
       },
       "MonederoEncontrado": {
         "type": "object",
@@ -27745,8 +27735,7 @@
           "importe",
           "comision",
           "comisionAgente"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ConsultaAgente": {
         "type": "object",
@@ -27823,8 +27812,7 @@
           "anulableHasta",
           "devolucion",
           "alternativaDesde"
-        ],
-        "additionalProperties": false
+        ]
       },
       "RecargaAgente": {
         "type": "object",
@@ -27863,8 +27851,7 @@
           "estado",
           "creada",
           "aceptada"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Devolucion": {
         "type": "object",
@@ -27927,8 +27914,7 @@
           "alternativaDesde",
           "autorizada",
           "beneficiario"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CodigoRemitente": {
         "type": "object",
@@ -27948,8 +27934,7 @@
           "caduca",
           "reenviarDesde",
           "alternativaDesde"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Comprobante": {
         "type": "object",
@@ -27999,7 +27984,6 @@
           "importe",
           "telefonoSoporte"
         ],
-        "additionalProperties": false,
         "description": "Para imprimir y que lo firme quien recibe el dinero"
       },
       "PruebaAnulacion": {
@@ -28105,8 +28089,7 @@
         "required": [
           "resultado",
           "comprobante"
-        ],
-        "additionalProperties": false
+        ]
       },
       "EntregaAgente": {
         "type": "object",
@@ -28133,8 +28116,7 @@
           "caja",
           "saldo",
           "comprobante"
-        ],
-        "additionalProperties": false
+        ]
       },
       "AgenciaEntrada": {
         "type": "object",
@@ -28229,8 +28211,7 @@
           "estado",
           "enRevision",
           "creado"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Justificante": {
         "type": "object",
@@ -28260,8 +28241,7 @@
           "tipo",
           "tamano",
           "subidoEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "RecargaRecibida": {
         "type": "object",
@@ -28344,8 +28324,7 @@
           "aceptada",
           "motivoCierre",
           "justificantes"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ResumenMaster": {
         "type": "object",
@@ -28447,8 +28426,7 @@
           "reclamacionPendiente",
           "recargasDisponiblesHoy",
           "incidenciasSinCubrir"
-        ],
-        "additionalProperties": false
+        ]
       },
       "OperacionRed": {
         "type": "object",
@@ -28486,8 +28464,7 @@
                 "required": [
                   "id",
                   "nombre"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -28512,8 +28489,7 @@
                 "required": [
                   "id",
                   "nombre"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -28550,8 +28526,7 @@
           "comisionRed",
           "creada",
           "terminada"
-        ],
-        "additionalProperties": false
+        ]
       },
       "MovimientoRed": {
         "type": "object",
@@ -28595,8 +28570,7 @@
                 "required": [
                   "id",
                   "nombre"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -28631,8 +28605,7 @@
           "importe",
           "motivo",
           "fecha"
-        ],
-        "additionalProperties": false
+        ]
       },
       "InformeComisiones": {
         "type": "object",
@@ -28677,8 +28650,7 @@
                 "generada",
                 "recogida",
                 "porRecoger"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "generada": {
@@ -28698,8 +28670,7 @@
           "generada",
           "recogida",
           "porRecoger"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Monedero": {
         "type": "object",
@@ -28733,8 +28704,7 @@
           "saldoMaximo",
           "avisoSaldoBajo",
           "productos"
-        ],
-        "additionalProperties": false
+        ]
       },
       "OperacionCliente": {
         "type": "object",
@@ -28827,8 +28797,7 @@
           "caduca",
           "puedeAnular",
           "devolucion"
-        ],
-        "additionalProperties": false
+        ]
       },
       "OperacionClienteDetalle": {
         "type": "object",
@@ -28934,8 +28903,7 @@
           "puedeAnular",
           "devolucion",
           "codigo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Calculo": {
         "type": "object",
@@ -28962,8 +28930,7 @@
           "total",
           "comisionAgencia",
           "ahorro"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Agencia": {
         "type": "object",
@@ -28997,8 +28964,7 @@
           "direccion",
           "horario",
           "telefono"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Sesion": {
         "type": "object",
@@ -29025,8 +28991,7 @@
           "creada",
           "ultimaActividad",
           "actual"
-        ],
-        "additionalProperties": false
+        ]
       }
     }
   }

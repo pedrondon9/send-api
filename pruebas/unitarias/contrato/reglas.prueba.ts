@@ -122,6 +122,54 @@ describe('Reglas del contrato', () => {
     expect(encontrados.sort()).toEqual([...excepciones].sort());
   });
 
+  describe('entradas estrictas y salidas abiertas (docs/10)', () => {
+    const cerrados = (valor: unknown): boolean =>
+      JSON.stringify(valor).includes('"additionalProperties":false');
+    const esquemas = completo.components.schemas;
+    const conSusEsquemas = (raiz: unknown) => [
+      raiz,
+      ...[...JSON.stringify(raiz).matchAll(/#\/components\/schemas\/(\w+)/g)].map(
+        (m) => esquemas[m[1] ?? ''],
+      ),
+    ];
+
+    it('ninguna salida cierra sus campos: una versión menor puede añadir uno', () => {
+      const mal: string[] = [];
+      for (const o of todas) {
+        // La respuesta y los esquemas a los que llega, también la de error
+        const raiz = [o.op.responses, completo.components.responses];
+        const nombres = [...new Set(propiedades(completo, raiz).flatMap((p) => p.camino.split('→').slice(1).map((c) => c.split('.')[0] ?? '')))];
+        if (cerrados(o.op.responses)) mal.push(nombre(o));
+        for (const n of nombres) if (cerrados(esquemas[n])) mal.push(`${nombre(o)} ${n}`);
+      }
+      expect([...new Set(mal)]).toEqual([]);
+    });
+
+    it('todo cuerpo de entrada es estricto, también en sus esquemas con nombre', () => {
+      const abiertos: string[] = [];
+      for (const o of todas) {
+        const cuerpo = o.op.requestBody;
+        if (cuerpo === undefined) continue;
+        for (const p of propiedades(completo, cuerpo, 'cuerpo')) {
+          const e = p.esquema as { type?: unknown; properties?: unknown; additionalProperties?: unknown; $ref?: string };
+          const objeto = e.$ref ? esquemas[e.$ref.split('/').pop() ?? ''] : e;
+          if ((objeto as { properties?: unknown } | undefined)?.properties !== undefined && (objeto as { additionalProperties?: unknown }).additionalProperties !== false) {
+            abiertos.push(`${nombre(o)} ${p.camino}`);
+          }
+        }
+        if (!conSusEsquemas(cuerpo).some(cerrados)) abiertos.push(nombre(o));
+      }
+      expect(abiertos).toEqual([]);
+    });
+
+    it('un esquema que comparten entradas y salidas tiene su copia estricta …Entrada', () => {
+      for (const n of ['Destinatario', 'Comisiones', 'Tramo']) {
+        expect(cerrados(esquemas[n]), n).toBe(false);
+        expect(cerrados(esquemas[`${n}Entrada`]), `${n}Entrada`).toBe(true);
+      }
+    });
+  });
+
   describe('número de cuenta completo (docs/02 y docs/06)', () => {
     const esNumeroDeCuenta = (e: unknown): boolean => {
       const x = e as { $ref?: string; anyOf?: unknown[] } | undefined;
@@ -193,7 +241,7 @@ describe('Reglas del contrato', () => {
     const admitenCero = [
       /^POST \/(monedero\/envios|monedero\/retiros|agencia\/envios) cuerpo\.comisionVista$/,
       /^POST \/agencia\/caja\/(abrir cuerpo\.efectivo|cerrar cuerpo\.contado)$/,
-      /^(POST|PUT) \/admin\/tarifas(\/\{id\}|\/simular)? cuerpo\.comisiones→Comisiones\./,
+      /^(POST|PUT) \/admin\/tarifas(\/\{id\}|\/simular)? cuerpo\.comisiones→ComisionesEntrada\./,
     ];
 
     const esquemas = completo.components.schemas;

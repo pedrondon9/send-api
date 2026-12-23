@@ -257,6 +257,100 @@ function alcanzables(raiz: unknown, componentes: Record<string, EsquemaJson>): S
   return vistos;
 }
 
+/** Una copia de `valor` con `cambiar` aplicado a cada objeto, de las hojas a la raíz. */
+function transformar(valor: unknown, cambiar: (o: EsquemaJson) => EsquemaJson): unknown {
+  if (Array.isArray(valor)) return valor.map((v) => transformar(v, cambiar));
+  if (typeof valor !== 'object' || valor === null) return valor;
+  const copia: EsquemaJson = {};
+  for (const [clave, hijo] of Object.entries(valor)) copia[clave] = transformar(hijo, cambiar);
+  return cambiar(copia);
+}
+
+/** Sin `additionalProperties: false`: una salida puede traer campos nuevos en una versión menor. */
+function abrir(valor: unknown): unknown {
+  return transformar(valor, (o) => {
+    if (o['additionalProperties'] !== false) return o;
+    return Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'additionalProperties'));
+  });
+}
+
+function tieneCamposCerrados(valor: unknown): boolean {
+  return JSON.stringify(valor).includes('"additionalProperties":false');
+}
+
+const SUFIJO_DE_ENTRADA = 'Entrada';
+
+/**
+ * Las entradas son estrictas y las salidas abiertas (`docs/10`: un campo nuevo de respuesta es un
+ * cambio menor, y las apps deben tolerarlo). Un esquema con nombre que usan las dos y tiene campos
+ * cerrados se publica dos veces: abierto con su nombre, para las salidas, y estricto con el sufijo
+ * `Entrada`, para las entradas.
+ */
+function separarEntradasYSalidas(
+  paths: Record<string, Record<string, EsquemaJson>>,
+  componentes: Record<string, EsquemaJson>,
+): {
+  paths: Record<string, Record<string, EsquemaJson>>;
+  componentes: Record<string, EsquemaJson>;
+} {
+  const deEntrada = (op: EsquemaJson) => [op.requestBody, op.parameters];
+  const deSalida = (op: EsquemaJson) => [op.responses];
+  const operacionesDe = Object.values(paths).flatMap((m) => Object.values(m));
+  const enEntradas = alcanzables(
+    [operacionesDe.map(deEntrada), { $ref: `${PREFIJO_REF}Id` }],
+    componentes,
+  );
+  const enSalidas = alcanzables(
+    [operacionesDe.map(deSalida), { $ref: `${PREFIJO_REF}Error` }],
+    componentes,
+  );
+
+  // Los que se separan: compartidos y con campos cerrados, o que apuntan a uno que se separa
+  const separados = new Set<string>();
+  const directos = (n: string) => alcanzables(componentes[n], {});
+  for (let cambia = true; cambia;) {
+    cambia = false;
+    for (const nombre of Object.keys(componentes)) {
+      if (separados.has(nombre) || !enEntradas.has(nombre) || !enSalidas.has(nombre)) continue;
+      const apuntaASeparado = [...directos(nombre)].some((n) => separados.has(n));
+      if (tieneCamposCerrados(componentes[nombre]) || apuntaASeparado) {
+        if (componentes[`${nombre}${SUFIJO_DE_ENTRADA}`]) {
+          throw new Error(`${nombre}${SUFIJO_DE_ENTRADA} ya existe: no se puede separar ${nombre}`);
+        }
+        separados.add(nombre);
+        cambia = true;
+      }
+    }
+  }
+  const aEntrada = (valor: unknown) =>
+    transformar(valor, (o) => {
+      const ref = o.$ref;
+      if (typeof ref !== 'string' || !separados.has(ref.slice(PREFIJO_REF.length))) return o;
+      return { ...o, $ref: `${ref}${SUFIJO_DE_ENTRADA}` };
+    });
+
+  const nuevos: Record<string, EsquemaJson> = {};
+  for (const [nombre, esquema] of Object.entries(componentes)) {
+    const salida = enSalidas.has(nombre);
+    nuevos[nombre] = (salida ? abrir(esquema) : aEntrada(esquema)) as EsquemaJson;
+    if (separados.has(nombre)) {
+      nuevos[`${nombre}${SUFIJO_DE_ENTRADA}`] = aEntrada(esquema) as EsquemaJson;
+    }
+  }
+  const nuevasRutas: Record<string, Record<string, EsquemaJson>> = {};
+  for (const [ruta, metodos] of Object.entries(paths)) {
+    nuevasRutas[ruta] = {};
+    for (const [metodo, op] of Object.entries(metodos)) {
+      const nueva: EsquemaJson = { ...op };
+      if (op.requestBody !== undefined) nueva.requestBody = aEntrada(op.requestBody);
+      if (op.parameters !== undefined) nueva.parameters = aEntrada(op.parameters);
+      nueva.responses = abrir(op.responses);
+      nuevasRutas[ruta][metodo] = nueva;
+    }
+  }
+  return { paths: nuevasRutas, componentes: nuevos };
+}
+
 /** El documento OpenAPI de las rutas dadas, completo o para una aplicación. */
 export function construirContrato(
   rutas: readonly DefinicionDeRuta[],
@@ -265,22 +359,25 @@ export function construirContrato(
   const elegidas = opciones.app ? rutas.filter((r) => r.apps.includes(opciones.app as App)) : rutas;
   const conversion = convertir(elegidas.flatMap(esquemasDe));
 
-  const paths: Record<string, Record<string, EsquemaJson>> = {};
+  const todas: Record<string, Record<string, EsquemaJson>> = {};
   for (const ruta of elegidas) {
-    const entrada = (paths[ruta.ruta] ??= {});
+    const entrada = (todas[ruta.ruta] ??= {});
     if (entrada[ruta.metodo]) throw new Error(`Ruta repetida: ${ruta.metodo} ${ruta.ruta}`);
     entrada[ruta.metodo] = operacion(ruta, conversion, !opciones.app);
   }
+  const { paths, componentes } = separarEntradasYSalidas(todas, conversion.componentes);
 
   // Error e Id se usan siempre: en las respuestas de error y en Idempotency-Key
   const usados = alcanzables(
     [paths, { $ref: `${PREFIJO_REF}Error` }, { $ref: `${PREFIJO_REF}Id` }],
-    conversion.componentes,
+    componentes,
   );
   const schemas: Record<string, EsquemaJson> = {};
   for (const nombre of esquemasRegistrados().keys()) {
-    const esquema = conversion.componentes[nombre];
-    if (esquema && usados.has(nombre)) schemas[nombre] = esquema;
+    for (const n of [nombre, `${nombre}${SUFIJO_DE_ENTRADA}`]) {
+      const esquema = componentes[n];
+      if (esquema && usados.has(n)) schemas[n] = esquema;
+    }
   }
 
   return {

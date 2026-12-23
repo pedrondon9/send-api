@@ -21,7 +21,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 | 11 Ensayo, despliegue y piloto | Pendiente | | |
 
 ## Contrato
-Publicado `1.0.0` el 2026-12-22, con las decisiones 48 a 56, los asuntos menores de `docs/revision-inicial.md` y las peticiones de las apps. Copia guardada en `contrato/publicado/openapi.json` y etiqueta local `contrato-1.0.0`. Cambios para las apps en `contrato/CAMBIOS.md`. Todas las rutas responden 501 hasta que su fase las construya.
+Publicado `1.0.0` el 2026-12-22 y rehecho el 2026-12-23, tras la revisión y antes de que ninguna app lo copiara: respuestas sin `additionalProperties: false`, copias `…Entrada` estrictas de los esquemas compartidos y `NumeroDeCuenta`. Se publicó con las decisiones 48 a 56, los asuntos menores de `docs/revision-inicial.md` y las peticiones de las apps. Copia guardada en `contrato/publicado/openapi.json` y etiqueta local `contrato-1.0.0`. Cambios para las apps en `contrato/CAMBIOS.md`. Todas las rutas responden 501 hasta que su fase las construya.
 
 ## Deuda conocida
 - **Fase 04:** `BD_ESPERA_TRANSACCION_MS` más `BD_ESPERA_CONEXION_MS` no puede superar el plazo de 60 s para recuperar una clave de idempotencia abandonada: hoy cada una se valida por separado y juntas pueden pasarlo. La configuración debe rechazar la suma, y el plazo de la clave dejar de ser fijo.

@@ -221,8 +221,7 @@
                   "required": [
                     "recuperacion",
                     "caduca"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -344,8 +343,7 @@
                   "required": [
                     "caduca",
                     "reenviarDesde"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -813,8 +811,7 @@
                     "contrato",
                     "api",
                     "minimoCliente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1026,8 +1023,7 @@
                   "required": [
                     "elementos",
                     "siguiente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1091,8 +1087,7 @@
                   },
                   "required": [
                     "nombre"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1159,8 +1154,7 @@
                     "comision",
                     "total",
                     "comisionAgente"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2591,8 +2585,7 @@
           "mensaje",
           "detalle",
           "peticion"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Entrada": {
         "type": "object",
@@ -2622,8 +2615,7 @@
         "required": [
           "estado",
           "metodo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Xaf": {
         "description": "Importe en XAF, entero, como texto",
@@ -2760,8 +2752,7 @@
           "id",
           "nombre",
           "tipo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Espera": {
         "type": "object",
@@ -2806,7 +2797,6 @@
           "topeEnvios",
           "disponible"
         ],
-        "additionalProperties": false,
         "description": "Salidas de dinero en espera tras recuperar la contraseña, desbloquear el PIN o cambiar el teléfono"
       },
       "Yo": {
@@ -2866,8 +2856,7 @@
                   "id",
                   "nombre",
                   "ciudad"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "null"
@@ -2914,8 +2903,7 @@
           "pinCreado",
           "pinBloqueado",
           "espera"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Destinatario": {
         "type": "object",
@@ -3005,8 +2993,7 @@
           "entradas",
           "salidas",
           "abiertaEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ResumenAgencia": {
         "type": "object",
@@ -3030,7 +3017,6 @@
               "nombre",
               "tipo"
             ],
-            "additionalProperties": false,
             "description": "El tipo del punto de venta se hereda de él"
           },
           "comisionPorRecoger": {
@@ -3067,8 +3053,7 @@
           "productos",
           "recargasPendientes",
           "devolucionesPendientes"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CierreCaja": {
         "type": "object",
@@ -3091,8 +3076,7 @@
           "contado",
           "diferencia",
           "cerradaEn"
-        ],
-        "additionalProperties": false
+        ]
       },
       "MovimientoAgencia": {
         "type": "object",
@@ -3158,8 +3142,7 @@
           "persona",
           "documentoFinal",
           "fecha"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Recibo": {
         "type": "object",
@@ -3269,8 +3252,7 @@
           "total",
           "codigo",
           "telefonoSoporte"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ResultadoAgente": {
         "type": "object",
@@ -3301,8 +3283,7 @@
           "saldo",
           "efectivo",
           "recibo"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CobroEncontrado": {
         "type": "object",
@@ -3341,8 +3322,7 @@
           "destinatario",
           "importe",
           "comisionAgente"
-        ],
-        "additionalProperties": false
+        ]
       },
       "MonederoEncontrado": {
         "type": "object",
@@ -3391,8 +3371,7 @@
           "importe",
           "comision",
           "comisionAgente"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ConsultaAgente": {
         "type": "object",
@@ -3469,8 +3448,7 @@
           "anulableHasta",
           "devolucion",
           "alternativaDesde"
-        ],
-        "additionalProperties": false
+        ]
       },
       "RecargaAgente": {
         "type": "object",
@@ -3509,8 +3487,7 @@
           "estado",
           "creada",
           "aceptada"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Devolucion": {
         "type": "object",
@@ -3573,8 +3550,7 @@
           "alternativaDesde",
           "autorizada",
           "beneficiario"
-        ],
-        "additionalProperties": false
+        ]
       },
       "CodigoRemitente": {
         "type": "object",
@@ -3594,8 +3570,7 @@
           "caduca",
           "reenviarDesde",
           "alternativaDesde"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Comprobante": {
         "type": "object",
@@ -3645,7 +3620,6 @@
           "importe",
           "telefonoSoporte"
         ],
-        "additionalProperties": false,
         "description": "Para imprimir y que lo firme quien recibe el dinero"
       },
       "PruebaAnulacion": {
@@ -3751,8 +3725,7 @@
         "required": [
           "resultado",
           "comprobante"
-        ],
-        "additionalProperties": false
+        ]
       },
       "EntregaAgente": {
         "type": "object",
@@ -3779,8 +3752,7 @@
           "caja",
           "saldo",
           "comprobante"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Calculo": {
         "type": "object",
@@ -3807,8 +3779,7 @@
           "total",
           "comisionAgencia",
           "ahorro"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Sesion": {
         "type": "object",
@@ -3835,8 +3806,7 @@
           "creada",
           "ultimaActividad",
           "actual"
-        ],
-        "additionalProperties": false
+        ]
       }
     }
   }

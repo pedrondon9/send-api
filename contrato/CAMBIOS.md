@@ -1,7 +1,7 @@
 # Cambios del contrato
 
 ## 1.0.0
-Primera versión publicada, del 2026-12-22. Desde aquí rige `docs/10-contrato-y-repositorios.md`: dentro de la versión 1 nada se rompe, y una comprobación automática rechaza una ruptura sin subir la versión mayor. Las apps deben tolerar valores de enum y campos de respuesta desconocidos, porque llegan en versiones menores.
+Primera versión publicada, del 2026-12-22, y **rehecha el 2026-12-23**, antes de que ninguna app la copiara: si copiaste un archivo el 2026-12-22, vuelve a copiarlo. El bueno tiene el esquema `NumeroDeCuenta`. Desde aquí rige `docs/10-contrato-y-repositorios.md`: dentro de la versión 1 nada se rompe, y una comprobación automática rechaza una ruptura sin subir la versión mayor. Las apps deben tolerar valores de enum y campos de respuesta desconocidos, porque llegan en versiones menores. Por eso las respuestas no cierran sus campos (no llevan `additionalProperties: false`): no las valides en modo estricto. Las entradas sí son estrictas: un campo que el contrato no tiene responde `VALIDACION`.
 
 **Qué archivo copiar, sin editarlo**
 
@@ -29,6 +29,7 @@ Los tipos se generan con `openapi-typescript`; la API comprueba que compilan en 
 | Cliente | `OperacionClienteDetalle.codigo` es `null` en los envíos pendientes mientras `Yo.espera` no sea `null` | No mostrar el código entonces |
 | Agente | `POST /agencia/monedero/buscar` y `…/confirmar` pueden responder `CUENTA_BLOQUEADA` | Explicar que el cliente está bloqueado |
 | Agente | `POST /agencia/cobros/{ref}/pagar` y `POST /agencia/monedero/{ref}/confirmar` pueden responder `PRODUCTO_INACTIVO` | Tratarlo |
+| Todas | Los esquemas que comparten entradas y salidas se publican dos veces: abiertos con su nombre para las respuestas, y estrictos con el sufijo `Entrada` para las peticiones. Son `DestinatarioEntrada` (envíos de agencia y del monedero), `ComisionesEntrada` y `TramoEntrada` (tarifas) | Regenerar tipos y usar los `…Entrada` al construir una petición |
 | Administración | `Comisiones`: los porcentajes llevan el sufijo `Pb` (`ivaPb`, `pagoDeEnvioAppPb`, `enviaPb`, `pagaPb`, `clientePb`, `agentePb`) y se añaden `appSobreAgenciaPb` y `appRedondeo`, obligatorios | Regenerar tipos y cambiar el formulario de tarifa |
 | Administración | `POST /admin/tarifas/simular` devuelve `errores` y `avisos` como objetos con `campo` y `motivo`, no como texto | Mostrar el error junto a su campo |
 | Administración | `POST /admin/recargas/{id}/anular` responde `{ recarga, peticion }`. Verificada o aceptada, crea una petición que confirma otra persona en `admin/anulaciones-recarga` | Mostrar la petición pendiente. Ya no se rechaza por estar verificada |
@@ -39,7 +40,7 @@ Los tipos se generan con `openapi-typescript`; la API comprueba que compilan en 
 | Administración | Exigen `Idempotency-Key`: `PATCH` de agencias, masters, puntos, usuarios y productos; `PUT /admin/tarifas/{id}`; resolver una alerta; bloquear y desbloquear un cliente; y `comprobar` en los cambios de teléfono | Enviar la clave. Bloquear y desbloquear un cliente piden además sesión reforzada |
 | Administración | Resolver una alerta propia responde `SIN_PERMISO` con `detalle.motivo = "alerta_propia"` | Explicar que debe cerrarla otra persona |
 
-La comprobación automática encuentra 170 rupturas entre `borrador.9` y `1.0.0`. Esta tabla las agrupa.
+La comprobación automática encuentra 729 rupturas entre `borrador.9` y `1.0.0`; 558 son respuestas que dejan de cerrar sus campos. Esta tabla las agrupa.
 
 ### Qué añade
 
@@ -47,6 +48,7 @@ La comprobación automática encuentra 170 rupturas entre `borrador.9` y `1.0.0`
 |---|---|
 | Todas | Códigos `NO_IMPLEMENTADO` 501, `NO_DISPONIBLE` 503 y `CUERPO_DEMASIADO_GRANDE` 413. `x-errores` lleva siempre `NO_ENCONTRADO` en las rutas con `{id}` o `{ref}`, y `IDEMPOTENCIA_DISTINTA` y `OPERACION_EN_CURSO` en las que tienen `Idempotency-Key` |
 | Todas | El título del contrato es «Contrato de la API», sin el nombre comercial, que es provisional |
+| Administración | `NumeroDeCuenta`, el número de cuenta completo con su formato. En las respuestas solo aparece en `CuentaDestino` y `CuentaDestinoSend`; en las demás, los últimos 4 |
 | Cliente | Más errores declarados en retiros: `CUENTA_SIN_VERIFICAR`, `PRODUCTO_INACTIVO`, `LIMITE_SUPERADO` |
 | Administración | `puedeConfirmar` y `motivoNoConfirmar` en las 16 peticiones de dos personas (petición 24) |
 | Administración | Cuentas de destino de Send para la tesorería y el IVA, con confirmación de otra persona |
