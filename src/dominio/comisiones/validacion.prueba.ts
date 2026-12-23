@@ -23,7 +23,40 @@ it('la tarifa inicial es válida y sin avisos', () => {
   const resultado = validarTarifa(inicial);
   expect(resultado.ok).toBe(true);
   expect(resultado.ok && resultado.valor.avisos).toEqual([]);
-  expect(resultado.ok && resultado.valor.tarifa).toBe(inicial);
+  expect(resultado.ok && resultado.valor.tarifa).toEqual(inicial);
+});
+
+it('devuelve una copia congelada, sin referencias a la tarifa recibida', () => {
+  const recibida = structuredClone(inicial);
+  const resultado = validarTarifa(recibida);
+  if (!resultado.ok) throw new Error('debía ser válida');
+  const { tarifa } = resultado.valor;
+  expect(tarifa).not.toBe(recibida);
+  expect(tarifa.tramos).not.toBe(recibida.tramos);
+  for (const parte of [
+    tarifa,
+    tarifa.tramos,
+    tarifa.tramos[0],
+    tarifa.capitalPropio,
+    tarifa.monedero,
+    tarifa.monedero.recarga,
+    tarifa.monedero.retiro,
+  ]) {
+    expect(Object.isFrozen(parte)).toBe(true);
+  }
+  (recibida.tramos as unknown as unknown[])[0] = { hasta: 1n };
+  expect(tarifa.tramos[0]?.hasta).toBe(inicial.tramos[0]?.hasta);
+});
+
+it('rechaza un tramo cuyo importe más su comisión no cabe en el rango', () => {
+  const ultimo = { hasta: XAF_MAXIMO - 10n, comisionAgencia: 11n, comisionApp: 5n };
+  expect(errores(con({ tramos: [...inicial.tramos, ultimo] }))).toEqual([
+    { campo: `tramos[${String(inicial.tramos.length)}]`, motivo: 'suma_fuera_de_rango' },
+  ]);
+  const conApp = { hasta: XAF_MAXIMO - 10n, comisionAgencia: 5n, comisionApp: 11n };
+  expect(errores(con({ tramos: [...inicial.tramos, conApp] }))).toHaveLength(1);
+  const justo = { hasta: XAF_MAXIMO - 10n, comisionAgencia: 10n, comisionApp: 10n };
+  expect(errores(con({ tramos: [...inicial.tramos, justo] }))).toEqual([]);
 });
 
 it('toda tarifa que cumple las reglas es válida', async () => {

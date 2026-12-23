@@ -7,7 +7,7 @@
 | Ver operaciones e informes | Sí | Sí | Sí | Sí |
 | Anular operaciones, retener envíos de un cliente bloqueado, asignar y autorizar devoluciones de efectivo, y llevar incidencias | Sí | Sí | No | No |
 | Registrar, anular y rechazar recargas de masters, y tomar, confirmar, revisar, aprobar o rechazar reembolsos. Devolver fondos a un master de baja | Sí | No | Sí | No |
-| Reasignar un reembolso en proceso | Sí | No | No | No |
+| Reasignar un reembolso en proceso, o quién transfiere una salida confirmada de la central o de fondos por devolver | Sí | No | No | No |
 | Crear y editar masters: límite, bloqueo, teléfono y cuenta bancaria. Recoger su comisión. Compensar reclamaciones o declararlas incobrables. Liquidarlos y darlos de baja | Sí | Sí | No | No |
 | Puntos de venta: bloquear por encima del master, dar de baja y cambiar su teléfono de acceso | Sí | Sí | No | No |
 | Volver a activar a un punto de venta dado de baja | Sí | No | No | No |
@@ -48,6 +48,7 @@ Una persona lo pide y otra, con el permiso indicado, lo confirma. Hasta entonces
 | Dar la baja definitiva a un master | `masters.gestionar` | `masters.gestionar` |
 | Transferir un reembolso grande (quien pide es quien lo tomó) | `masters.recargar` | `masters.recargar` |
 | Recarga grande de la tesorería al master de la empresa | `masters.recargar` | `masters.recargar` |
+| Anular una recarga de master ya verificada o aceptada | `masters.recargar` | `masters.recargar` |
 | Reinvertir o retirar ganancias, y aportar o devolver capital | `ganancias.retirar` | `ganancias.retirar` |
 | Pagar el IVA | `iva.pagar` | `iva.pagar` |
 | Registrar o cambiar una cuenta de destino de Send | `ganancias.retirar`, o `iva.pagar` si es la del IVA | El mismo |
@@ -70,6 +71,8 @@ Si fallan la 2 o la 3, se responde `SIN_PERMISO` con `detalle.motivo = "relacion
 
 Las verificaciones bancarias usan las mismas reglas, pero van al informe de conciliación en vez de al de aprobaciones, y no crean una alerta por cada una.
 
+**Alertas propias.** Nadie cierra una alerta que habla de una acción suya: la cierra otra persona con `operaciones.ver` (M22).
+
 En la apertura pueden confirmar los superadmins creados con el comando del servidor. Las demás cuentas, al cumplir 30 días.
 
 Detalle y riesgo que queda en `docs/06-seguridad.md`.
@@ -89,7 +92,7 @@ La suma se calcula con la fila del master bloqueada.
 
 | De quién | Quién lo desbloquea |
 |---|---|
-| Punto de venta | Su master, o la central con segundo factor |
+| Punto de venta | Su master, con su propio PIN, o la central con segundo factor |
 | Master | La central, con segundo factor |
 | Cliente | Él mismo, con su contraseña y un código SMS |
 
@@ -238,7 +241,13 @@ solicitada ──> registrada ──> verificada ──> aceptada
 3. **Verificar:** otra persona comprueba el ingreso en el banco. Ver «Verificación bancaria».
 4. **Aceptar:** el master, con su PIN. **Solo entonces sube el saldo**, una sola vez.
 
-**Anular.** Mientras el master no la ha aceptado, quien tenga `masters.recargar`, con motivo y sesión reforzada, y solo desde la ruta de recargas. No mueve dinero. Si el master la acepta a la vez, gana la primera que bloquee la operación.
+**Anular.** Solo desde la ruta de recargas, con `masters.recargar`, motivo y sesión reforzada. Depende del momento (M33, Pedro, 2026-12-22):
+- **Solicitada o registrada, aún sin verificar:** la anula una persona. No mueve dinero.
+- **Verificada, sin aceptar:** dos personas. No mueve dinero, pero libera el número del ingreso.
+- **Ya aceptada:** dos personas, y se revierte su asiento: `master −A · banco_respaldo +A`. Si el master ya no tiene ese saldo, confirmar responde `SALDO_INSUFICIENTE`, no mueve nada y crea una alerta para que la central lo resuelva.
+- Una recarga de la tesorería no pasa por el banco: sin aceptar la anula una persona, y ya aceptada se revierte con dos, hacia `tesoreria_central`.
+
+Si el master la acepta a la vez que se anula, gana la primera que bloquee la operación.
 
 El número de ingreso es único. Ver «Número de operación bancaria». El historial se conserva.
 
@@ -350,7 +359,7 @@ Aprobar, rechazar, anular y reasignar a la vez: gana la primera que bloquee la o
 
 ### Anulación
 - Solo en estado `pendiente`.
-- **Al anular un envío, la comisión no se devuelve.** El cliente recupera solo el importe, en agencia y en la app. La app lo avisa antes de enviar y antes de anular.
+- **Al anular un envío, la comisión no se devuelve.** El cliente recupera solo el importe, en agencia y en la app. La app lo avisa antes de enviar y antes de anular, y anular desde la app exige el PIN del cliente.
   - La parte de quien envía ya está ganada desde que se crea el envío y no se toca, aunque el master la haya recogido o cobrado.
   - El IVA se mantiene.
   - La parte de quien iba a pagar, que nunca se ganó, queda para Send.

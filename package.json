@@ -21,7 +21,10 @@
     "prueba:integracion": "pnpm compilar && vitest run --project integracion",
     "base:local": "docker compose up -d --wait",
     "migrar": "pnpm compilar && node --env-file-if-exists=.env dist/migrar.js",
-    "migracion:nueva": "drizzle-kit generate"
+    "migracion:nueva": "drizzle-kit generate",
+    "contrato:exportar": "pnpm compilar && node dist/exportar-contrato.js",
+    "contrato:comprobar": "pnpm compilar && node dist/comprobar-contrato.js",
+    "contrato:publicar": "pnpm compilar && node dist/comprobar-contrato.js --publicar"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",
@@ -49,6 +52,7 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "fast-check": "^5.0.1",
+    "openapi-typescript": "7.13.0",
     "prettier": "^3.10.3",
     "testcontainers": "^12.2.3",
     "typescript": "6.0.3",

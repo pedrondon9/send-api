@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { registrar } from './registro.js';
 
 /** Código de error de la API y su estado HTTP. Tabla en docs/05-api.md. */
 /* eslint-disable propias/importes-sin-number -- son estados HTTP, aunque el código nombre un importe */
@@ -29,14 +30,14 @@ export const ESTADO_HTTP_DE_ERROR = {
   CUENTA_SIN_VERIFICAR: 403,
   TELEFONO_EN_USO: 409,
   TELEFONO_NO_VALIDO: 422,
-  CODIGO_SMS: 422,
+  CODIGO_INCORRECTO: 422,
   PRUEBA_NO_VALIDA: 422,
   SALIDA_EN_ESPERA: 409,
   DEMASIADOS_INTENTOS: 429,
   ERROR_INTERNO: 500,
-  // La fase 03 los añade al contrato publicado (decisión 60)
   CUERPO_DEMASIADO_GRANDE: 413,
   NO_DISPONIBLE: 503,
+  NO_IMPLEMENTADO: 501,
 } as const;
 /* eslint-enable propias/importes-sin-number */
 
@@ -45,6 +46,7 @@ export type CodigoError = keyof typeof ESTADO_HTTP_DE_ERROR;
 export const esquemaCodigoError = z.enum(
   Object.keys(ESTADO_HTTP_DE_ERROR) as [CodigoError, ...CodigoError[]],
 );
+registrar(esquemaCodigoError, 'CodigoError');
 
 export const esquemaError = z.strictObject({
   codigo: esquemaCodigoError,
@@ -52,5 +54,6 @@ export const esquemaError = z.strictObject({
   detalle: z.record(z.string(), z.unknown()),
   peticion: z.string(),
 });
+registrar(esquemaError, 'Error');
 
 export type RespuestaDeError = z.infer<typeof esquemaError>;

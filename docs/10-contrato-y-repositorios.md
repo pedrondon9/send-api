@@ -21,7 +21,7 @@ El proyecto son repositorios **independientes**. Este es la API.
    - **Parche:** textos y ejemplos.
    - **Menor:** rutas, campos opcionales o valores nuevos.
    - **Mayor:** todo lo demás. Exige mantener la anterior hasta que las tres apps hayan migrado.
-4. Una comprobación automática compara con la última versión publicada y rechaza una ruptura sin cambio de versión mayor.
+4. `pnpm contrato:comprobar`, también en la integración continua, compara con la última versión publicada, guardada en `contrato/publicado/openapi.json`, y rechaza una versión que no sube lo que exigen los cambios. En las entradas rompe lo que estrecha; en las salidas, lo que quita o ensancha. `pnpm contrato:publicar` hace la misma comprobación y, si pasa, guarda la versión actual como publicada.
 5. Cada versión lleva etiqueta de git, los archivos adjuntos y una entrada en `contrato/CAMBIOS.md` escrita para quien programa las apps.
 
 ## Entorno para las aplicaciones

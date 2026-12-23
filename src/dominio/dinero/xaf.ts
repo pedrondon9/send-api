@@ -26,8 +26,17 @@ export function xaf(valor: bigint): Resultado<Xaf, MotivoXafNoValido> {
   return exito(valor as Xaf);
 }
 
-/** Texto decimal con signo, como llega en JSON. */
+/** El más largo que cabe en el rango: «-9223372036854775808». */
+const LONGITUD_MAXIMA = 20;
+
+/**
+ * Texto decimal con signo, como llega en JSON. Un texto más largo que cualquier valor del rango se
+ * rechaza antes de convertirlo, sin depender del límite del cuerpo de la petición.
+ */
 export function xafDesdeTexto(texto: string): Resultado<Xaf, MotivoXafNoValido> {
+  if (texto.length > LONGITUD_MAXIMA) {
+    return fallo(ENTERO_DECIMAL.test(texto) ? 'fuera_de_rango' : 'no_es_entero');
+  }
   if (!ENTERO_DECIMAL.test(texto)) return fallo('no_es_entero');
   return xaf(BigInt(texto));
 }

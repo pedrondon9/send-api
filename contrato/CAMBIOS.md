@@ -1,5 +1,61 @@
 # Cambios del contrato
 
+## 1.0.0
+Primera versión publicada, del 2026-12-22, y **rehecha el 2026-12-23**, antes de que ninguna app la copiara: si copiaste un archivo el 2026-12-22, vuelve a copiarlo. El bueno tiene el esquema `NumeroDeCuenta`. Desde aquí rige `docs/10-contrato-y-repositorios.md`: dentro de la versión 1 nada se rompe, y una comprobación automática rechaza una ruptura sin subir la versión mayor. Las apps deben tolerar valores de enum y campos de respuesta desconocidos, porque llegan en versiones menores. Por eso las respuestas no cierran sus campos (no llevan `additionalProperties: false`): no las valides en modo estricto. Las entradas sí son estrictas: un campo que el contrato no tiene responde `VALIDACION`.
+
+**Qué archivo copiar, sin editarlo**
+
+| Aplicación | Archivo | Rutas |
+|---|---|---|
+| Cliente | `contrato/openapi.cliente.json` | Acceso, cuenta propia, datos públicos y monedero |
+| Punto de venta (agente) | `contrato/openapi.agente.json` | Acceso, cuenta propia, datos públicos y `/agencia` |
+| Administración, para la central y los masters | `contrato/openapi.admin.json` | Acceso, cuenta propia, `/admin` y `/master` |
+
+Los tipos se generan con `openapi-typescript`; la API comprueba que compilan en modo estricto. Los importes son texto (`Xaf: string`): nunca `number`.
+
+**Todas las rutas responden 501 `NO_IMPLEMENTADO`** con el formato de error común hasta que su fase las construya. Cómo probar mientras tanto, en `contrato/ENSAYO.md`.
+
+### Qué rompe respecto a borrador.9
+
+| Aplicación | Qué rompe | Qué hacer |
+|---|---|---|
+| Todas | `CODIGO_SMS` pasa a `CODIGO_INCORRECTO`, también para un código TOTP equivocado | Cambiar el código que se trata |
+| Todas | `POST /yo/contrasena` y `POST /yo/pin` exigen `Idempotency-Key` | Enviar la clave |
+| Todas | Ninguna entrada de dinero admite `"0"` (`XafPositivo`). Solo `comisionVista`, el efectivo de la caja y los valores de una tarifa | No enviar 0; validarlo antes es opcional, la API responde `VALIDACION` |
+| Cliente | Las rutas `/monedero` exigen el permiso `cliente` | Nada, si solo las llama un cliente |
+| Cliente | `POST /monedero/retiros` exige `comisionVista` | Enviar la comisión que vio el cliente. Si cambió, `ESTADO_NO_VALIDO` con la nueva en `detalle.comision` |
+| Cliente | `POST /monedero/operaciones/{ref}/anular` exige `pin` | Pedir el PIN. Errores nuevos: `PIN_INCORRECTO`, `PIN_BLOQUEADO` |
+| Cliente | `POST /yo/telefono/confirmar` y `POST /yo/pin/recuperar` exigen `Idempotency-Key` | Enviar la clave |
+| Cliente | `OperacionClienteDetalle.codigo` es `null` en los envíos pendientes mientras `Yo.espera` no sea `null` | No mostrar el código entonces |
+| Agente | `POST /agencia/monedero/buscar` y `…/confirmar` pueden responder `CUENTA_BLOQUEADA` | Explicar que el cliente está bloqueado |
+| Agente | `POST /agencia/cobros/{ref}/pagar` y `POST /agencia/monedero/{ref}/confirmar` pueden responder `PRODUCTO_INACTIVO` | Tratarlo |
+| Todas | Los esquemas que comparten entradas y salidas se publican dos veces: abiertos con su nombre para las respuestas, y estrictos con el sufijo `Entrada` para las peticiones. Son `DestinatarioEntrada` (envíos de agencia y del monedero), `ComisionesEntrada` y `TramoEntrada` (tarifas) | Regenerar tipos y usar los `…Entrada` al construir una petición |
+| Administración | `Comisiones`: los porcentajes llevan el sufijo `Pb` (`ivaPb`, `pagoDeEnvioAppPb`, `enviaPb`, `pagaPb`, `clientePb`, `agentePb`) y se añaden `appSobreAgenciaPb` y `appRedondeo`, obligatorios | Regenerar tipos y cambiar el formulario de tarifa |
+| Administración | `POST /admin/tarifas/simular` devuelve `errores` y `avisos` como objetos con `campo` y `motivo`, no como texto | Mostrar el error junto a su campo |
+| Administración | `POST /admin/recargas/{id}/anular` responde `{ recarga, peticion }`. Verificada o aceptada, crea una petición que confirma otra persona en `admin/anulaciones-recarga` | Mostrar la petición pendiente. Ya no se rechaza por estar verificada |
+| Administración | `POST /admin/iva/pagos` exige `cuentaDestino`, y `POST /admin/tesoreria/movimientos` también en una retirada de ganancias o una devolución de capital: una cuenta de destino registrada | Registrarlas antes en `…/cuentas-destino` y elegir una |
+| Administración | Confirmar un cambio de cuenta bancaria exige el `numero` completo | Pedirlo. Si no coincide, `VALIDACION` con `detalle.motivo = "numero_no_coincide"` |
+| Administración | `POST /admin/reembolsos/{id}/reasignar` exige `comprobadoEnBanco` | Pedir la confirmación expresa |
+| Administración | `POST /master/puntos/{id}/pin/desbloquear` exige el `pin` del master | Pedirlo |
+| Administración | Exigen `Idempotency-Key`: `PATCH` de agencias, masters, puntos, usuarios y productos; `PUT /admin/tarifas/{id}`; resolver una alerta; bloquear y desbloquear un cliente; y `comprobar` en los cambios de teléfono | Enviar la clave. Bloquear y desbloquear un cliente piden además sesión reforzada |
+| Administración | Resolver una alerta propia responde `SIN_PERMISO` con `detalle.motivo = "alerta_propia"` | Explicar que debe cerrarla otra persona |
+
+La comprobación automática encuentra 729 rupturas entre `borrador.9` y `1.0.0`; 558 son respuestas que dejan de cerrar sus campos. Esta tabla las agrupa.
+
+### Qué añade
+
+| Aplicación | Qué añade |
+|---|---|
+| Todas | Códigos `NO_IMPLEMENTADO` 501, `NO_DISPONIBLE` 503 y `CUERPO_DEMASIADO_GRANDE` 413. `x-errores` lleva siempre `NO_ENCONTRADO` en las rutas con `{id}` o `{ref}`, y `IDEMPOTENCIA_DISTINTA` y `OPERACION_EN_CURSO` en las que tienen `Idempotency-Key` |
+| Todas | El título del contrato es «Contrato de la API», sin el nombre comercial, que es provisional |
+| Administración | `NumeroDeCuenta`, el número de cuenta completo con su formato. En las respuestas solo aparece en `CuentaDestino` y `CuentaDestinoSend`; en las demás, los últimos 4 |
+| Cliente | Más errores declarados en retiros: `CUENTA_SIN_VERIFICAR`, `PRODUCTO_INACTIVO`, `LIMITE_SUPERADO` |
+| Administración | `puedeConfirmar` y `motivoNoConfirmar` en las 16 peticiones de dos personas (petición 24) |
+| Administración | Cuentas de destino de Send para la tesorería y el IVA, con confirmación de otra persona |
+| Administración | Retener un envío y quitar la retención; reabrir una incidencia; reasignar salidas de tesorería, pagos del IVA y salidas de fondos por devolver |
+| Administración | `ordenanteComprobado` al verificar un ingreso de master |
+| Administración | Enlaces de invitación y restablecimiento con la forma `https://<origen>/activar#t=<token>`: el origen de administración para la central y los masters, el del punto de venta para los agentes. El token va tras `#` |
+
 ## 1.0.0-borrador.9
 Sigue siendo un borrador. Ampliado el 2026-12-19, antes de compartirlo, con teléfonos no válidos, incidencias que cubre Send, reclamaciones y fondos por devolver: solo añade rutas, campos de respuesta y valores. Si copiaste el archivo antes, vuelve a copiarlo: hubo varios contenidos con este mismo número. **El bueno es el que tiene `topeEnvios` descrito como «enviar o recargar a monederos»**, en los tres archivos. **Los masters entran en la versión 1.** Si vienes de `borrador.1`, puedes saltarte los intermedios: la tabla siguiente lo incluye todo.
 

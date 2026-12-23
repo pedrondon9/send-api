@@ -12,7 +12,9 @@ export type MotivoErrorDeTarifa =
   | 'sin_tramos'
   | 'tramos_no_crecientes'
   | 'primer_tramo_bajo_minimo'
-  | 'porcentajes_superan_100';
+  | 'porcentajes_superan_100'
+  /** El importe más alto del tramo más su comisión no cabe en el rango de `Xaf`. */
+  | 'suma_fuera_de_rango';
 
 export interface ErrorDeTarifa {
   /** Ruta del campo, como `tramos[2].hasta` o `capitalPropio`. */
@@ -67,6 +69,15 @@ export function validarTarifa(
     cantidad(`tramos[${String(i)}].hasta`, tramo.hasta, 0n);
     cantidad(`tramos[${String(i)}].comisionAgencia`, tramo.comisionAgencia, 0n);
     cantidad(`tramos[${String(i)}].comisionApp`, tramo.comisionApp, 0n);
+    // calcularEnvio suma importe y comisión: los dos deben caber juntos en el rango
+    const comisionMayor =
+      tramo.comisionAgencia > tramo.comisionApp ? tramo.comisionAgencia : tramo.comisionApp;
+    const cantidadesValidas = [tramo.hasta, tramo.comisionAgencia, tramo.comisionApp].every(
+      (c) => c >= 0n && c <= XAF_MAXIMO,
+    );
+    if (cantidadesValidas && tramo.hasta + comisionMayor > XAF_MAXIMO) {
+      error(`tramos[${String(i)}]`, 'suma_fuera_de_rango');
+    }
     const anterior = t.tramos[i - 1];
     if (anterior !== undefined && tramo.hasta <= anterior.hasta) {
       error(`tramos[${String(i)}].hasta`, 'tramos_no_crecientes');
@@ -96,9 +107,30 @@ export function validarTarifa(
   sumaHasta100('porcentajePagoDeEnvioApp', [t.porcentajePagoDeEnvioApp, t.porcentajeIva]);
 
   if (errores.length > 0) return fallo(errores);
-  // Todas las cantidades y porcentajes están comprobados
-  const tarifa = sinValidar as unknown as Tarifa;
+  const tarifa = copiaCongelada(sinValidar);
   return exito({ tarifa, avisos: avisosDeSms(tarifa) });
+}
+
+/**
+ * Copia sin referencias a la tarifa recibida, para que nadie la cambie después de validarla.
+ * Todas las cantidades y porcentajes ya están comprobados.
+ */
+function copiaCongelada(t: TarifaSinValidar): Tarifa {
+  const copia: TarifaSinValidar = {
+    importeMinimo: t.importeMinimo,
+    tramos: Object.freeze(t.tramos.map((tramo) => Object.freeze({ ...tramo }))),
+    porcentajeAppSobreAgencia: t.porcentajeAppSobreAgencia,
+    redondeoApp: t.redondeoApp,
+    porcentajeIva: t.porcentajeIva,
+    porcentajePagoDeEnvioApp: t.porcentajePagoDeEnvioApp,
+    capitalPropio: Object.freeze({ ...t.capitalPropio }),
+    monedero: Object.freeze({
+      recarga: Object.freeze({ ...t.monedero.recarga }),
+      retiro: Object.freeze({ ...t.monedero.retiro }),
+    }),
+    costeSmsPorEnvio: t.costeSmsPorEnvio,
+  };
+  return Object.freeze(copia) as unknown as Tarifa;
 }
 
 /** Lo que queda para Send en el peor caso, con los masters `capital_propio`, frente al SMS. */

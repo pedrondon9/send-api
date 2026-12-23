@@ -1,5 +1,5 @@
 {
-  "descripcion": "Versión 1 de la tarifa. Importes en XAF; porcentajes en puntos básicos (3000 = 30 %).",
+  "descripcion": "Versión 1 de la tarifa, con la forma de Comisiones del contrato. Importes en XAF; los campos terminados en Pb son puntos básicos (3000 = 30 %).",
   "importeMinimo": "1000",
   "tramos": [
     {
@@ -88,25 +88,25 @@
       "app": "9000"
     }
   ],
-  "appPorcentajeSobreAgencia": 4000,
-  "appRedondeo": "50",
-  "iva": 1500,
-  "pagoDeEnvioApp": 5000,
+  "ivaPb": 1500,
+  "pagoDeEnvioAppPb": 5000,
   "agentes": {
     "capital_propio": {
-      "envia": 3500,
-      "paga": 3500
+      "enviaPb": 3500,
+      "pagaPb": 3500
     }
   },
   "monedero": {
     "recarga": {
-      "cliente": 0,
-      "agente": 0
+      "clientePb": 0,
+      "agentePb": 0
     },
     "retiro": {
-      "cliente": 0,
-      "agente": 0
+      "clientePb": 0,
+      "agentePb": 0
     }
   },
+  "appSobreAgenciaPb": 4000,
+  "appRedondeo": "50",
   "costeSmsPorEnvio": "0"
 }

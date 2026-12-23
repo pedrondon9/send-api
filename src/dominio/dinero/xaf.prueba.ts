@@ -37,8 +37,19 @@ describe('crear desde texto', () => {
     },
   );
 
-  it.each(['9223372036854775808', '-9223372036854775809'])('rechaza %s por rango', (texto) => {
-    expect(xafDesdeTexto(texto)).toEqual({ ok: false, motivo: 'fuera_de_rango' });
+  it.each(['9223372036854775808', '-9223372036854775809', '1'.repeat(21)])(
+    'rechaza %s por rango',
+    (texto) => {
+      expect(xafDesdeTexto(texto)).toEqual({ ok: false, motivo: 'fuera_de_rango' });
+    },
+  );
+
+  it('rechaza un texto enorme sin convertirlo', () => {
+    expect(xafDesdeTexto('9'.repeat(100_000))).toEqual({ ok: false, motivo: 'fuera_de_rango' });
+  });
+
+  it('rechaza un texto largo que no es un entero sin convertirlo', () => {
+    expect(xafDesdeTexto(`${'1'.repeat(30)}x`)).toEqual({ ok: false, motivo: 'no_es_entero' });
   });
 
   it('no negativo: acepta 0 y rechaza negativos', () => {

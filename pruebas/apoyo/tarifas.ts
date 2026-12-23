@@ -1,58 +1,29 @@
 import { readFileSync } from 'node:fs';
 import * as fc from 'fast-check';
+import { z } from 'zod';
+import { Comisiones } from '../../src/contratos/esquemas/admin-configuracion.js';
+import {
+  tarifaSinValidarDesdeComisiones,
+  type ComisionesLeidas,
+} from '../../src/contratos/tarifa.js';
 import type { Tarifa, TarifaSinValidar } from '../../src/dominio/comisiones/tarifa.js';
 import type { PuntosBasicos } from '../../src/dominio/dinero/porcentajes.js';
 import type { Xaf } from '../../src/dominio/dinero/xaf.js';
 import { validarTarifa } from '../../src/dominio/comisiones/validacion.js';
 
-interface TarifaEnJson {
-  importeMinimo: string;
-  tramos: { hasta: string; agencia: string; app: string }[];
-  appPorcentajeSobreAgencia: number;
-  appRedondeo: string;
-  // eslint-disable-next-line propias/importes-sin-number -- en el JSON de config, «iva» son puntos básicos
-  iva: number;
-  pagoDeEnvioApp: number;
-  agentes: { capital_propio: { envia: number; paga: number } };
-  monedero: Record<'recarga' | 'retiro', { cliente: number; agente: number }>;
-  costeSmsPorEnvio: string;
-}
-
-/** Convierte una tarifa con la forma de `config/comisiones-iniciales.json`. */
-export function tarifaDesdeJson(json: TarifaEnJson): TarifaSinValidar {
-  return {
-    importeMinimo: BigInt(json.importeMinimo),
-    tramos: json.tramos.map((t) => ({
-      hasta: BigInt(t.hasta),
-      comisionAgencia: BigInt(t.agencia),
-      comisionApp: BigInt(t.app),
-    })),
-    porcentajeAppSobreAgencia: json.appPorcentajeSobreAgencia,
-    redondeoApp: BigInt(json.appRedondeo),
-    porcentajeIva: json.iva,
-    porcentajePagoDeEnvioApp: json.pagoDeEnvioApp,
-    capitalPropio: {
-      porcentajeEnvia: json.agentes.capital_propio.envia,
-      porcentajePaga: json.agentes.capital_propio.paga,
-    },
-    monedero: {
-      recarga: {
-        porcentajeCliente: json.monedero.recarga.cliente,
-        porcentajeAgente: json.monedero.recarga.agente,
-      },
-      retiro: {
-        porcentajeCliente: json.monedero.retiro.cliente,
-        porcentajeAgente: json.monedero.retiro.agente,
-      },
-    },
-    costeSmsPorEnvio: BigInt(json.costeSmsPorEnvio),
-  };
+/** Lee `config/comisiones-iniciales.json` con el esquema del contrato, como llegaría a la API. */
+export function leerComisionesIniciales(): ComisionesLeidas {
+  const comisiones = JSON.parse(readFileSync('config/comisiones-iniciales.json', 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  // Solo documenta el archivo
+  delete comisiones['descripcion'];
+  return z.decode(Comisiones, comisiones as z.input<typeof Comisiones>);
 }
 
 export function leerTarifaInicialSinValidar(): TarifaSinValidar {
-  return tarifaDesdeJson(
-    JSON.parse(readFileSync('config/comisiones-iniciales.json', 'utf8')) as TarifaEnJson,
-  );
+  return tarifaSinValidarDesdeComisiones(leerComisionesIniciales());
 }
 
 /** Solo para pruebas de cálculo: da por buena una tarifa sin validarla. */

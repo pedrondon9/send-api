@@ -27,7 +27,7 @@ No añadas código de las aplicaciones aquí, ni supongas cómo son sus pantalla
 8. **Las llamadas externas (SMS) van por la bandeja de salida,** después de confirmar la transacción. Su fallo nunca revierte ni detiene una operación.
 9. **Las operaciones guardan la versión de tarifa** con la que nacieron. Un cambio posterior no las altera.
 10. **El contrato publicado no se rompe** dentro de la misma versión mayor.
-11. **Nunca** en registros, errores ni respuestas: contraseñas, PIN, códigos de cobro, códigos SMS, cookies, ni números de documento completos.
+11. **Nunca** en registros, errores ni respuestas: contraseñas, PIN, códigos de cobro, códigos SMS, cookies, ni números de documento completos. Única excepción: el código de cobro **sí** se devuelve en `Recibo.codigo`, al agente que lo imprime, y en `OperacionClienteDetalle.codigo`, al cliente que envió, salvo durante su espera (`docs/06-seguridad.md` y decisión 51). Nunca en registros ni errores.
 
 ## Forma de trabajar
 - Antes de programar, lee lo que la fase pide y **di qué contradicciones o huecos ves**. Si una afecta al dinero, a permisos o a datos, para y pregunta.

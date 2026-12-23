@@ -23,6 +23,8 @@ const PALABRAS_DE_DINERO = new Set([
 const PALABRAS_QUE_EXIMEN = new Set([
   'puntos',
   'basicos',
+  // Sufijo de los porcentajes del contrato: ivaPb, enviaPb...
+  'pb',
   'porcentaje',
   'cantidad',
   'numero',
