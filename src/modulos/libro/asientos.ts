@@ -16,8 +16,9 @@ import {
   type MovimientoLeido,
   type ResultadoDelLibro,
 } from './nucleo.js';
+import { ORIGEN_DE_SALIDA } from './flujos.js';
 import { bloquearMaster, masterDeLaEmpresa, redDeAgencia } from './red.js';
-import { CLASE_DE_ASIENTO, type TipoDeAsiento } from './tablas.js';
+import { CLASE_DE_ASIENTO, type TipoDeAsiento, type TipoDeCuenta } from './tablas.js';
 
 // Funciones con nombre para cada asiento de la tabla de docs/04. Nadie compone movimientos a mano
 // fuera de aquí. Al abrir una operación, los importes los calcula quien llama con el dominio
@@ -1170,19 +1171,33 @@ export async function comisionASaldo(
   });
 }
 
+/** El tipo de una operación fija de qué cuenta sale su dinero. */
+async function esSuOrigen(
+  tx: Consultas,
+  operacionId: string,
+  cuenta: TipoDeCuenta,
+): Promise<boolean> {
+  const { rows } = await tx.execute<{ tipo: string }>(
+    sql`SELECT tipo FROM operacion WHERE id = ${operacionId}`,
+  );
+  return ORIGEN_DE_SALIDA.get(rows[0]?.tipo ?? '') === cuenta;
+}
+
 // ─── Reembolsos ───────────────────────────────────────────────────────────────────────────
 
 /**
  * Reembolso o cobro de comisión, al pedirlo: master o comision_master −A ·
- * reembolsos_reservados +A, siempre del mismo master. Bloquea antes su fila.
+ * reembolsos_reservados +A, siempre del mismo master. Bloquea antes su fila. Un reembolso sale
+ * del saldo y un cobro de comisión, de la comisión: con otro origen, `estado_no_valido`.
  */
 export async function reembolsoPeticion(
   tx: Consultas,
   d: DatosDeImporte & { readonly masterId: string; readonly origen: 'saldo' | 'comision' },
 ): Promise<ResultadoDelLibro<string>> {
   positivo(d.importe, 'El importe');
-  await bloquearMaster(tx, d.masterId);
   const tipoOrigen = d.origen === 'saldo' ? 'master' : 'comision_master';
+  if (!(await esSuOrigen(tx, d.operacionId, tipoOrigen))) return fallo('estado_no_valido');
+  await bloquearMaster(tx, d.masterId);
   const ids = await idsDeCuentas(tx, {
     deMaster: [
       [d.masterId, tipoOrigen],
@@ -1400,13 +1415,15 @@ export type OrigenDeSalida =
 
 /**
  * Salida de la central, al pedirla: origen −A · salidas_reservadas +A. Las ganancias, solo hasta
- * su saldo. Desde fondos_por_devolver, bloquea antes la fila de su master.
+ * su saldo. Desde fondos_por_devolver, bloquea antes la fila de su master. El tipo de la operación
+ * fija el origen: con otro, `estado_no_valido`.
  */
 export async function salidaCentralPeticion(
   tx: Consultas,
   d: DatosDeImporte & { readonly origen: OrigenDeSalida },
 ): Promise<ResultadoDelLibro<string>> {
   positivo(d.importe, 'El importe');
+  if (!(await esSuOrigen(tx, d.operacionId, d.origen.cuenta))) return fallo('estado_no_valido');
   let clave: string;
   let ids: Map<string, string>;
   if (d.origen.cuenta === 'fondos_por_devolver') {

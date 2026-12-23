@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Consultas } from '../../infra/base-de-datos/base-de-datos.js';
-import { DE_UNA_RED, FLUJOS, INVARIANTE_DE_CUENTA } from './flujos.js';
+import { DE_UNA_RED, FLUJOS, INVARIANTE_DE_CUENTA, ORIGEN_DE_SALIDA } from './flujos.js';
 import { CUENTAS_CON_NEGATIVO } from './tablas.js';
 
 export interface ProblemaDelLibro {
@@ -196,6 +196,19 @@ export async function verificarLibro(consultas: Consultas): Promise<ProblemaDelL
              cs.id = co.id OR (cs.tipo = 'fondos_por_devolver' AND cs.master_id = co.master_id))))
     LIMIT ${LIMITE}`);
   anotar(null, 'Una salida no se cierra con las cuentas de su petición', salidas.rows);
+
+  // El tipo de la operación fija de qué cuenta sale su dinero
+  const origenes = [...ORIGEN_DE_SALIDA];
+  const deOtraCuenta = await consultas.execute(sql`
+    SELECT a.id AS asiento, o.tipo AS operacion, c.tipo AS origen
+    FROM asiento a JOIN operacion o ON o.id = a.operacion_id
+    JOIN movimiento m ON m.asiento_id = a.id AND m.importe < 0 JOIN cuenta c ON c.id = m.cuenta_id
+    WHERE a.tipo IN ('reembolso_peticion', 'salida_central_peticion') AND NOT EXISTS (
+      SELECT 1 FROM unnest(${sql.param(origenes.map(([tipo]) => tipo))}::text[],
+                           ${sql.param(origenes.map(([, cuenta]) => cuenta))}::text[]) AS s(tipo, cuenta)
+      WHERE s.tipo = o.tipo AND s.cuenta = c.tipo)
+    LIMIT ${LIMITE}`);
+  anotar(null, 'Una salida no sale de la cuenta de su tipo de operación', deOtraCuenta.rows);
 
   // Una incidencia es contra una sola agencia, y al resolverla no le queda nada apartado
   const incidencias = await consultas.execute(sql`

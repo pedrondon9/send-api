@@ -182,6 +182,16 @@ export const INVARIANTE_DE_CUENTA: ReadonlyMap<string, number> = new Map([
   ['fondos_por_devolver', 15],
 ]);
 
+/** De qué cuenta sale el dinero de cada operación que acaba en una transferencia (docs/04). */
+export const ORIGEN_DE_SALIDA: ReadonlyMap<string, TipoDeCuenta> = new Map<string, TipoDeCuenta>([
+  ['reembolso_master', 'master'],
+  ['comision_efectivo', 'comision_master'],
+  ['retirada_ganancias', 'ingresos_send'],
+  ['pago_iva', 'iva_por_pagar'],
+  ['devolucion_capital', 'tesoreria_central'],
+  ['devolucion_fondos', 'fondos_por_devolver'],
+]);
+
 /** Asientos cuyas cuentas de master y agencia son todas de una misma red. */
 export const DE_UNA_RED: readonly TipoDeAsiento[] = [
   'recarga_agente',

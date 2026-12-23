@@ -171,6 +171,31 @@ it('F27: detecta dinero nuevo en la tesorería que no viene del banco ni de las 
   }
 });
 
+it('detecta una salida que no sale de la cuenta de su tipo de operación', async () => {
+  const m = await e.master('MSAL');
+  await e.ingresoBancario(m, 1_000n);
+  const op = await e.operacion('reembolso_master');
+  const peticion = exigir(
+    await e.tx((tx) =>
+      libro.reembolsoPeticion(tx, {
+        operacionId: op,
+        masterId: m,
+        origen: 'saldo',
+        importe: x(1_000n),
+      }),
+    ),
+  );
+  const [saldo, comision] = [await cuenta('master', m), await cuenta('comision_master', m)];
+  const mover = 'UPDATE movimiento SET cuenta_id = $3 WHERE asiento_id = $1 AND cuenta_id = $2';
+  await sinDisparadores(mover, [peticion, saldo, comision]);
+  expect(await problemas()).toContainEqual({
+    invariante: null,
+    descripcion: 'Una salida no sale de la cuenta de su tipo de operación',
+    detalle: { asiento: peticion, operacion: 'reembolso_master', origen: 'comision_master' },
+  });
+  await sinDisparadores(mover, [peticion, comision, saldo]);
+});
+
 it('un inverso alterado se detecta', async () => {
   const m = await e.master('MI2');
   const op = await e.operacion('recarga_master');

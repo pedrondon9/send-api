@@ -1534,6 +1534,82 @@ describe('reembolsos, salidas y transferencias devueltas', () => {
   );
 });
 
+it('el tipo de la operación fija el origen de la salida: con otro, estado_no_valido', async () => {
+  const NO_VALIDO = { ok: false, motivo: 'estado_no_valido' };
+  // Todas las cuentas tienen saldo: solo el origen puede impedirlo
+  const r = await red();
+  await e.fijarRed(r.a, r.m, fuente, {
+    agente: 0n,
+    comisionAgencia: 0n,
+    comisionMaster: 900n,
+    master: 900n,
+  });
+  const envio = await e.envio(fuente, 100_000n, 2_000n, 0n);
+  exigir(
+    await e.tx((tx) =>
+      libro.pagoEnvioAgencia(tx, {
+        operacionId: envio,
+        agenciaPagoId: fuente,
+        partePaga: x(0n),
+        iva: x(1_000n),
+      }),
+    ),
+  );
+  const aportacion = await e.operacion('aportacion_capital');
+  exigir(
+    await e.tx((tx) => libro.aportacionCapital(tx, { operacionId: aportacion, importe: x(500n) })),
+  );
+  await subirGanancias(500n);
+  const baja = await red();
+  await e.ingresoBancario(baja.m, 500n);
+  const devuelto = await e.operacion('reembolso_master');
+  exigir(
+    await e.tx((tx) =>
+      libro.reembolsoPeticion(tx, {
+        operacionId: devuelto,
+        masterId: baja.m,
+        origen: 'saldo',
+        importe: x(500n),
+      }),
+    ),
+  );
+  exigir(await e.tx((tx) => libro.reembolsoAprobacion(tx, devuelto)));
+  await e.estadoDelMaster(baja.m, 'en_liquidacion', 'desactivada');
+  exigir(await e.tx((tx) => libro.transferenciaDevuelta(tx, devuelto)));
+
+  const origenes: Record<string, libro.OrigenDeSalida> = {
+    retirada_ganancias: { cuenta: 'ingresos_send' },
+    pago_iva: { cuenta: 'iva_por_pagar' },
+    devolucion_capital: { cuenta: 'tesoreria_central' },
+    devolucion_fondos: { cuenta: 'fondos_por_devolver', masterId: baja.m },
+  };
+  for (const tipo of Object.keys(origenes)) {
+    for (const [suyo, origen] of Object.entries(origenes)) {
+      const operacionId = await e.operacion(tipo);
+      const pedida = await e.cambios(() =>
+        e.tx((tx) => libro.salidaCentralPeticion(tx, { operacionId, origen, importe: x(1n) })),
+      );
+      if (suyo === tipo) exigir(pedida.resultado);
+      else expect(pedida).toEqual({ resultado: NO_VALIDO, cambios: {} });
+    }
+  }
+  for (const [tipo, suyo] of [
+    ['reembolso_master', 'saldo'],
+    ['comision_efectivo', 'comision'],
+  ] as const) {
+    for (const origen of ['saldo', 'comision'] as const) {
+      const operacionId = await e.operacion(tipo);
+      const pedida = await e.cambios(() =>
+        e.tx((tx) =>
+          libro.reembolsoPeticion(tx, { operacionId, masterId: r.m, origen, importe: x(1n) }),
+        ),
+      );
+      if (origen === suyo) exigir(pedida.resultado);
+      else expect(pedida).toEqual({ resultado: NO_VALIDO, cambios: {} });
+    }
+  }
+});
+
 describe('compensación de una reclamación', () => {
   it('desde cada origen, parcial y total, y sin saldo no cambia nada', async () => {
     const r = await red();
