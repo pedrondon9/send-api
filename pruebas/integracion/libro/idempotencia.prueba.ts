@@ -199,6 +199,24 @@ describe('idempotencia', () => {
     expect(await e.asientos()).toBe(antes);
   });
 
+  it('una respuesta vacía (204) se guarda, y al repetir no se ejecuta otra vez', async () => {
+    const servicio = new Idempotencia(base, cifrador, PLAZO_MS * 60);
+    const p = peticion();
+    const antes = await e.asientos();
+    const sinCuerpo = async (tx: Consultas): Promise<RespuestaGuardada> => {
+      await recargar()(tx);
+      return { codigoHttp: 204 };
+    };
+    expect(await servicio.ejecutar(p, sinCuerpo)).toEqual({ codigoHttp: 204 });
+    expect(await servicio.ejecutar(p, sinCuerpo)).toEqual({ codigoHttp: 204 });
+    expect(await e.asientos()).toBe(antes + 1);
+    // Un cuerpo null no es lo mismo que no tener cuerpo
+    const conNull = peticion();
+    const nulo = () => Promise.resolve({ codigoHttp: 200, cuerpo: null });
+    expect((await servicio.ejecutar(conNull, nulo)).cuerpo).toBeNull();
+    expect((await servicio.ejecutar(conNull, nulo)).cuerpo).toBeNull();
+  });
+
   it('solo una respuesta 2xx consume la clave', async () => {
     const servicio = new Idempotencia(base, cifrador, PLAZO_MS * 60);
     const p = peticion();

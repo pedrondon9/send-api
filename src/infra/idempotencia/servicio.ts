@@ -17,7 +17,8 @@ export interface PeticionIdempotente {
 /** Solo una respuesta 2xx consume la clave. Un error se lanza, y deja la clave libre. */
 export interface RespuestaGuardada {
   readonly codigoHttp: number;
-  readonly cuerpo: unknown;
+  /** `undefined` si la respuesta no lleva cuerpo, como un 204. */
+  readonly cuerpo?: unknown;
 }
 
 const VIGENCIA = sql`interval '24 hours'`;
@@ -60,7 +61,7 @@ export class Idempotencia {
           throw new Error('Solo una respuesta 2xx consume la clave: un error se lanza');
         }
         // Lo que se devuelve es lo mismo que devolverá una repetición
-        const texto = JSON.stringify(respuesta.cuerpo);
+        const texto = escribirCuerpo(respuesta.cuerpo);
         const cifrado = this.cifrador.cifrar(texto, contexto(peticion));
         const { rows } = await tx.execute(sql`
           UPDATE idempotencia SET estado = 'completada', codigo_http = ${respuesta.codigoHttp},
@@ -71,7 +72,7 @@ export class Idempotencia {
           RETURNING 1`);
         // Otro intento recuperó la clave por abandonada: este no confirma nada
         if (rows.length === 0) throw new ErrorDeAplicacion('OPERACION_EN_CURSO');
-        return { codigoHttp: respuesta.codigoHttp, cuerpo: JSON.parse(texto) as unknown };
+        return { codigoHttp: respuesta.codigoHttp, cuerpo: leerCuerpo(texto) };
       });
     } catch (error) {
       if (!falloAlConfirmar(error)) await this.liberar(peticion, intento);
@@ -125,7 +126,7 @@ export class Idempotencia {
         { claveId: fila.clave_cifrado_id, datos: fila.respuesta },
         contexto(peticion),
       );
-      return { guardada: { codigoHttp: fila.codigo_http, cuerpo: JSON.parse(texto) as unknown } };
+      return { guardada: { codigoHttp: fila.codigo_http, cuerpo: leerCuerpo(texto) } };
     }
     throw new ErrorDeAplicacion('OPERACION_EN_CURSO');
   }
@@ -151,6 +152,15 @@ export class Idempotencia {
       WHERE caduca_en <= now() OR (estado = 'en_curso' AND reservada_en <= now() - ${VIGENCIA})`);
     return rowCount ?? 0;
   }
+}
+
+// Una respuesta sin cuerpo se guarda como texto vacío, que ningún JSON produce
+function escribirCuerpo(cuerpo: unknown): string {
+  return cuerpo === undefined ? '' : JSON.stringify(cuerpo);
+}
+
+function leerCuerpo(texto: string): unknown {
+  return texto === '' ? undefined : (JSON.parse(texto) as unknown);
 }
 
 /** Autentica la respuesta con su fila: copiada a otra clave o a otro usuario, no se descifra. */
