@@ -165,6 +165,19 @@ export class BaseDeDatos implements OnApplicationShutdown {
     }
   }
 
+  /** `deadlock_timeout` en milisegundos, tal como lo ve una conexión de la aplicación. */
+  async plazoDeInterbloqueoMs(): Promise<number> {
+    const { rows } = await this.pool.query<{ deadlock_timeout: string }>('SHOW deadlock_timeout');
+    const valor = rows[0]?.deadlock_timeout ?? '';
+    const partes = /^(\d+)(us|ms|s|min|h|d)?$/.exec(valor);
+    if (partes === null) throw new Error(`deadlock_timeout con un formato desconocido: ${valor}`);
+    const [, numero = '', unidad = 'ms'] = partes;
+    const factor = { us: 0.001, ms: 1, s: 1000, min: 60_000, h: 3_600_000, d: 86_400_000 }[
+      unidad as 'us' | 'ms' | 's' | 'min' | 'h' | 'd'
+    ];
+    return Number(numero) * factor;
+  }
+
   /** Falla si la base no responde dentro del plazo o le faltan migraciones. */
   async comprobar(): Promise<void> {
     const plazo = this.opciones.base.esperaListoMs;

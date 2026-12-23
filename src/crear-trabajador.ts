@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { BaseDeDatos } from './infra/base-de-datos/base-de-datos.js';
+import { comprobarPlazoDeBloqueo } from './infra/base-de-datos/plazo-de-bloqueo.js';
 import type { Configuracion } from './infra/configuracion/configuracion.js';
 import { registroParaNest, type Registro } from './infra/registros/registro.js';
 import { TrabajadorModule } from './trabajador.module.js';
@@ -30,6 +32,12 @@ export async function crearTrabajador(
     TrabajadorModule.con({ proceso: 'trabajador', base: configuracion.base, registro }),
     { logger: registroParaNest(registro), abortOnError: false },
   );
+  try {
+    await comprobarPlazoDeBloqueo(trabajador.get(BaseDeDatos), configuracion.base, registro);
+  } catch (error) {
+    await trabajador.close();
+    throw error;
+  }
   // Todavía no hay trabajos y nada más mantiene vivo el proceso: los primeros llegan con la
   // bandeja de salida de SMS, en la fase 05
   const latido = setInterval(() => undefined, 60_000);
