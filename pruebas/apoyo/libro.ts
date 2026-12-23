@@ -259,9 +259,6 @@ export class Escenario {
         libro.pagoEnvioAgencia(tx, {
           operacionId: op,
           agenciaPagoId: agenciaId,
-          importe: x(1n),
-          comision: x(comision),
-          parteEnvia: x(0n),
           partePaga: x(comision),
           iva: x(0n),
         }),

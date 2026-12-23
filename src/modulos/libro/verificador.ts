@@ -133,6 +133,79 @@ export async function verificarLibro(consultas: Consultas): Promise<ProblemaDelL
     LIMIT ${LIMITE}`);
   anotar(null, 'Un inverso no es exactamente el asiento que invierte', inversos.rows);
 
+  // Cada cierre va a las cuentas y con los importes de su apertura. `pagador` es quien puso el
+  // dinero: la agencia de origen, o el cliente en la app
+  const aperturas = sql`
+    SELECT a.operacion_id, c.agencia_id, c.cliente_id, g.master_id, p.importe,
+           -m.importe - p.importe AS comision,
+           -m.importe - p.importe - coalesce(e.importe, 0) AS por_repartir
+    FROM asiento a
+    JOIN movimiento m ON m.asiento_id = a.id
+    JOIN cuenta c ON c.id = m.cuenta_id AND c.tipo IN ('agente', 'cliente')
+    LEFT JOIN agencia g ON g.id = c.agencia_id
+    JOIN LATERAL (SELECT x.importe FROM movimiento x JOIN cuenta y ON y.id = x.cuenta_id
+      WHERE x.asiento_id = a.id AND y.tipo = 'envios_pendientes') p ON true
+    LEFT JOIN LATERAL (SELECT x.importe FROM movimiento x JOIN cuenta y ON y.id = x.cuenta_id
+      WHERE x.asiento_id = a.id AND y.tipo = 'comision_agencia') e ON true
+    WHERE a.tipo IN ('envio_agencia', 'envio_app', 'retiro_reserva')`;
+  const ajenos = await consultas.execute(sql`
+    WITH apertura AS (${aperturas})
+    SELECT a.id AS asiento, a.tipo, c.id AS cuenta, c.tipo AS tipo_cuenta
+    FROM asiento a JOIN apertura p ON p.operacion_id = a.operacion_id
+    JOIN movimiento m ON m.asiento_id = a.id JOIN cuenta c ON c.id = m.cuenta_id
+    WHERE (a.tipo = 'anulacion_envio_agente' AND c.tipo = 'agente'
+           AND c.agencia_id IS DISTINCT FROM p.agencia_id)
+       OR (a.tipo IN ('anulacion_envio_app', 'devolver_comision_app') AND c.tipo = 'cliente'
+           AND c.cliente_id IS DISTINCT FROM p.cliente_id)
+       OR (a.tipo = 'devolver_comision_agencia' AND (
+             (c.tipo = 'comision_agencia' AND c.agencia_id IS DISTINCT FROM p.agencia_id)
+             OR (c.tipo IN ('master', 'comision_master') AND c.master_id IS DISTINCT FROM p.master_id)))
+    LIMIT ${LIMITE}`);
+  anotar(null, 'Un cierre mueve la cuenta de alguien ajeno a su apertura', ajenos.rows);
+  const distintos = await consultas.execute(sql`
+    WITH apertura AS (${aperturas}), cierre AS (
+      SELECT a.id, a.tipo, a.operacion_id,
+             coalesce(sum(m.importe) FILTER (WHERE c.tipo = 'envios_pendientes'), 0) AS importe,
+             coalesce(sum(m.importe) FILTER (WHERE c.tipo = 'por_repartir'), 0) AS por_repartir,
+             coalesce(sum(m.importe) FILTER (WHERE m.importe > 0), 0) AS devuelto
+      FROM asiento a JOIN movimiento m ON m.asiento_id = a.id JOIN cuenta c ON c.id = m.cuenta_id
+      WHERE a.tipo IN ('pago_envio_agencia', 'pago_envio_app', 'anulacion_envio_agente',
+                       'anulacion_envio_central', 'anulacion_envio_app', 'retiro_pago',
+                       'devolver_comision_agencia', 'devolver_comision_app')
+      GROUP BY a.id
+    )
+    SELECT k.id AS asiento, k.tipo FROM cierre k JOIN apertura p USING (operacion_id)
+    WHERE CASE WHEN k.tipo LIKE 'devolver%' THEN k.devuelto <> p.comision
+               ELSE k.importe <> -p.importe OR k.por_repartir <> -p.por_repartir END
+    LIMIT ${LIMITE}`);
+  anotar(null, 'Un cierre no usa el importe y la comisión de su apertura', distintos.rows);
+  const salidas = await consultas.execute(sql`
+    SELECT a.id AS asiento, a.tipo
+    FROM asiento a
+    JOIN asiento p ON p.operacion_id = a.operacion_id
+      AND p.tipo IN ('reembolso_peticion', 'salida_central_peticion')
+    JOIN movimiento reserva ON reserva.asiento_id = p.id AND reserva.importe > 0
+    JOIN movimiento origen ON origen.asiento_id = p.id AND origen.importe < 0
+    JOIN cuenta co ON co.id = origen.cuenta_id
+    JOIN movimiento baja ON baja.asiento_id = a.id AND baja.importe < 0
+    JOIN movimiento sube ON sube.asiento_id = a.id AND sube.importe > 0
+    JOIN cuenta cs ON cs.id = sube.cuenta_id
+    WHERE (a.tipo IN ('reembolso_aprobacion', 'salida_central_transferencia')
+           AND (baja.cuenta_id <> reserva.cuenta_id OR baja.importe <> -reserva.importe))
+       OR (a.tipo = 'transferencia_devuelta' AND (sube.importe <> -origen.importe OR NOT (
+             cs.id = co.id OR (cs.tipo = 'fondos_por_devolver' AND cs.master_id = co.master_id))))
+    LIMIT ${LIMITE}`);
+  anotar(null, 'Una salida no se cierra con las cuentas de su petición', salidas.rows);
+
+  // 13. Ninguna operación entrega más de lo que debía devolver
+  const entregas = await consultas.execute(sql`
+    SELECT a.operacion_id AS operacion, sum(m.importe)::text AS por_entregar
+    FROM asiento a JOIN movimiento m ON m.asiento_id = a.id JOIN cuenta c ON c.id = m.cuenta_id
+    WHERE c.tipo = 'devoluciones_pendientes'
+    GROUP BY a.operacion_id HAVING sum(m.importe) < 0
+    LIMIT ${LIMITE}`);
+  anotar(13, 'Una operación ha entregado más de lo que debía devolver', entregas.rows);
+
   // 12. Un master desactivado tiene a cero sus cuentas y las de sus agencias, salvo fondos
   const baja = await consultas.execute(sql`
     SELECT ms.id AS master, c.id AS cuenta, c.tipo, c.saldo::text AS saldo

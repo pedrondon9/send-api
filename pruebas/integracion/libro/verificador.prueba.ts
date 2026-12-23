@@ -186,3 +186,157 @@ it('un inverso alterado se detecta', async () => {
   const descripciones = (await problemas()).map((p) => p.descripcion);
   expect(descripciones).toContain('Un inverso no es exactamente el asiento que invierte');
 });
+
+it('detecta un cierre que no va a las cuentas ni con los importes de su apertura', async () => {
+  const [m1, m2] = [await e.master('MA1'), await e.master('MA2')];
+  const [a1, a2] = [await e.agencia('A1', m1), await e.agencia('A2', m2)];
+  const [ana, eva] = [await e.cliente('ANA'), await e.cliente('EVA')];
+  await e.ingresoBancario(m1, 900_000n);
+  await e.recargarAgencia(a1, 800_000n);
+  const recarga = await e.operacion('recarga_monedero');
+  exigir(
+    await e.tx((tx) =>
+      libro.recargaMonedero(tx, {
+        operacionId: recarga,
+        agenciaId: a1,
+        clienteId: ana,
+        importe: x(200_000n),
+        comision: x(0n),
+        parteAgente: x(0n),
+        iva: x(0n),
+      }),
+    ),
+  );
+  const app = await e.operacion('envio_app');
+  exigir(
+    await e.tx((tx) =>
+      libro.envioApp(tx, {
+        operacionId: app,
+        clienteId: ana,
+        importe: x(100_000n),
+        comision: x(800n),
+      }),
+    ),
+  );
+  const anuladaApp = exigir(
+    await e.tx((tx) =>
+      libro.anularEnvioApp(tx, {
+        operacionId: app,
+        iva: x(120n),
+        quien: 'central',
+        devolverComision: true,
+      }),
+    ),
+  );
+  const porAgente = await e.envio(a1, 100_000n, 2_000n, 700n);
+  const anulada = exigir(
+    await e.tx((tx) =>
+      libro.anularEnvioAgencia(tx, {
+        operacionId: porAgente,
+        iva: x(300n),
+        quien: 'agente',
+        agenciaId: a1,
+      }),
+    ),
+  );
+  const devuelta = exigir(
+    await e.tx((tx) => libro.devolverComisionAgencia(tx, { operacionId: porAgente })),
+  );
+  const pagado = await e.envio(a1, 100_000n, 2_000n, 700n);
+  const pago = exigir(
+    await e.tx((tx) =>
+      libro.pagoEnvioAgencia(tx, {
+        operacionId: pagado,
+        agenciaPagoId: a2,
+        partePaga: x(700n),
+        iva: x(300n),
+      }),
+    ),
+  );
+  const reembolso = await e.operacion('reembolso_master');
+  exigir(
+    await e.tx((tx) =>
+      libro.reembolsoPeticion(tx, {
+        operacionId: reembolso,
+        masterId: m1,
+        origen: 'saldo',
+        importe: x(5_000n),
+      }),
+    ),
+  );
+  const aprobado = exigir(await e.tx((tx) => libro.reembolsoAprobacion(tx, reembolso)));
+  const transferencia = exigir(await e.tx((tx) => libro.transferenciaDevuelta(tx, reembolso)));
+
+  const AJENO = 'Un cierre mueve la cuenta de alguien ajeno a su apertura';
+  const DISTINTO = 'Un cierre no usa el importe y la comisión de su apertura';
+  const SALIDA = 'Una salida no se cierra con las cuentas de su petición';
+  const casos: [string, string, string, string][] = [
+    [AJENO, anuladaApp.asientoId, await cuenta('cliente', ana), await cuenta('cliente', eva)],
+    [
+      AJENO,
+      anuladaApp.devolucionAsientoId ?? '',
+      await cuenta('cliente', ana),
+      await cuenta('cliente', eva),
+    ],
+    [AJENO, anulada.asientoId, await cuenta('agente', a1), await cuenta('agente', a2)],
+    [
+      AJENO,
+      devuelta.asientoId,
+      await cuenta('comision_agencia', a1),
+      await cuenta('comision_agencia', a2),
+    ],
+    [AJENO, devuelta.asientoId, await cuenta('comision_agencia', a1), await cuenta('master', m2)],
+    [
+      SALIDA,
+      aprobado,
+      await cuenta('reembolsos_reservados', m1),
+      await cuenta('reembolsos_reservados', m2),
+    ],
+    [SALIDA, transferencia, await cuenta('master', m1), await cuenta('master', m2)],
+  ];
+  const senalados = async (descripcion: string) =>
+    (await problemas())
+      .filter((p) => p.descripcion === descripcion)
+      .map((p) => p.detalle['asiento']);
+  const mover = 'UPDATE movimiento SET cuenta_id = $3 WHERE asiento_id = $1 AND cuenta_id = $2';
+  for (const [descripcion, asiento, buena, mala] of casos) {
+    expect(await senalados(descripcion)).toEqual([]);
+    await sinDisparadores(mover, [asiento, buena, mala]);
+    expect(await senalados(descripcion)).toEqual([asiento]);
+    await sinDisparadores(mover, [asiento, mala, buena]);
+  }
+
+  // Los importes: un pago de más, y una comisión devuelta de 12.000 en vez de 2.000
+  const cambiar =
+    'UPDATE movimiento SET importe = importe + $3 WHERE asiento_id = $1 AND cuenta_id = $2';
+  for (const [asiento, tipo, cambio] of [
+    [pago, 'envios_pendientes', '-1'],
+    [pago, 'por_repartir', '-1'],
+    [devuelta.asientoId, 'devoluciones_pendientes', '10000'],
+  ] as const) {
+    const id = await cuenta(tipo);
+    await sinDisparadores(cambiar, [asiento, id, cambio]);
+    expect(await senalados(DISTINTO)).toEqual([asiento]);
+    await sinDisparadores(cambiar, [asiento, id, (-BigInt(cambio)).toString()]);
+  }
+  expect(await senalados(DISTINTO)).toEqual([]);
+
+  // Una entrega de más de lo que debía su operación
+  const entrega = exigir(
+    await e.tx((tx) =>
+      libro.entregarDevolucion(tx, {
+        operacionId: porAgente,
+        devolucionId: crypto.randomUUID(),
+        agenciaId: a1,
+        importe: x(2_000n),
+      }),
+    ),
+  );
+  await sinDisparadores(cambiar, [entrega, await cuenta('devoluciones_pendientes'), '-1']);
+  expect(await problemas()).toContainEqual(
+    expect.objectContaining({
+      invariante: 13,
+      detalle: { operacion: porAgente, por_entregar: '-1' },
+    }),
+  );
+});

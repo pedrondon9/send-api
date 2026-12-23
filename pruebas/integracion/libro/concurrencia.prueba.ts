@@ -191,10 +191,6 @@ describe('fallos', () => {
     const anular = (tx: Consultas) =>
       libro.anularEnvioAgencia(tx, {
         operacionId: op,
-        agenciaOrigenId: r.a,
-        importe: x(100_000n),
-        comision: x(2_000n),
-        parteEnvia: x(700n),
         iva: x(300n),
         quien: 'central',
         devolverComision: true,

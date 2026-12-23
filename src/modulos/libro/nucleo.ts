@@ -206,6 +206,10 @@ export async function registrar(
 export interface MovimientoLeido {
   readonly cuentaId: string;
   readonly tipoCuenta: TipoDeCuenta;
+  /** Titular de la cuenta: uno de los tres, o ninguno si es única. */
+  readonly masterId: string | null;
+  readonly agenciaId: string | null;
+  readonly clienteId: string | null;
   readonly importe: bigint;
 }
 
@@ -213,6 +217,7 @@ export interface AsientoLeido {
   readonly id: string;
   readonly operacionId: string;
   readonly tipo: TipoDeAsiento;
+  readonly devolucionId: string | null;
   readonly incidenciaId: string | null;
   readonly movimientos: readonly MovimientoLeido[];
 }
@@ -230,13 +235,17 @@ export async function asientosDe(
     id: string;
     operacion_id: string;
     tipo: TipoDeAsiento;
+    devolucion_id: string | null;
     incidencia_id: string | null;
     cuenta_id: string;
     tipo_cuenta: TipoDeCuenta;
+    master_id: string | null;
+    agencia_id: string | null;
+    cliente_id: string | null;
     importe: string;
   }>(sql`
-    SELECT a.id, a.operacion_id, a.tipo, a.incidencia_id, m.cuenta_id, c.tipo AS tipo_cuenta,
-           m.importe::text AS importe
+    SELECT a.id, a.operacion_id, a.tipo, a.devolucion_id, a.incidencia_id, m.cuenta_id,
+           c.tipo AS tipo_cuenta, c.master_id, c.agencia_id, c.cliente_id, m.importe::text AS importe
     FROM asiento a JOIN movimiento m ON m.asiento_id = a.id JOIN cuenta c ON c.id = m.cuenta_id
     WHERE ${condicion}
     ORDER BY a.creado_en, a.id, m.cuenta_id`);
@@ -248,6 +257,7 @@ export async function asientosDe(
         id: r.id,
         operacionId: r.operacion_id,
         tipo: r.tipo,
+        devolucionId: r.devolucion_id,
         incidenciaId: r.incidencia_id,
         movimientos: [],
       };
@@ -256,6 +266,9 @@ export async function asientosDe(
     a.movimientos.push({
       cuentaId: r.cuenta_id,
       tipoCuenta: r.tipo_cuenta,
+      masterId: r.master_id,
+      agenciaId: r.agencia_id,
+      clienteId: r.cliente_id,
       importe: BigInt(r.importe),
     });
   }

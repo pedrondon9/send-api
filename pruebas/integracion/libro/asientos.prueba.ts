@@ -93,9 +93,6 @@ describe('envíos', () => {
         libro.pagoEnvioAgencia(tx, {
           operacionId: op,
           agenciaPagoId: pago.a,
-          importe: x(100_000n),
-          comision: x(2_000n),
-          parteEnvia: x(700n),
           partePaga: x(700n),
           iva: x(300n),
         }),
@@ -136,33 +133,16 @@ describe('envíos', () => {
     const origen = await red(102_000n);
     const op = await e.envio(origen.a, 100_000n, 2_000n, 700n);
     const pago = await red();
-    await expect(
-      e.tx((tx) =>
+    expect(
+      await e.tx((tx) =>
         libro.pagoEnvioAgencia(tx, {
           operacionId: op,
           agenciaPagoId: pago.a,
-          importe: x(100_000n),
-          comision: x(2_000n),
-          parteEnvia: x(700n),
           partePaga: x(1_100n),
           iva: x(300n),
         }),
       ),
-    ).rejects.toThrow(libro.ErrorDelLibro);
-    // Con otro importe o comisión que los de la apertura, tampoco
-    await expect(
-      e.tx((tx) =>
-        libro.pagoEnvioAgencia(tx, {
-          operacionId: op,
-          agenciaPagoId: pago.a,
-          importe: x(90_000n),
-          comision: x(2_000n),
-          parteEnvia: x(700n),
-          partePaga: x(700n),
-          iva: x(300n),
-        }),
-      ),
-    ).rejects.toThrow(libro.ErrorDelLibro);
+    ).toEqual({ ok: false, motivo: 'estado_no_valido' });
 
     const empresa = await e.empresa();
     const propia = await e.agencia('PROPIA', empresa);
@@ -197,9 +177,6 @@ describe('envíos', () => {
         libro.pagoEnvioAgencia(tx, {
           operacionId: opPropia,
           agenciaPagoId: propia,
-          importe: x(100_000n),
-          comision: x(2_000n),
-          parteEnvia: x(0n),
           partePaga: x(0n),
           iva: x(300n),
         }),
@@ -253,8 +230,6 @@ describe('envíos', () => {
         libro.pagoEnvioApp(tx, {
           operacionId: op,
           agenciaPagoId: pago.a,
-          importe: x(100_000n),
-          comision: x(800n),
           partePaga: x(400n),
           iva: x(120n),
         }),
@@ -350,8 +325,6 @@ describe('monedero', () => {
         libro.retiroPago(tx, {
           operacionId: op,
           agenciaId: r.a,
-          importe: x(10_000n),
-          comision: x(0n),
           parteAgente: x(0n),
           iva: x(0n),
         }),
@@ -380,25 +353,15 @@ describe('monedero', () => {
 describe('anulación y devolver comisión', () => {
   const anular = (
     op: string,
-    agencia: string,
-    d: { quien: 'agente' } | { quien: 'central'; devolverComision: boolean },
-  ) =>
-    e.tx((tx) =>
-      libro.anularEnvioAgencia(tx, {
-        operacionId: op,
-        agenciaOrigenId: agencia,
-        importe: x(100_000n),
-        comision: x(2_000n),
-        parteEnvia: x(700n),
-        iva: x(300n),
-        ...d,
-      }),
-    );
+    d: { quien: 'agente'; agenciaId: string } | { quien: 'central'; devolverComision: boolean },
+  ) => e.tx((tx) => libro.anularEnvioAgencia(tx, { operacionId: op, iva: x(300n), ...d }));
 
   it('anula el agente: el importe vuelve a su saldo y comision_agencia conserva los 700', async () => {
     const r = await red(102_000n);
     const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
-    const { resultado, cambios } = await e.cambios(() => anular(op, r.a, { quien: 'agente' }));
+    const { resultado, cambios } = await e.cambios(() =>
+      anular(op, { quien: 'agente', agenciaId: r.a }),
+    );
     expect(exigir(resultado).devolucion).toBeNull();
     expect(cambios).toEqual({
       envios_pendientes: -100_000n,
@@ -409,7 +372,7 @@ describe('anulación y devolver comisión', () => {
     });
     expect(await e.saldo(`comision_agencia:${r.na}`)).toBe(700n);
     // Una sola anulación, y ya no se paga
-    expect(await anular(op, r.a, { quien: 'central', devolverComision: false })).toEqual({
+    expect(await anular(op, { quien: 'central', devolverComision: false })).toEqual({
       ok: false,
       motivo: 'estado_no_valido',
     });
@@ -420,7 +383,7 @@ describe('anulación y devolver comisión', () => {
     const entrega = await red();
     const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
     const anulada = await e.cambios(() =>
-      anular(op, r.a, { quien: 'central', devolverComision: false }),
+      anular(op, { quien: 'central', devolverComision: false }),
     );
     expect(anulada.cambios).toEqual({
       envios_pendientes: -100_000n,
@@ -468,7 +431,7 @@ describe('anulación y devolver comisión', () => {
     );
     exigir(await e.tx((tx) => libro.reembolsoAprobacion(tx, opReembolso)));
     const { cambios } = await e.cambios(() =>
-      anular(op, r.a, { quien: 'central', devolverComision: false }),
+      anular(op, { quien: 'central', devolverComision: false }),
     );
     expect(cambios).toEqual({
       envios_pendientes: -100_000n,
@@ -537,7 +500,7 @@ describe('anulación y devolver comisión', () => {
       caso.toma = { ca: 0n, cm: 100n, ms: 600n, send: 1_300n, noAlcanza: false };
     }
     const { resultado, cambios } = await e.cambios(() =>
-      anular(op, r.a, { quien: 'central', devolverComision: true }),
+      anular(op, { quien: 'central', devolverComision: true }),
     );
     const { devolucion } = exigir(resultado);
     expect(devolucion).toMatchObject({
@@ -561,16 +524,8 @@ describe('anulación y devolver comisión', () => {
   it('devolver comisión de un envío ya anulado crea una devolución de C, una sola vez', async () => {
     const r = await red(102_000n);
     const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
-    exigir(await anular(op, r.a, { quien: 'agente' }));
-    const devolver = () =>
-      e.tx((tx) =>
-        libro.devolverComisionAgencia(tx, {
-          operacionId: op,
-          agenciaOrigenId: r.a,
-          comision: x(2_000n),
-          parteEnvia: x(700n),
-        }),
-      );
+    exigir(await anular(op, { quien: 'agente', agenciaId: r.a }));
+    const devolver = () => e.tx((tx) => libro.devolverComisionAgencia(tx, { operacionId: op }));
     const { cambios } = await e.cambios(devolver);
     expect(cambios).toEqual({
       [`comision_agencia:${r.na}`]: -700n,
@@ -615,10 +570,8 @@ describe('anulación y devolver comisión', () => {
       e.tx((tx) =>
         libro.anularEnvioApp(tx, {
           operacionId: op,
-          clienteId: cliente,
-          importe: x(100_000n),
-          comision: x(800n),
           iva: x(120n),
+          quien: 'central',
           devolverComision,
         }),
       );
@@ -637,11 +590,242 @@ describe('anulación y devolver comisión', () => {
       iva_por_pagar: 120n,
       ingresos_send: -120n,
     });
-    expect(
+    expect(await e.tx((tx) => libro.devolverComisionApp(tx, { operacionId: op }))).toEqual({
+      ok: false,
+      motivo: 'estado_no_valido',
+    });
+  });
+});
+
+// Los casos de la revisión de la fase 04. Los datos llevan también lo que antes decidía quien
+// llama (cliente, agencia, C y e): con un valor equivocado, el dinero no puede acabar en otro sitio
+describe('un cierre solo mueve las cuentas de su apertura', () => {
+  const NO_VALIDO = { ok: false, motivo: 'estado_no_valido' };
+
+  async function clienteCon(nombre: string, saldo: bigint): Promise<string> {
+    const r = await red(saldo);
+    const cliente = await e.cliente(nombre);
+    const op = await e.operacion('recarga_monedero');
+    exigir(
       await e.tx((tx) =>
-        libro.devolverComisionApp(tx, { operacionId: op, clienteId: cliente, comision: x(800n) }),
+        libro.recargaMonedero(tx, {
+          operacionId: op,
+          agenciaId: r.a,
+          clienteId: cliente,
+          importe: x(saldo),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
       ),
-    ).toEqual({ ok: false, motivo: 'estado_no_valido' });
+    );
+    return cliente;
+  }
+
+  it('Ana y Eva: anular y devolver la comisión de un envío de Ana nunca paga a Eva', async () => {
+    const ana = await clienteCon('ANA', 300_000n);
+    const eva = await e.cliente('EVA');
+    const enviar = async () => {
+      const op = await e.operacion('envio_app');
+      exigir(
+        await e.tx((tx) =>
+          libro.envioApp(tx, {
+            operacionId: op,
+            clienteId: ana,
+            importe: x(100_000n),
+            comision: x(800n),
+          }),
+        ),
+      );
+      return op;
+    };
+    const equivocado = {
+      clienteId: eva,
+      importe: x(100_000n),
+      comision: x(800n),
+      iva: x(120n),
+      devolverComision: false,
+    };
+    const op = await enviar();
+    // Eva no anula lo de Ana
+    const deEva = { ...equivocado, operacionId: op, quien: 'cliente' as const };
+    const ajena = await e.cambios(() => e.tx((tx) => libro.anularEnvioApp(tx, deEva)));
+    expect(ajena).toEqual({ resultado: NO_VALIDO, cambios: {} });
+    // La central sí, y el dinero va a Ana diga lo que diga quien llama
+    const central = { ...equivocado, operacionId: op, quien: 'central' as const };
+    const anulada = await e.cambios(() => e.tx((tx) => libro.anularEnvioApp(tx, central)));
+    expect(anulada.cambios).toEqual({
+      'cliente:ANA': 100_000n,
+      envios_pendientes: -100_000n,
+      por_repartir: -800n,
+      iva_por_pagar: 120n,
+      ingresos_send: 680n,
+    });
+    const devuelta = await e.cambios(() =>
+      e.tx((tx) => libro.devolverComisionApp(tx, { ...equivocado, operacionId: op })),
+    );
+    expect(devuelta.cambios).toEqual({ 'cliente:ANA': 800n, ingresos_send: -800n });
+    // Y Ana anula lo suyo
+    const deAna = {
+      operacionId: await enviar(),
+      iva: x(120n),
+      quien: 'cliente',
+      clienteId: ana,
+    } as const;
+    const suya = await e.cambios(() => e.tx((tx) => libro.anularEnvioApp(tx, deAna)));
+    expect(suya.cambios['cliente:ANA']).toBe(100_000n);
+  });
+
+  it('A1 y A2: el agente de A2 no anula un envío de A1, ni recibe su importe', async () => {
+    const [a1, a2] = [await red(102_000n), await red()];
+    const op = await e.envio(a1.a, 100_000n, 2_000n, 700n);
+    const datos = {
+      operacionId: op,
+      agenciaOrigenId: a2.a,
+      agenciaId: a2.a,
+      importe: x(100_000n),
+      comision: x(2_000n),
+      parteEnvia: x(700n),
+      iva: x(300n),
+      quien: 'agente' as const,
+    };
+    const ajena = await e.cambios(() => e.tx((tx) => libro.anularEnvioAgencia(tx, datos)));
+    expect(ajena).toEqual({ resultado: NO_VALIDO, cambios: {} });
+    const propia = { ...datos, agenciaId: a1.a };
+    const suya = await e.cambios(() => e.tx((tx) => libro.anularEnvioAgencia(tx, propia)));
+    expect(suya.cambios[`agente:${a1.na}`]).toBe(100_000n);
+    expect(suya.cambios[`agente:${a2.na}`]).toBeUndefined();
+  });
+
+  it('C 12.000 y e 10.700: se devuelven los 2.000 cobrados, y la red pone sus 700', async () => {
+    const r = await red(102_000n);
+    await e.ingresoBancario(r.m, 50_000n);
+    const op = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    exigir(
+      await e.tx((tx) =>
+        libro.anularEnvioAgencia(tx, {
+          operacionId: op,
+          iva: x(300n),
+          quien: 'central',
+          devolverComision: false,
+        }),
+      ),
+    );
+    const inflado = {
+      operacionId: op,
+      agenciaOrigenId: r.a,
+      comision: x(12_000n),
+      parteEnvia: x(10_700n),
+    };
+    const { cambios } = await e.cambios(() =>
+      e.tx((tx) => libro.devolverComisionAgencia(tx, inflado)),
+    );
+    expect(cambios).toEqual({
+      [`comision_agencia:${r.na}`]: -700n,
+      ingresos_send: -1_300n,
+      devoluciones_pendientes: 2_000n,
+    });
+  });
+
+  it('una entrega no pasa de lo que su operación debe devolver, ni se repite', async () => {
+    const r = await red(204_000n);
+    const [una, otra] = [
+      await e.envio(r.a, 100_000n, 2_000n, 700n),
+      await e.envio(r.a, 100_000n, 2_000n, 700n),
+    ];
+    for (const op of [una, otra]) {
+      exigir(
+        await e.tx((tx) =>
+          libro.anularEnvioAgencia(tx, {
+            operacionId: op,
+            iva: x(300n),
+            quien: 'central',
+            devolverComision: op === otra,
+          }),
+        ),
+      );
+    }
+    const devolucionId = crypto.randomUUID();
+    const entregar = (importe: bigint, id = devolucionId) =>
+      e.tx((tx) =>
+        libro.entregarDevolucion(tx, {
+          operacionId: una,
+          devolucionId: id,
+          agenciaId: r.a,
+          importe: x(importe),
+        }),
+      );
+    expect(await entregar(100_001n)).toEqual(NO_VALIDO);
+    exigir(await entregar(60_000n));
+    expect(await entregar(40_000n)).toEqual(NO_VALIDO);
+    // Dos a la vez por lo que queda: solo cabe una
+    const dos = await Promise.all([
+      entregar(40_000n, crypto.randomUUID()),
+      entregar(40_000n, crypto.randomUUID()),
+    ]);
+    expect(dos.filter((d) => d.ok)).toHaveLength(1);
+    expect(dos.filter((d) => !d.ok)).toEqual([NO_VALIDO]);
+  });
+
+  it('repetir el pago de un envío o de un retiro responde estado_no_valido', async () => {
+    const r = await red(102_000n);
+    const enAgencia = await e.envio(r.a, 100_000n, 2_000n, 700n);
+    const cliente = await clienteCon('REP', 200_000n);
+    const app = await e.operacion('envio_app');
+    const retiro = await e.operacion('retiro_monedero');
+    exigir(
+      await e.tx((tx) =>
+        libro.envioApp(tx, {
+          operacionId: app,
+          clienteId: cliente,
+          importe: x(100_000n),
+          comision: x(800n),
+        }),
+      ),
+    );
+    exigir(
+      await e.tx((tx) =>
+        libro.retiroReserva(tx, {
+          operacionId: retiro,
+          clienteId: cliente,
+          importe: x(5_000n),
+          comision: x(100n),
+        }),
+      ),
+    );
+    const pagos = [
+      () =>
+        e.tx((tx) =>
+          libro.pagoEnvioAgencia(tx, {
+            operacionId: enAgencia,
+            agenciaPagoId: r.a,
+            partePaga: x(700n),
+            iva: x(300n),
+          }),
+        ),
+      () =>
+        e.tx((tx) =>
+          libro.pagoEnvioApp(tx, {
+            operacionId: app,
+            agenciaPagoId: r.a,
+            partePaga: x(400n),
+            iva: x(120n),
+          }),
+        ),
+      () =>
+        e.tx((tx) =>
+          libro.retiroPago(tx, {
+            operacionId: retiro,
+            agenciaId: r.a,
+            parteAgente: x(50n),
+            iva: x(15n),
+          }),
+        ),
+    ];
+    for (const pagar of pagos) {
+      exigir(await pagar());
+      expect(await e.cambios(pagar)).toEqual({ resultado: NO_VALIDO, cambios: {} });
+    }
   });
 });
 
@@ -687,9 +871,6 @@ describe('incidencias', () => {
         libro.pagoEnvioAgencia(tx, {
           operacionId: op,
           agenciaPagoId: agencia,
-          importe: x(100_000n),
-          comision: x(2_000n),
-          parteEnvia: x(700n),
           partePaga: x(0n),
           iva: x(300n),
         }),
@@ -783,12 +964,9 @@ describe('incidencias', () => {
       await e.tx((tx) =>
         libro.anularEnvioAgencia(tx, {
           operacionId: op,
-          agenciaOrigenId: r.a,
-          importe: x(100_000n),
-          comision: x(2_000n),
-          parteEnvia: x(700n),
           iva: x(300n),
           quien: 'agente',
+          agenciaId: r.a,
         }),
       ),
     );
@@ -1027,9 +1205,6 @@ describe('dinero del master', () => {
         libro.pagoEnvioAgencia(tx, {
           operacionId: op,
           agenciaPagoId: pago.a,
-          importe: x(100_000n),
-          comision: x(2_000n),
-          parteEnvia: x(700n),
           partePaga: x(700n),
           iva: x(300n),
         }),
@@ -1203,9 +1378,6 @@ describe('reembolsos, salidas y transferencias devueltas', () => {
           libro.pagoEnvioAgencia(tx, {
             operacionId: op,
             agenciaPagoId: pago.a,
-            importe: x(100_000n),
-            comision: x(2_000n),
-            parteEnvia: x(0n),
             partePaga: x(0n),
             iva: x(1_000n),
           }),

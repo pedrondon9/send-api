@@ -13,14 +13,18 @@ import {
   registrar,
   type Asiento,
   type AsientoLeido,
+  type MovimientoLeido,
   type ResultadoDelLibro,
 } from './nucleo.js';
 import { bloquearMaster, masterDeLaEmpresa, redDeAgencia } from './red.js';
-import type { TipoDeAsiento } from './tablas.js';
+import { CLASE_DE_ASIENTO, type TipoDeAsiento } from './tablas.js';
 
 // Funciones con nombre para cada asiento de la tabla de docs/04. Nadie compone movimientos a mano
-// fuera de aquí. Los importes los calcula quien llama con el dominio (repartirEnvio,
-// calcularMonedero); el libro comprueba que encajan con lo ya escrito y con el tipo de master.
+// fuera de aquí. Al abrir una operación, los importes los calcula quien llama con el dominio
+// (repartirEnvio, calcularMonedero). Al cerrarla o anularla, el libro solo recibe la operación,
+// quién actúa y lo que no se puede deducir (la parte de quien paga y el IVA, que dependen de la
+// tarifa): el importe, la comisión y las cuentas los lee de su apertura. Si algo de lo que recibe
+// no encaja con ella, responde `estado_no_valido` y no escribe nada.
 
 // ─── Comprobaciones ───────────────────────────────────────────────────────────────────────
 
@@ -68,27 +72,53 @@ function importeEn(asiento: AsientoLeido, tipoCuenta: string): bigint {
     .reduce((s, m) => s + m.importe, 0n);
 }
 
-/**
- * El cierre de un envío o un retiro usa el importe y la comisión con que nació: lo que tiene su
- * apertura en `envios_pendientes` y `por_repartir`.
- */
-async function comprobarApertura(
+interface Apertura {
+  readonly asientos: readonly AsientoLeido[];
+  /** A: lo que espera en `envios_pendientes`. */
+  readonly importe: Xaf;
+  /** C: lo que se cobró de más sobre A. */
+  readonly comision: Xaf;
+  /** e: la parte de quien envió, ya en su `comision_agencia`. */
+  readonly parteEnvia: Xaf;
+  /** Quien puso el dinero: la agencia de origen, o el cliente en la app. */
+  readonly pagador: MovimientoLeido;
+}
+
+/** Lo que un cierre necesita de su operación, tal como se escribió al abrirla. */
+async function leerApertura(
   tx: Consultas,
   operacionId: string,
-  tipos: readonly TipoDeAsiento[],
-  importe: bigint,
-  porRepartir: bigint,
-): Promise<readonly AsientoLeido[]> {
+  tipo: 'envio_agencia' | 'envio_app' | 'retiro_reserva',
+): Promise<Apertura> {
   const asientos = await asientosDe(tx, { operacionId });
-  const apertura = unAsiento(asientos, tipos);
-  if (apertura === undefined) throw new ErrorDelLibro('La operación no tiene su apertura');
-  if (
-    importeEn(apertura, 'envios_pendientes') !== importe ||
-    importeEn(apertura, 'por_repartir') !== porRepartir
-  ) {
-    throw new ErrorDelLibro('El importe o la comisión no son los de la apertura');
+  const apertura = unAsiento(asientos, [tipo]);
+  const pagador = apertura?.movimientos.find((m) => m.importe < 0n);
+  if (apertura === undefined || pagador === undefined) {
+    throw new ErrorDelLibro('La operación no tiene su apertura');
   }
-  return asientos;
+  const importe = importeEn(apertura, 'envios_pendientes');
+  return {
+    asientos,
+    importe: importe as Xaf,
+    comision: (-pagador.importe - importe) as Xaf,
+    parteEnvia: importeEn(apertura, 'comision_agencia') as Xaf,
+    pagador,
+  };
+}
+
+/** La operación ya se pagó, se anuló o se invirtió. */
+function cerrada(asientos: readonly AsientoLeido[]): boolean {
+  return asientos.some((a) => a.tipo === 'inverso' || CLASE_DE_ASIENTO[a.tipo] === 'cierre');
+}
+
+function agenciaDe(movimiento: MovimientoLeido): string {
+  if (movimiento.agenciaId === null) throw new ErrorDelLibro('La cuenta no es de una agencia');
+  return movimiento.agenciaId;
+}
+
+/** Lo que se reparte al cerrar no cabe en la comisión que quedó por repartir. */
+function noCabe(apertura: Apertura, partes: readonly bigint[]): boolean {
+  return partes.reduce<bigint>((s, p) => s + p, apertura.parteEnvia) > apertura.comision;
 }
 
 // ─── Envíos ───────────────────────────────────────────────────────────────────────────────
@@ -130,12 +160,10 @@ export async function envioAgencia(
   });
 }
 
-export interface DatosPagoEnvioAgencia {
+export interface DatosPagoEnvio {
   readonly operacionId: string;
+  /** La que paga: la de la sesión. */
   readonly agenciaPagoId: string;
-  readonly importe: Xaf;
-  readonly comision: Xaf;
-  readonly parteEnvia: Xaf;
   readonly partePaga: Xaf;
   readonly iva: Xaf;
 }
@@ -146,17 +174,14 @@ export interface DatosPagoEnvioAgencia {
  */
 export async function pagoEnvioAgencia(
   tx: Consultas,
-  d: DatosPagoEnvioAgencia,
+  d: DatosPagoEnvio,
 ): Promise<ResultadoDelLibro<string>> {
-  noNegativo({ parteEnvia: d.parteEnvia, partePaga: d.partePaga, iva: d.iva });
-  noSuperaLaComision(d.comision, [d.parteEnvia, d.partePaga, d.iva]);
-  await comprobarApertura(
-    tx,
-    d.operacionId,
-    ['envio_agencia'],
-    d.importe,
-    d.comision - d.parteEnvia,
-  );
+  noNegativo({ partePaga: d.partePaga, iva: d.iva });
+  const apertura = await leerApertura(tx, d.operacionId, 'envio_agencia');
+  if (cerrada(apertura.asientos) || noCabe(apertura, [d.partePaga, d.iva])) {
+    return fallo('estado_no_valido');
+  }
+  const { importe, comision, parteEnvia } = apertura;
   const red = await redDeAgencia(tx, d.agenciaPagoId);
   sinComisionSiInterno(red.esEmpresa, d.partePaga);
   const ids = await idsDeCuentas(tx, {
@@ -170,14 +195,14 @@ export async function pagoEnvioAgencia(
     operacionId: d.operacionId,
     tipo: 'pago_envio_agencia',
     movimientos: [
-      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - d.importe },
-      { cuentaId: cuentaDe(ids, `agente:${d.agenciaPagoId}`), importe: d.importe },
-      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: -(d.comision - d.parteEnvia) },
+      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - importe },
+      { cuentaId: cuentaDe(ids, `agente:${d.agenciaPagoId}`), importe },
+      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: -(comision - parteEnvia) },
       { cuentaId: cuentaDe(ids, `comision_agencia:${d.agenciaPagoId}`), importe: d.partePaga },
       { cuentaId: cuentaDe(ids, 'iva_por_pagar'), importe: d.iva },
       {
         cuentaId: cuentaDe(ids, 'ingresos_send'),
-        importe: d.comision - d.parteEnvia - d.partePaga - d.iva,
+        importe: comision - parteEnvia - d.partePaga - d.iva,
       },
     ],
   });
@@ -212,26 +237,20 @@ export async function envioApp(
   });
 }
 
-export interface DatosPagoEnvioApp {
-  readonly operacionId: string;
-  readonly agenciaPagoId: string;
-  readonly importe: Xaf;
-  readonly comision: Xaf;
-  readonly partePaga: Xaf;
-  readonly iva: Xaf;
-}
-
 /**
  * envios_pendientes −A · agente pago +A · por_repartir −C · comision_agencia pago +p · iva +v ·
  * ingresos_send +(C−p−v)
  */
 export async function pagoEnvioApp(
   tx: Consultas,
-  d: DatosPagoEnvioApp,
+  d: DatosPagoEnvio,
 ): Promise<ResultadoDelLibro<string>> {
   noNegativo({ partePaga: d.partePaga, iva: d.iva });
-  noSuperaLaComision(d.comision, [d.partePaga, d.iva]);
-  await comprobarApertura(tx, d.operacionId, ['envio_app'], d.importe, d.comision);
+  const apertura = await leerApertura(tx, d.operacionId, 'envio_app');
+  if (cerrada(apertura.asientos) || noCabe(apertura, [d.partePaga, d.iva])) {
+    return fallo('estado_no_valido');
+  }
+  const { importe, comision } = apertura;
   const red = await redDeAgencia(tx, d.agenciaPagoId);
   sinComisionSiInterno(red.esEmpresa, d.partePaga);
   const ids = await idsDeCuentas(tx, {
@@ -245,12 +264,12 @@ export async function pagoEnvioApp(
     operacionId: d.operacionId,
     tipo: 'pago_envio_app',
     movimientos: [
-      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - d.importe },
-      { cuentaId: cuentaDe(ids, `agente:${d.agenciaPagoId}`), importe: d.importe },
-      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: 0n - d.comision },
+      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - importe },
+      { cuentaId: cuentaDe(ids, `agente:${d.agenciaPagoId}`), importe },
+      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: 0n - comision },
       { cuentaId: cuentaDe(ids, `comision_agencia:${d.agenciaPagoId}`), importe: d.partePaga },
       { cuentaId: cuentaDe(ids, 'iva_por_pagar'), importe: d.iva },
-      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: d.comision - d.partePaga - d.iva },
+      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: comision - d.partePaga - d.iva },
     ],
   });
 }
@@ -330,9 +349,8 @@ export async function retiroReserva(
 
 export interface DatosRetiroPago {
   readonly operacionId: string;
+  /** La que paga: la de la sesión. */
   readonly agenciaId: string;
-  readonly importe: Xaf;
-  readonly comision: Xaf;
   readonly parteAgente: Xaf;
   readonly iva: Xaf;
 }
@@ -346,15 +364,11 @@ export async function retiroPago(
   d: DatosRetiroPago,
 ): Promise<ResultadoDelLibro<string>> {
   noNegativo({ parteAgente: d.parteAgente, iva: d.iva });
-  noSuperaLaComision(d.comision, [d.parteAgente, d.iva]);
-  const asientos = await comprobarApertura(
-    tx,
-    d.operacionId,
-    ['retiro_reserva'],
-    d.importe,
-    d.comision,
-  );
-  if (asientos.some((a) => a.tipo === 'inverso')) return fallo('estado_no_valido');
+  const apertura = await leerApertura(tx, d.operacionId, 'retiro_reserva');
+  if (cerrada(apertura.asientos) || noCabe(apertura, [d.parteAgente, d.iva])) {
+    return fallo('estado_no_valido');
+  }
+  const { importe, comision } = apertura;
   const red = await redDeAgencia(tx, d.agenciaId);
   sinComisionSiInterno(red.esEmpresa, d.parteAgente);
   const ids = await idsDeCuentas(tx, {
@@ -368,12 +382,12 @@ export async function retiroPago(
     operacionId: d.operacionId,
     tipo: 'retiro_pago',
     movimientos: [
-      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - d.importe },
-      { cuentaId: cuentaDe(ids, `agente:${d.agenciaId}`), importe: d.importe },
-      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: 0n - d.comision },
+      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - importe },
+      { cuentaId: cuentaDe(ids, `agente:${d.agenciaId}`), importe },
+      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: 0n - comision },
       { cuentaId: cuentaDe(ids, `comision_agencia:${d.agenciaId}`), importe: d.parteAgente },
       { cuentaId: cuentaDe(ids, 'iva_por_pagar'), importe: d.iva },
-      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: d.comision - d.parteAgente - d.iva },
+      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: comision - d.parteAgente - d.iva },
     ],
   });
 }
@@ -416,13 +430,13 @@ export interface AnulacionEscrita {
 
 export type DatosAnulacionEnvioAgencia = {
   readonly operacionId: string;
-  readonly agenciaOrigenId: string;
-  readonly importe: Xaf;
-  readonly comision: Xaf;
-  readonly parteEnvia: Xaf;
   readonly iva: Xaf;
 } & (
-  | { readonly quien: 'agente' }
+  | {
+      readonly quien: 'agente';
+      /** La de la sesión. Solo anula la de origen. */
+      readonly agenciaId: string;
+    }
   /** «Devolver comisión» con un envío pendiente va en la misma transacción que la anulación. */
   | { readonly quien: 'central'; readonly devolverComision: boolean }
 );
@@ -440,21 +454,18 @@ export async function anularEnvioAgencia(
   tx: Consultas,
   d: DatosAnulacionEnvioAgencia,
 ): Promise<ResultadoDelLibro<AnulacionEscrita>> {
-  noNegativo({ parteEnvia: d.parteEnvia, iva: d.iva });
-  noSuperaLaComision(d.comision, [d.parteEnvia, d.iva]);
-  const red = await redDeAgencia(tx, d.agenciaOrigenId);
+  noNegativo({ iva: d.iva });
+  const apertura = await leerApertura(tx, d.operacionId, 'envio_agencia');
+  const { importe, comision, parteEnvia } = apertura;
+  const origen = agenciaDe(apertura.pagador);
+  if ((d.quien === 'agente' && d.agenciaId !== origen) || noCabe(apertura, [d.iva])) {
+    return fallo('estado_no_valido');
+  }
+  const red = await redDeAgencia(tx, origen);
   // Anular y empezar la liquidación bloquean los dos al master (docs/04)
   await bloquearMaster(tx, red.masterId);
-  const asientos = await comprobarApertura(
-    tx,
-    d.operacionId,
-    ['envio_agencia'],
-    d.importe,
-    d.comision - d.parteEnvia,
-  );
-  if (
-    unAsiento(asientos, ['pago_envio_agencia', 'anulacion_envio_agente', 'anulacion_envio_central'])
-  ) {
+  // El estado se lee después del bloqueo; la apertura no cambia nunca
+  if (cerrada(await asientosDe(tx, { operacionId: d.operacionId }))) {
     return fallo('estado_no_valido');
   }
   const devolver = d.quien === 'central' && d.devolverComision;
@@ -467,8 +478,8 @@ export async function anularEnvioAgencia(
       'devoluciones_pendientes',
     ],
     deAgencia: [
-      [d.agenciaOrigenId, 'agente'],
-      [d.agenciaOrigenId, 'comision_agencia'],
+      [origen, 'agente'],
+      [origen, 'comision_agencia'],
     ],
     deMaster: [
       [red.masterId, 'comision_master'],
@@ -477,7 +488,7 @@ export async function anularEnvioAgencia(
   });
   const destino =
     d.quien === 'agente'
-      ? cuentaDe(ids, `agente:${d.agenciaOrigenId}`)
+      ? cuentaDe(ids, `agente:${origen}`)
       : cuentaDe(ids, 'devoluciones_pendientes');
   const delAsiento = [
     cuentaDe(ids, 'envios_pendientes'),
@@ -488,7 +499,7 @@ export async function anularEnvioAgencia(
   ];
   const deLaDevolucion = devolver
     ? [
-        cuentaDe(ids, `comision_agencia:${d.agenciaOrigenId}`),
+        cuentaDe(ids, `comision_agencia:${origen}`),
         cuentaDe(ids, `comision_master:${red.masterId}`),
         cuentaDe(ids, `master:${red.masterId}`),
         cuentaDe(ids, 'devoluciones_pendientes'),
@@ -501,11 +512,11 @@ export async function anularEnvioAgencia(
     operacionId: d.operacionId,
     tipo: d.quien === 'agente' ? 'anulacion_envio_agente' : 'anulacion_envio_central',
     movimientos: [
-      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - d.importe },
-      { cuentaId: destino, importe: d.importe },
-      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: -(d.comision - d.parteEnvia) },
+      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - importe },
+      { cuentaId: destino, importe },
+      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: -(comision - parteEnvia) },
       { cuentaId: cuentaDe(ids, 'iva_por_pagar'), importe: d.iva },
-      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: d.comision - d.parteEnvia - d.iva },
+      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: comision - parteEnvia - d.iva },
     ],
   });
   if (!anulacion.ok) return anulacion;
@@ -518,10 +529,10 @@ export async function anularEnvioAgencia(
   };
   const devolucion = await escribirDevolucionAgencia(tx, {
     operacionId: d.operacionId,
-    comision: d.comision,
-    parteEnvia: d.parteEnvia,
+    comision,
+    parteEnvia,
     cuentas: {
-      comisionAgencia: cuentaDe(ids, `comision_agencia:${d.agenciaOrigenId}`),
+      comisionAgencia: cuentaDe(ids, `comision_agencia:${origen}`),
       comisionMaster: cuentaDe(ids, `comision_master:${red.masterId}`),
       master: cuentaDe(ids, `master:${red.masterId}`),
       ingresos: cuentaDe(ids, 'ingresos_send'),
@@ -585,38 +596,30 @@ async function escribirDevolucionAgencia(
   });
 }
 
-export interface DatosDevolverComisionAgencia {
-  readonly operacionId: string;
-  readonly agenciaOrigenId: string;
-  readonly comision: Xaf;
-  readonly parteEnvia: Xaf;
-}
-
-/** «Devolver comisión» de un envío en agencia ya anulado: crea una devolución de C. */
+/**
+ * «Devolver comisión» de un envío en agencia ya anulado: crea una devolución de C, tomada de la
+ * red que lo envió.
+ */
 export async function devolverComisionAgencia(
   tx: Consultas,
-  d: DatosDevolverComisionAgencia,
+  d: { readonly operacionId: string },
 ): Promise<ResultadoDelLibro<DevolucionDeComisionEscrita>> {
-  noNegativo({ parteEnvia: d.parteEnvia });
-  noSuperaLaComision(d.comision, [d.parteEnvia]);
-  const red = await redDeAgencia(tx, d.agenciaOrigenId);
+  const { comision, parteEnvia, pagador } = await leerApertura(tx, d.operacionId, 'envio_agencia');
+  const origen = agenciaDe(pagador);
+  const red = await redDeAgencia(tx, origen);
   await bloquearMaster(tx, red.masterId);
   const asientos = await asientosDe(tx, { operacionId: d.operacionId });
-  const apertura = unAsiento(asientos, ['envio_agencia']);
-  if (apertura === undefined || importeEn(apertura, 'por_repartir') !== d.comision - d.parteEnvia) {
-    throw new ErrorDelLibro('La comisión no es la del envío');
-  }
   if (unAsiento(asientos, ['devolver_comision_agencia'])) return fallo('estado_no_valido');
   const ids = await idsDeCuentas(tx, {
     unicas: ['ingresos_send', 'devoluciones_pendientes'],
-    deAgencia: [[d.agenciaOrigenId, 'comision_agencia']],
+    deAgencia: [[origen, 'comision_agencia']],
     deMaster: [
       [red.masterId, 'comision_master'],
       [red.masterId, 'master'],
     ],
   });
   const cuentasDevolucion: CuentasDeLaDevolucion = {
-    comisionAgencia: cuentaDe(ids, `comision_agencia:${d.agenciaOrigenId}`),
+    comisionAgencia: cuentaDe(ids, `comision_agencia:${origen}`),
     comisionMaster: cuentaDe(ids, `comision_master:${red.masterId}`),
     master: cuentaDe(ids, `master:${red.masterId}`),
     ingresos: cuentaDe(ids, 'ingresos_send'),
@@ -625,8 +628,8 @@ export async function devolverComisionAgencia(
   const cuentas = await bloquearCuentas(tx, Object.values(cuentasDevolucion));
   return escribirDevolucionAgencia(tx, {
     operacionId: d.operacionId,
-    comision: d.comision,
-    parteEnvia: d.parteEnvia,
+    comision,
+    parteEnvia,
     cuentas: cuentasDevolucion,
     saldo: (id) => {
       const cuenta = cuentas.get(id);
@@ -636,15 +639,18 @@ export async function devolverComisionAgencia(
   });
 }
 
-export interface DatosAnulacionEnvioApp {
+export type DatosAnulacionEnvioApp = {
   readonly operacionId: string;
-  readonly clienteId: string;
-  readonly importe: Xaf;
-  readonly comision: Xaf;
   readonly iva: Xaf;
-  /** Además, ingresos_send −C · cliente +C, en la misma transacción. */
-  readonly devolverComision: boolean;
-}
+} & (
+  | {
+      readonly quien: 'cliente';
+      /** El de la sesión. Solo anula quien envió. */
+      readonly clienteId: string;
+    }
+  /** Con «devolver comisión», además, ingresos_send −C · cliente +C, en la misma transacción. */
+  | { readonly quien: 'central'; readonly devolverComision: boolean }
+);
 
 export interface AnulacionAppEscrita {
   readonly asientoId: string;
@@ -657,31 +663,35 @@ export async function anularEnvioApp(
   d: DatosAnulacionEnvioApp,
 ): Promise<ResultadoDelLibro<AnulacionAppEscrita>> {
   noNegativo({ iva: d.iva });
-  noSuperaLaComision(d.comision, [d.iva]);
-  const asientos = await comprobarApertura(tx, d.operacionId, ['envio_app'], d.importe, d.comision);
-  if (unAsiento(asientos, ['pago_envio_app', 'anulacion_envio_app'])) {
+  const apertura = await leerApertura(tx, d.operacionId, 'envio_app');
+  const { importe, comision, pagador } = apertura;
+  if (
+    (d.quien === 'cliente' && d.clienteId !== pagador.clienteId) ||
+    cerrada(apertura.asientos) ||
+    noCabe(apertura, [d.iva])
+  ) {
     return fallo('estado_no_valido');
   }
+  const cliente = pagador.cuentaId;
   const ids = await idsDeCuentas(tx, {
     unicas: ['envios_pendientes', 'por_repartir', 'iva_por_pagar', 'ingresos_send'],
-    deCliente: [d.clienteId],
   });
-  await bloquearCuentas(tx, ids.values());
-  const cliente = cuentaDe(ids, `cliente:${d.clienteId}`);
+  await bloquearCuentas(tx, [...ids.values(), cliente]);
   const anulacion = await escribir(tx, {
     operacionId: d.operacionId,
     tipo: 'anulacion_envio_app',
     movimientos: [
-      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - d.importe },
-      { cuentaId: cliente, importe: d.importe },
-      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: 0n - d.comision },
+      { cuentaId: cuentaDe(ids, 'envios_pendientes'), importe: 0n - importe },
+      { cuentaId: cliente, importe },
+      { cuentaId: cuentaDe(ids, 'por_repartir'), importe: 0n - comision },
       { cuentaId: cuentaDe(ids, 'iva_por_pagar'), importe: d.iva },
-      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: d.comision - d.iva },
+      { cuentaId: cuentaDe(ids, 'ingresos_send'), importe: comision - d.iva },
     ],
   });
   if (!anulacion.ok) return anulacion;
-  if (!d.devolverComision) return exito({ asientoId: anulacion.valor, devolucionAsientoId: null });
-  const devolucion = await escribirDevolucionApp(tx, d.operacionId, cliente, ids, d.comision);
+  if (d.quien === 'cliente' || !d.devolverComision)
+    return exito({ asientoId: anulacion.valor, devolucionAsientoId: null });
+  const devolucion = await escribirDevolucionApp(tx, d.operacionId, cliente, ids, comision);
   if (!devolucion.ok) return devolucion;
   return exito({ asientoId: anulacion.valor, devolucionAsientoId: devolucion.valor });
 }
@@ -704,35 +714,31 @@ async function escribirDevolucionApp(
   });
 }
 
-/** «Devolver comisión» de un envío de la app ya anulado: ingresos_send −C · cliente +C. */
+/** «Devolver comisión» de un envío de la app ya anulado: ingresos_send −C · quien envió +C. */
 export async function devolverComisionApp(
   tx: Consultas,
-  d: { readonly operacionId: string; readonly clienteId: string; readonly comision: Xaf },
+  d: { readonly operacionId: string },
 ): Promise<ResultadoDelLibro<string>> {
-  const asientos = await asientosDe(tx, { operacionId: d.operacionId });
-  const apertura = unAsiento(asientos, ['envio_app']);
-  if (apertura === undefined || importeEn(apertura, 'por_repartir') !== d.comision) {
-    throw new ErrorDelLibro('La comisión no es la del envío');
-  }
+  const { asientos, comision, pagador } = await leerApertura(tx, d.operacionId, 'envio_app');
   if (unAsiento(asientos, ['devolver_comision_app'])) return fallo('estado_no_valido');
-  const ids = await idsDeCuentas(tx, { unicas: ['ingresos_send'], deCliente: [d.clienteId] });
-  return escribirDevolucionApp(
-    tx,
-    d.operacionId,
-    cuentaDe(ids, `cliente:${d.clienteId}`),
-    ids,
-    d.comision,
-  );
+  const ids = await idsDeCuentas(tx, { unicas: ['ingresos_send'] });
+  return escribirDevolucionApp(tx, d.operacionId, pagador.cuentaId, ids, comision);
 }
 
 // ─── Devoluciones de efectivo e incidencias ───────────────────────────────────────────────
 
-/** devoluciones_pendientes −D · agente que entrega +D. Solo la agencia que entrega lo recibe. */
+/**
+ * devoluciones_pendientes −D · agente que entrega +D. Solo la agencia que entrega lo recibe. D no
+ * se puede leer de un asiento, porque una operación puede tener varias devoluciones: no pasa de lo
+ * que a esta operación le queda por entregar. Se lee con `devoluciones_pendientes` bloqueada, así
+ * que dos entregas a la vez no lo superan.
+ */
 export async function entregarDevolucion(
   tx: Consultas,
   d: {
     readonly operacionId: string;
     readonly devolucionId: string;
+    /** La que entrega: la de la sesión. */
     readonly agenciaId: string;
     readonly importe: Xaf;
   },
@@ -742,6 +748,12 @@ export async function entregarDevolucion(
     unicas: ['devoluciones_pendientes'],
     deAgencia: [[d.agenciaId, 'agente']],
   });
+  await bloquearCuentas(tx, ids.values());
+  const asientos = await asientosDe(tx, { operacionId: d.operacionId });
+  const porEntregar = asientos.reduce((s, a) => s + importeEn(a, 'devoluciones_pendientes'), 0n);
+  if (d.importe > porEntregar || asientos.some((a) => a.devolucionId === d.devolucionId)) {
+    return fallo('estado_no_valido');
+  }
   return escribir(tx, {
     operacionId: d.operacionId,
     tipo: 'entrega_devolucion',
