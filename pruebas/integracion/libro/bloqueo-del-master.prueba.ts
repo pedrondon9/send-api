@@ -142,17 +142,19 @@ async function esperaAlMaster(masterId: string, operacion: Operacion): Promise<v
       terminada = true;
     });
     enMarcha = resultado.catch(() => undefined);
-    // Termina en cuanto espera, o en cuanto acaba sin haber esperado
-    let consulta: string | undefined;
-    while (!terminada && consulta === undefined) {
-      const { rows } = await base.consultas.execute<{ query: string }>(
-        sql`SELECT query FROM pg_stat_activity
-            WHERE application_name = 'prueba' AND wait_event_type = 'Lock'`,
+    // Hasta que espera al bloquear el master, o hasta que acaba sin haberlo hecho: si esperase por
+    // otra cosa, la cortaría BD_ESPERA_BLOQUEO_MS. Se busca la consulta entera, porque
+    // pg_stat_activity puede dar la espera de ahora con el texto de la consulta anterior
+    let espera = false;
+    while (!terminada && !espera) {
+      const { rows } = await base.consultas.execute(
+        sql`SELECT 1 FROM pg_stat_activity
+            WHERE application_name = 'prueba' AND wait_event_type = 'Lock'
+              AND query ~ 'FROM "master" .* FOR UPDATE'`,
       );
-      consulta = rows[0]?.query;
+      espera = rows.length > 0;
     }
-    expect(terminada).toBe(false);
-    expect(consulta).toMatch(/FROM "master" .* FOR UPDATE/);
+    expect({ espera, terminada }).toEqual({ espera: true, terminada: false });
     await otra.query('COMMIT');
     exigir(await resultado);
   } finally {
