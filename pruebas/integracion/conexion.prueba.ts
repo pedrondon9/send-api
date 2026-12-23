@@ -301,7 +301,7 @@ describe('plazos que solo cubre una opción', () => {
 
   it('una transacción quieta se corta por idle_in_transaction_session_timeout', async () => {
     await conBase(
-      { BD_ESPERA_INACTIVA_MS: '500', BD_ESPERA_TRANSACCION_MS: '59000' },
+      { BD_ESPERA_INACTIVA_MS: '500', BD_ESPERA_TRANSACCION_MS: '50000' },
       async (otra) => {
         await expect(
           otra.transaccion(async (tx) => {
