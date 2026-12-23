@@ -278,6 +278,75 @@ it.each([
   expect(salida).not.toContain('"nivel":"error"');
 });
 
+describe('BD_ESPERA_BLOQUEO_MS frente a deadlock_timeout', () => {
+  const PROGRAMAS = [
+    ['api', 'API en marcha'],
+    ['trabajador', 'Trabajador en marcha'],
+  ] as const;
+
+  it.each(PROGRAMAS)(
+    '%s no arranca si no es mayor que deadlock_timeout',
+    async (programa, mensaje) => {
+      // El servidor de pruebas usa el valor por omisión: 1 s
+      for (const espera of ['1000', '400']) {
+        const { codigo, salida } = await ejecutar(
+          programa,
+          variablesDe(contenedor, { PUERTO: '0', BD_ESPERA_BLOQUEO_MS: espera }),
+          mensaje,
+        );
+        expect(codigo).toBe(1);
+        expect(salida).toContain('BD_ESPERA_BLOQUEO_MS debe ser mayor que deadlock_timeout');
+        expect(salida).toContain('(1000 ms)');
+        expect(salida).not.toContain(mensaje);
+      }
+    },
+  );
+
+  it.each(PROGRAMAS)(
+    '%s lee el valor del servidor para su usuario, en otra unidad',
+    async (programa, mensaje) => {
+      const cambiar = (consulta: string) =>
+        conCliente(contenedor, 'postgres', (c) => c.query(consulta));
+      await cambiar("ALTER ROLE api_aplicacion SET deadlock_timeout = '250ms'");
+      try {
+        const arranca = await ejecutar(
+          programa,
+          variablesDe(contenedor, { PUERTO: '0', BD_ESPERA_BLOQUEO_MS: '300' }),
+          mensaje,
+        );
+        expect(arranca.salida).toContain(mensaje);
+        const noArranca = await ejecutar(
+          programa,
+          variablesDe(contenedor, { PUERTO: '0', BD_ESPERA_BLOQUEO_MS: '250' }),
+          mensaje,
+        );
+        expect(noArranca.codigo).toBe(1);
+        expect(noArranca.salida).toContain('(250 ms)');
+      } finally {
+        await cambiar('ALTER ROLE api_aplicacion RESET deadlock_timeout');
+      }
+    },
+  );
+
+  it.each(PROGRAMAS)(
+    '%s arranca si la base no contesta, y lo avisa (decisión 61)',
+    async (programa, mensaje) => {
+      // Un puerto en el que nadie escucha
+      const cerrado = createServer().listen(0, '127.0.0.1');
+      await new Promise((r) => cerrado.once('listening', r));
+      const puerto = (cerrado.address() as AddressInfo).port;
+      await new Promise((r) => cerrado.close(r));
+      const destino = new URL(urlDe(contenedor, 'api_aplicacion'));
+      destino.host = `127.0.0.1:${String(puerto)}`;
+      const variables = variablesDe(contenedor, { PUERTO: '0', BD_ESPERA_BLOQUEO_MS: '400' });
+      variables['BD_URL_APLICACION'] = destino.toString();
+      const { salida } = await ejecutar(programa, variables, mensaje);
+      expect(salida).toContain('BD_ESPERA_BLOQUEO_MS no se ha comparado con deadlock_timeout');
+      expect(salida).toContain(mensaje);
+    },
+  );
+});
+
 describe('plazos que solo cubre una opción', () => {
   /** Una BaseDeDatos aparte, con plazos propios, que se cierra al terminar. */
   async function conBase(
@@ -301,7 +370,7 @@ describe('plazos que solo cubre una opción', () => {
 
   it('una transacción quieta se corta por idle_in_transaction_session_timeout', async () => {
     await conBase(
-      { BD_ESPERA_INACTIVA_MS: '500', BD_ESPERA_TRANSACCION_MS: '59000' },
+      { BD_ESPERA_INACTIVA_MS: '500', BD_ESPERA_TRANSACCION_MS: '50000' },
       async (otra) => {
         await expect(
           otra.transaccion(async (tx) => {

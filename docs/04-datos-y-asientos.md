@@ -31,7 +31,9 @@
 **Respuestas de idempotencia.** Pueden contener códigos de cobro y números de cuenta. Se guardan cifradas con la clave de datos, nunca incluyen un enlace de invitación y un trabajo periódico las borra, junto con su clave, a las 24 horas.
 
 ## Restricciones en la base
-- `movimiento.importe <> 0`.
+- `movimiento.importe <> 0`, y una cuenta como mucho una vez por asiento.
+- El saldo lo actualiza un disparador al insertar cada movimiento; cualquier otro `UPDATE` de una cuenta falla, y una cuenta nace con saldo 0. Las de un master y de una agencia se crean con ellos (decisión 67). Un asiento solo recibe movimientos en la transacción que lo crea.
+- Cada asiento tiene una clase y no se repite la clase en una operación: un envío se paga o se anula, un retiro se paga o se invierte, un reembolso se aprueba o se invierte. Los de entrega van por devolución y los de incidencia por incidencia, con la misma clase para las dos resoluciones. Un disparador comprueba que el tipo cabe en el de la operación, que un cierre sigue a su apertura, que «devolver comisión» sigue a una anulación y que una transferencia devuelta sigue a una transferencia.
 - Un disparador diferido comprueba al confirmar que cada asiento suma cero y tiene al menos dos movimientos.
 - `cuenta.saldo >= 0` en todas las cuentas, salvo `banco_respaldo` e `ingresos_send`.
 - **`agencia.master_id`:** obligatorio, sin permiso de `UPDATE` y con un disparador que rechaza cualquier cambio.
@@ -190,4 +192,4 @@ Anular un envío y empezar la liquidación bloquean las dos la fila del master, 
 15. `fondos_por_devolver` solo sube desde `banco_respaldo` o al anular una salida suya, y solo baja hacia `salidas_reservadas` para una cuenta bancaria de ese master, o hacia `ingresos_send` para compensar una reclamación contra él.
 16. En cada reclamación, lo compensado es la suma de sus asientos y no pasa de su importe. `saldada` si es igual. El importe de cada una es lo que `ingresos_send` adelantó en su incidencia.
 
-`pnpm libro:verificar` comprueba los dieciséis. Se ejecuta en las pruebas, cada noche y antes de cada despliegue.
+`pnpm libro:verificar` comprueba los dieciséis. Se ejecuta en las pruebas, cada noche y antes de cada despliegue. Desde la fase 04 comprueba completos el 1 y el 2, y en parte el 8, 10, 11, 12, 13 y 15, con la tabla de asientos leída por cuentas (`src/modulos/libro/flujos.ts`): cualquier movimiento de una cuenta en un asiento que no la admite es un problema. Los demás se completan en su fase (`docs/ESTADO.md`).

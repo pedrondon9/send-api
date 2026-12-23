@@ -24,7 +24,8 @@
     "migracion:nueva": "drizzle-kit generate",
     "contrato:exportar": "pnpm compilar && node dist/exportar-contrato.js",
     "contrato:comprobar": "pnpm compilar && node dist/comprobar-contrato.js",
-    "contrato:publicar": "pnpm compilar && node dist/comprobar-contrato.js --publicar"
+    "contrato:publicar": "pnpm compilar && node dist/comprobar-contrato.js --publicar",
+    "libro:verificar": "pnpm compilar && node --env-file-if-exists=.env dist/verificar-libro.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",

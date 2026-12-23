@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { BaseDeDatos } from './infra/base-de-datos/base-de-datos.js';
 import type { Configuracion } from './infra/configuracion/configuracion.js';
 import { registroParaNest, type Registro } from './infra/registros/registro.js';
 import { TrabajadorModule } from './trabajador.module.js';
@@ -14,6 +15,8 @@ export interface Senales {
 export interface TrabajadorEnMarcha {
   /** Se cumple cuando, tras una señal, el trabajador ha cerrado todo. Falla si no ha podido. */
   readonly parado: Promise<undefined>;
+  /** Para lo que el programa comprueba al arrancar (`trabajador.ts`). */
+  readonly base: BaseDeDatos;
 }
 
 /**
@@ -48,5 +51,5 @@ export async function crearTrabajador(
   };
   senales.once('SIGTERM', parar('SIGTERM'));
   senales.once('SIGINT', parar('SIGINT'));
-  return { parado };
+  return { parado, base: trabajador.get(BaseDeDatos) };
 }

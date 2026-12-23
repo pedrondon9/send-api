@@ -8,6 +8,20 @@
       "when": 1797696550741,
       "tag": "0000_permisos-de-migraciones",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798022518314,
+      "tag": "0001_libro-tablas",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798022519719,
+      "tag": "0002_libro-reglas",
+      "breakpoints": true
     }
   ]
 }

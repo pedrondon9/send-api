@@ -1,0 +1,789 @@
+{
+  "id": "be239f60-36de-4f60-a5da-ea61ff0b5fbf",
+  "prevId": "f1de84d7-7eff-4228-84a9-77147e006aa8",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.agencia": {
+      "name": "agencia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "master_id": {
+          "name": "master_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'invitada'"
+        },
+        "creada_en": {
+          "name": "creada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "agencia_master": {
+          "name": "agencia_master",
+          "columns": [
+            {
+              "expression": "master_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agencia_master_id_master_id_fk": {
+          "name": "agencia_master_id_master_id_fk",
+          "tableFrom": "agencia",
+          "tableTo": "master",
+          "columnsFrom": [
+            "master_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "agencia_estado": {
+          "name": "agencia_estado",
+          "value": "\"agencia\".\"estado\" IN ('invitada', 'activa', 'bloqueada', 'desactivada')"
+        },
+        "agencia_nombre": {
+          "name": "agencia_nombre",
+          "value": "length(btrim(\"agencia\".\"nombre\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.asiento": {
+      "name": "asiento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "operacion_id": {
+          "name": "operacion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clase": {
+          "name": "clase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "devolucion_id": {
+          "name": "devolucion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "incidencia_id": {
+          "name": "incidencia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asiento_inverso_de": {
+          "name": "asiento_inverso_de",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "asiento_una_clase_por_operacion": {
+          "name": "asiento_una_clase_por_operacion",
+          "columns": [
+            {
+              "expression": "operacion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "clase",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"asiento\".\"devolucion_id\" IS NULL AND \"asiento\".\"incidencia_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asiento_una_entrega_por_devolucion": {
+          "name": "asiento_una_entrega_por_devolucion",
+          "columns": [
+            {
+              "expression": "devolucion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "clase",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asiento_un_paso_por_incidencia": {
+          "name": "asiento_un_paso_por_incidencia",
+          "columns": [
+            {
+              "expression": "incidencia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "clase",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asiento_un_inverso": {
+          "name": "asiento_un_inverso",
+          "columns": [
+            {
+              "expression": "asiento_inverso_de",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asiento_operacion": {
+          "name": "asiento_operacion",
+          "columns": [
+            {
+              "expression": "operacion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "asiento_operacion_id_operacion_id_fk": {
+          "name": "asiento_operacion_id_operacion_id_fk",
+          "tableFrom": "asiento",
+          "tableTo": "operacion",
+          "columnsFrom": [
+            "operacion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "asiento_asiento_inverso_de_asiento_id_fk": {
+          "name": "asiento_asiento_inverso_de_asiento_id_fk",
+          "tableFrom": "asiento",
+          "tableTo": "asiento",
+          "columnsFrom": [
+            "asiento_inverso_de"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "asiento_tipo": {
+          "name": "asiento_tipo",
+          "value": "\"asiento\".\"tipo\" IN ('envio_agencia', 'envio_app', 'pago_envio_agencia', 'pago_envio_app', 'anulacion_envio_agente', 'anulacion_envio_central', 'anulacion_envio_app', 'devolver_comision_agencia', 'devolver_comision_app', 'recarga_monedero', 'retiro_reserva', 'retiro_pago', 'entrega_devolucion', 'incidencia_abrir', 'incidencia_completar', 'incidencia_a_favor_de_quien_reclama', 'incidencia_a_favor_de_la_agencia', 'recarga_master_banco', 'recarga_tesoreria', 'recarga_agente', 'retirada_agente', 'recogida_comision', 'comision_a_saldo', 'reembolso_peticion', 'reembolso_aprobacion', 'transferencia_devuelta', 'compensacion_reclamacion', 'reinversion', 'aportacion_capital', 'salida_central_peticion', 'salida_central_transferencia', 'inverso')"
+        },
+        "asiento_inverso": {
+          "name": "asiento_inverso",
+          "value": "(\"asiento\".\"tipo\" = 'inverso') = (\"asiento\".\"asiento_inverso_de\" IS NOT NULL)"
+        },
+        "asiento_entrega": {
+          "name": "asiento_entrega",
+          "value": "(\"asiento\".\"tipo\" = 'entrega_devolucion') = (\"asiento\".\"devolucion_id\" IS NOT NULL)"
+        },
+        "asiento_incidencia": {
+          "name": "asiento_incidencia",
+          "value": "(\"asiento\".\"tipo\" LIKE 'incidencia\\_%') = (\"asiento\".\"incidencia_id\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cuenta": {
+      "name": "cuenta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "master_id": {
+          "name": "master_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agencia_id": {
+          "name": "agencia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cliente_id": {
+          "name": "cliente_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "saldo": {
+          "name": "saldo",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "version": {
+          "name": "version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "creada_en": {
+          "name": "creada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cuenta_master": {
+          "name": "cuenta_master",
+          "columns": [
+            {
+              "expression": "master_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cuenta_agencia": {
+          "name": "cuenta_agencia",
+          "columns": [
+            {
+              "expression": "agencia_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cuenta_master_id_master_id_fk": {
+          "name": "cuenta_master_id_master_id_fk",
+          "tableFrom": "cuenta",
+          "tableTo": "master",
+          "columnsFrom": [
+            "master_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cuenta_agencia_id_agencia_id_fk": {
+          "name": "cuenta_agencia_id_agencia_id_fk",
+          "tableFrom": "cuenta",
+          "tableTo": "agencia",
+          "columnsFrom": [
+            "agencia_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cuenta_una_por_titular": {
+          "name": "cuenta_una_por_titular",
+          "nullsNotDistinct": true,
+          "columns": [
+            "tipo",
+            "master_id",
+            "agencia_id",
+            "cliente_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "cuenta_titular": {
+          "name": "cuenta_titular",
+          "value": "CASE\n        WHEN \"cuenta\".\"tipo\" IN ('banco_respaldo', 'tesoreria_central', 'salidas_reservadas', 'envios_pendientes', 'devoluciones_pendientes', 'por_repartir', 'iva_por_pagar', 'ingresos_send')\n          THEN num_nonnulls(\"cuenta\".\"master_id\", \"cuenta\".\"agencia_id\", \"cuenta\".\"cliente_id\") = 0\n        WHEN \"cuenta\".\"tipo\" IN ('master', 'comision_master', 'reembolsos_reservados', 'fondos_por_devolver')\n          THEN \"cuenta\".\"master_id\" IS NOT NULL AND num_nonnulls(\"cuenta\".\"agencia_id\", \"cuenta\".\"cliente_id\") = 0\n        WHEN \"cuenta\".\"tipo\" IN ('agente', 'comision_agencia', 'incidencias_reservadas')\n          THEN \"cuenta\".\"agencia_id\" IS NOT NULL AND num_nonnulls(\"cuenta\".\"master_id\", \"cuenta\".\"cliente_id\") = 0\n        WHEN \"cuenta\".\"tipo\" IN ('cliente')\n          THEN \"cuenta\".\"cliente_id\" IS NOT NULL AND num_nonnulls(\"cuenta\".\"master_id\", \"cuenta\".\"agencia_id\") = 0\n        ELSE false\n      END"
+        },
+        "cuenta_saldo_no_negativo": {
+          "name": "cuenta_saldo_no_negativo",
+          "value": "\"cuenta\".\"saldo\" >= 0 OR \"cuenta\".\"tipo\" IN ('banco_respaldo', 'ingresos_send')"
+        },
+        "cuenta_version": {
+          "name": "cuenta_version",
+          "value": "\"cuenta\".\"version\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.movimiento": {
+      "name": "movimiento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "asiento_id": {
+          "name": "asiento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuenta_id": {
+          "name": "cuenta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "importe": {
+          "name": "importe",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "movimiento_cuenta": {
+          "name": "movimiento_cuenta",
+          "columns": [
+            {
+              "expression": "cuenta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "movimiento_asiento_id_asiento_id_fk": {
+          "name": "movimiento_asiento_id_asiento_id_fk",
+          "tableFrom": "movimiento",
+          "tableTo": "asiento",
+          "columnsFrom": [
+            "asiento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "movimiento_cuenta_id_cuenta_id_fk": {
+          "name": "movimiento_cuenta_id_cuenta_id_fk",
+          "tableFrom": "movimiento",
+          "tableTo": "cuenta",
+          "columnsFrom": [
+            "cuenta_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "movimiento_una_cuenta_por_asiento": {
+          "name": "movimiento_una_cuenta_por_asiento",
+          "nullsNotDistinct": false,
+          "columns": [
+            "asiento_id",
+            "cuenta_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "movimiento_importe": {
+          "name": "movimiento_importe",
+          "value": "\"movimiento\".\"importe\" <> 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.master": {
+      "name": "master",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "es_empresa": {
+          "name": "es_empresa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'invitada'"
+        },
+        "limite_puntos": {
+          "name": "limite_puntos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "master_una_empresa": {
+          "name": "master_una_empresa",
+          "columns": [
+            {
+              "expression": "es_empresa",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"master\".\"es_empresa\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "master_estado": {
+          "name": "master_estado",
+          "value": "\"master\".\"estado\" IN ('invitada', 'activa', 'bloqueada', 'en_liquidacion', 'desactivada')"
+        },
+        "master_limite_puntos": {
+          "name": "master_limite_puntos",
+          "value": "\"master\".\"limite_puntos\" >= 0"
+        },
+        "master_nombre": {
+          "name": "master_nombre",
+          "value": "length(btrim(\"master\".\"nombre\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.operacion": {
+      "name": "operacion",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creada_en": {
+          "name": "creada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "operacion_tipo": {
+          "name": "operacion_tipo",
+          "value": "\"operacion\".\"tipo\" IN ('envio_agencia', 'envio_app', 'recarga_monedero', 'retiro_monedero', 'recarga_master', 'recarga_interna', 'recarga_agente', 'retirada_agente', 'recogida_comision', 'comision_a_saldo', 'reembolso_master', 'comision_efectivo', 'reinversion', 'aportacion_capital', 'devolucion_capital', 'retirada_ganancias', 'pago_iva', 'devolucion_fondos', 'compensacion_reclamacion')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.idempotencia": {
+      "name": "idempotencia",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clave": {
+          "name": "clave",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "huella": {
+          "name": "huella",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intento": {
+          "name": "intento",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reservada_en": {
+          "name": "reservada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_http": {
+          "name": "codigo_http",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "respuesta": {
+          "name": "respuesta",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clave_cifrado_id": {
+          "name": "clave_cifrado_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completada_en": {
+          "name": "completada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "caduca_en": {
+          "name": "caduca_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idempotencia_caduca": {
+          "name": "idempotencia_caduca",
+          "columns": [
+            {
+              "expression": "caduca_en",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "idempotencia_pk": {
+          "name": "idempotencia_pk",
+          "columns": [
+            "usuario_id",
+            "clave"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "idempotencia_estado": {
+          "name": "idempotencia_estado",
+          "value": "\"idempotencia\".\"estado\" IN ('en_curso', 'completada')"
+        },
+        "idempotencia_huella": {
+          "name": "idempotencia_huella",
+          "value": "\"idempotencia\".\"huella\" ~ '^[0-9a-f]{64}$'"
+        },
+        "idempotencia_completada": {
+          "name": "idempotencia_completada",
+          "value": "num_nonnulls(\"idempotencia\".\"codigo_http\", \"idempotencia\".\"respuesta\", \"idempotencia\".\"clave_cifrado_id\", \"idempotencia\".\"completada_en\", \"idempotencia\".\"caduca_en\")\n        = CASE WHEN \"idempotencia\".\"estado\" = 'completada' THEN 5 ELSE 0 END"
+        },
+        "idempotencia_codigo_2xx": {
+          "name": "idempotencia_codigo_2xx",
+          "value": "\"idempotencia\".\"codigo_http\" BETWEEN 200 AND 299"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

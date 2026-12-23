@@ -40,7 +40,7 @@ docs/  prompts/
 ## Módulos de la API
 `identidad`, `clientes`, `masters`, `agencias`, `tesoreria`, `banco` (justificantes y verificación), `libro`, `tarifas`, `operaciones`, `caja`, `mensajes`, `productos`, `informes`, `alertas`, `auditoria`.
 
-Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman dentro de su transacción.
+Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman dentro de su transacción, con sus funciones con nombre: `registrar` no sale del módulo. El saldo lo actualiza la base con cada movimiento (decisión 67). La idempotencia está en `src/infra/idempotencia`, porque la usan todos los módulos.
 
 ## Cómo se ejecuta una operación de dinero
 1. Validar la entrada con su esquema.
@@ -72,9 +72,11 @@ Si algo falla antes de confirmar, se revierte la transacción principal y se lib
 
 Para saber qué master o agencia bloquear se lee antes la operación sin bloqueo, y tras bloquearla se comprueba que no ha cambiado. Nunca se bloquea una fila de un grupo anterior. Si aun así PostgreSQL detecta un interbloqueo, la transacción se revierte entera y se reintenta.
 
+Todo `FOR UPDATE` pasa por `bloquear()` (`src/infra/base-de-datos/bloqueos.ts`), que recuerda lo ya bloqueado en la transacción: una fila repetida no se pide otra vez, y un grupo anterior o, en la misma tabla, un id menor que otro ya bloqueado lanza `ErrorDeOrdenDeBloqueo` sin bloquear. Una prueba impide `FOR UPDATE` en cualquier otro archivo (decisión 68). El reintento lo hace `reintentarSiInterbloqueo`, que repite la operación entera desde la reserva de la clave, solo ante `40P01` o `40001` y nunca tras un `COMMIT` dudoso.
+
 **Por qué el paso 9 va dentro.** El dinero y la clave se confirman juntos. Si la conexión se corta justo después, el cliente puede ver un 5xx, pero la clave ya está consumida y el reintento devuelve el resultado en vez de repetir la operación.
 
-**Proceso caído a medias.** Una clave `en_curso` abandonada puede volver a reservarse pasado un plazo configurable (valor provisional: 60 segundos), con un intento nuevo. La transacción principal tiene un límite de tiempo menor. Aunque el intento antiguo siguiera vivo, el paso 9 le impide confirmar.
+**Proceso caído a medias.** Una clave `en_curso` abandonada puede volver a reservarse pasado un plazo configurable (`IDEMPOTENCIA_PLAZO_ABANDONO_MS`, 60 segundos, decisión 70), con un intento nuevo y solo con la misma huella. La transacción principal tiene un límite de tiempo menor. Aunque el intento antiguo siguiera vivo, el paso 9 le impide confirmar.
 
 La huella incluye método, ruta y cuerpo (de un archivo, su SHA-256), y excluye PIN, contraseñas y códigos. Las claves se recuerdan 24 horas desde que se completan. Una fila caducada se trata como inexistente aunque la limpieza aún no la haya borrado.
 
@@ -106,7 +108,7 @@ La API y el trabajador se conectan a un PostgreSQL externo: un servicio gestiona
 - **Las pruebas automáticas nunca usan la base externa:** crean la suya e ignoran `BD_URL_APLICACION` y `BD_URL_MIGRACION`.
 
 ## Transacciones
-Todo lo que mueve dinero usa `BaseDeDatos.transaccion`, no la de Drizzle. Cierra las conexiones en mal estado, soporta que PostgreSQL corte la conexión y falla si el `COMMIT` acaba en `ROLLBACK`, que PostgreSQL no comunica como error. Nunca reintenta.
+Todo lo que mueve dinero usa `BaseDeDatos.transaccion`, no la de Drizzle. Cierra las conexiones en mal estado, soporta que PostgreSQL corte la conexión y falla si el `COMMIT` acaba en `ROLLBACK`, que PostgreSQL no comunica como error. Nunca reintenta. Si el fallo llega en el `COMMIT` sin respuesta del servidor, lo marca (`falloAlConfirmar`): no se sabe si se guardó, así que ni se reintenta ni se libera la clave de idempotencia.
 
 ## Observabilidad
 Registros JSON con id de petición y sin datos sensibles. El mensaje es siempre un texto fijo y los datos van en campos con nombre: solo así se pueden ocultar. El código de un error se registra como `codigoError`. `/salud` (proceso) y `/listo` (base y migraciones). Métricas de errores, latencia, cola de SMS y diferencia del libro.

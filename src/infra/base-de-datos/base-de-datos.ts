@@ -44,6 +44,26 @@ function sinTransaccion(db: NodePgDatabase): Consultas {
   return db;
 }
 
+// Errores que llegaron al confirmar: no se sabe si la transacción se guardó
+const fallosAlConfirmar = new WeakSet<object>();
+
+/**
+ * El error ocurrió en el COMMIT o después de enviarlo: la transacción pudo guardarse o no. Nunca
+ * se reintenta, y la clave de idempotencia no se libera (docs/03).
+ */
+export function falloAlConfirmar(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && fallosAlConfirmar.has(error);
+}
+
+function marcarAlConfirmar(error: unknown): void {
+  if (typeof error === 'object' && error !== null) fallosAlConfirmar.add(error);
+}
+
+function revertidaSeguro(error: unknown): boolean {
+  const codigo = (error as { code?: unknown } | null)?.code;
+  return typeof codigo === 'string' && /^[0-9A-Z]{5}$/.test(codigo) && !/^(08|57)/.test(codigo);
+}
+
 export const OPCIONES_DE_BASE = Symbol('OPCIONES_DE_BASE');
 
 export interface OpcionesDeBase {
@@ -115,7 +135,15 @@ export class BaseDeDatos implements OnApplicationShutdown {
       const resultado = await trabajo(tx).finally(() => {
         abierta = false;
       });
-      const fin = await cliente.query('COMMIT');
+      let fin;
+      try {
+        fin = await cliente.query('COMMIT');
+      } catch (error) {
+        // Si el servidor respondió con un error, la transacción se revirtió (por ejemplo, una
+        // restricción diferida). Si la conexión se cortó o el servidor se paraba, no se sabe.
+        if (perdida !== undefined || !revertidaSeguro(error)) marcarAlConfirmar(perdida ?? error);
+        throw perdida ?? error;
+      }
       inservible = false;
       if (fin.command !== 'COMMIT') {
         throw new Error('La transacción se ha revertido: una de sus consultas falló');
@@ -135,6 +163,19 @@ export class BaseDeDatos implements OnApplicationShutdown {
       cliente.off('error', alPerder);
       cliente.release(inservible);
     }
+  }
+
+  /** `deadlock_timeout` en milisegundos, tal como lo ve una conexión de la aplicación. */
+  async plazoDeInterbloqueoMs(): Promise<number> {
+    const { rows } = await this.pool.query<{ deadlock_timeout: string }>('SHOW deadlock_timeout');
+    const valor = rows[0]?.deadlock_timeout ?? '';
+    const partes = /^(\d+)(us|ms|s|min|h|d)?$/.exec(valor);
+    if (partes === null) throw new Error(`deadlock_timeout con un formato desconocido: ${valor}`);
+    const [, numero = '', unidad = 'ms'] = partes;
+    const factor = { us: 0.001, ms: 1, s: 1000, min: 60_000, h: 3_600_000, d: 86_400_000 }[
+      unidad as 'us' | 'ms' | 's' | 'min' | 'h' | 'd'
+    ];
+    return Number(numero) * factor;
   }
 
   /** Falla si la base no responde dentro del plazo o le faltan migraciones. */

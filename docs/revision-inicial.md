@@ -9,7 +9,6 @@ La fase 00 no admite más preguntas. Una duda nueva se añade aquí con la fase 
 
 | Duda | Fase | Mientras tanto |
 |---|---|---|
-| ¿Son correctos 60 segundos para recuperar una clave de idempotencia abandonada? (M15) | 04 | 60 segundos |
 | ¿Son correctas 72 horas para confirmar una petición de dos personas? (M15) | 05 | 72 horas |
 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | 06 | Sí |
 | ¿Son correctos los valores de las anulaciones y entregas sin SMS? (P24) | 07 | 3 al día y 300.000 XAF contando ambas juntas; alerta desde la segunda en 7 días |

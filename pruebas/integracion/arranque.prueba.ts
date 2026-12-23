@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { contenedorDePostgres, ejecutar, levantarApi, variablesDe } from '../apoyo/postgres.js';
+import { CLAVES_DE_PRUEBA } from '../apoyo/claves.js';
 
 const PROGRAMAS = [
   ['api', 'BD_URL_APLICACION'],
@@ -94,6 +95,7 @@ describe('un error sin capturar en el programa compilado', () => {
             APP_NAME: 'Prueba',
             ENTORNO: 'local',
             BD_URL_APLICACION: urlExterna,
+            ...CLAVES_DE_PRUEBA,
           },
         });
         let texto = '';

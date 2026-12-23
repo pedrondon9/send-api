@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BaseDeDatos } from '../../src/infra/base-de-datos/base-de-datos.js';
 import { crearCertificados } from '../apoyo/certificados.js';
 import { contenedorDePostgres, ejecutar, levantarApi, urlDe } from '../apoyo/postgres.js';
+import { CLAVES_DE_PRUEBA } from '../apoyo/claves.js';
 
 // El script corre como el usuario postgres, así que la clave queda a su nombre.
 // Sin `hostssl`, una conexión sin cifrar también entraría y la prueba no demostraría nada.
@@ -63,6 +64,7 @@ function variables(
     ENTORNO: 'ensayo',
     [proceso === 'migracion' ? 'BD_URL_MIGRACION' : 'BD_URL_APLICACION']: url.href,
     ...(ca === undefined ? {} : { BD_CA_ARCHIVO: ca }),
+    ...CLAVES_DE_PRUEBA,
   };
 }
 
