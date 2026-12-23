@@ -12,6 +12,7 @@ import {
   moduloDeRutasSinNegocio,
   rutaDeExpress,
 } from '../../src/infra/http/rutas-del-contrato.js';
+import { CLAVES_DE_PRUEBA } from '../apoyo/claves.js';
 import { crearRegistro } from '../../src/infra/registros/registro.js';
 
 let api: NestExpressApplication;
@@ -22,6 +23,7 @@ beforeAll(async () => {
     APP_NAME: 'Prueba',
     ENTORNO: 'local',
     BD_URL_APLICACION: 'postgresql://a:b@127.0.0.1:1/c',
+    ...CLAVES_DE_PRUEBA,
   });
   api = await crearApi(configuracion, crearRegistro('prueba', { write: () => undefined }));
   await api.listen(0);

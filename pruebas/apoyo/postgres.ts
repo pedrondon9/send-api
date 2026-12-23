@@ -6,6 +6,7 @@ import { Client } from 'pg';
 import { crearApi } from '../../src/crear-api.js';
 import { leerConfiguracion } from '../../src/infra/configuracion/configuracion.js';
 import { crearRegistro } from '../../src/infra/registros/registro.js';
+import { CLAVES_DE_PRUEBA } from './claves.js';
 
 const IMAGEN = 'postgres:18.7-alpine';
 const CLAVE = 'solo-pruebas';
@@ -41,6 +42,7 @@ export function variablesDe(
     ENTORNO: 'local',
     BD_URL_APLICACION: urlDe(base, 'api_aplicacion'),
     BD_URL_MIGRACION: urlDe(base, 'api_migracion'),
+    ...CLAVES_DE_PRUEBA,
     ...cambios,
   };
 }

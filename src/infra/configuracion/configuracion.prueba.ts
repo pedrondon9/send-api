@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { leerConfiguracion, type Configuracion, type Proceso } from './configuracion.js';
+import { CLAVES_DE_PRUEBA } from '../../../pruebas/apoyo/claves.js';
 import { ErrorDeConfiguracion } from './error-de-configuracion.js';
 
 const URL_LOCAL = 'postgresql://usuario:contrasena-secreta@servidor.ejemplo:5433/base';
@@ -7,7 +8,8 @@ const PROCESOS: Proceso[] = ['api', 'trabajador', 'migracion'];
 
 function variables(proceso: Proceso, cambios: Record<string, string | undefined> = {}) {
   const url = proceso === 'migracion' ? 'BD_URL_MIGRACION' : 'BD_URL_APLICACION';
-  return { APP_NAME: 'Prueba', ENTORNO: 'local', [url]: URL_LOCAL, ...cambios };
+  const claves = proceso === 'api' ? CLAVES_DE_PRUEBA : {};
+  return { APP_NAME: 'Prueba', ENTORNO: 'local', [url]: URL_LOCAL, ...claves, ...cambios };
 }
 
 function conUrl(proceso: Proceso, entorno: string, url: string) {
@@ -85,9 +87,58 @@ describe('variables', () => {
     expect(p[0]).toContain(nombre);
   });
 
-  it('una transacción puede durar hasta justo antes de 60 segundos', () => {
-    const c = leerConfiguracion('api', variables('api', { BD_ESPERA_TRANSACCION_MS: '59999' }));
-    expect(c.base.esperaTransaccionMs).toBe(59_999);
+  it('una transacción, con la espera de conexión, termina antes del plazo de una clave', () => {
+    const c = leerConfiguracion('api', variables('api', { BD_ESPERA_TRANSACCION_MS: '54999' }));
+    expect(c.base.esperaTransaccionMs).toBe(54_999);
+    expect(c.plazoClaveAbandonadaMs).toBe(60_000);
+    const p = problemas(() =>
+      leerConfiguracion('api', variables('api', { BD_ESPERA_TRANSACCION_MS: '55000' })),
+    );
+    expect(p).toEqual([
+      'BD_ESPERA_TRANSACCION_MS más BD_ESPERA_CONEXION_MS debe ser menor que ' +
+        'IDEMPOTENCIA_PLAZO_ABANDONO_MS (60000)',
+    ]);
+  });
+
+  it('el plazo de una clave abandonada es configurable y manda sobre la suma', () => {
+    const v = variables('api', {
+      IDEMPOTENCIA_PLAZO_ABANDONO_MS: '120000',
+      BD_ESPERA_TRANSACCION_MS: '100000',
+      BD_ESPERA_CONEXION_MS: '19999',
+    });
+    expect(leerConfiguracion('api', v).plazoClaveAbandonadaMs).toBe(120_000);
+    const corto = variables('api', { IDEMPOTENCIA_PLAZO_ABANDONO_MS: '35000' });
+    expect(problemas(() => leerConfiguracion('api', corto))).toHaveLength(1);
+  });
+});
+
+describe('claves de cifrado', () => {
+  const otra = Buffer.alloc(32, 9).toString('base64');
+
+  it('la API lee la actual y las anteriores; los demás procesos no las piden', () => {
+    const c = leerConfiguracion(
+      'api',
+      variables('api', { CLAVE_CIFRADO_ID: '3', CLAVE_CIFRADO_ANTERIORES: `1:${otra}, 2:${otra}` }),
+    );
+    expect(c.cifrado?.actual.id).toBe(3);
+    expect(c.cifrado?.actual.clave).toHaveLength(32);
+    expect(c.cifrado?.anteriores.map((a) => a.id)).toEqual([1, 2]);
+    expect(leerConfiguracion('trabajador', variables('trabajador')).cifrado).toBeUndefined();
+  });
+
+  it.each([
+    [{ CLAVE_CIFRADO_DATOS: undefined }, 'CLAVE_CIFRADO_DATOS es obligatoria'],
+    [{ CLAVE_CIFRADO_ID: undefined }, 'CLAVE_CIFRADO_ID es obligatoria'],
+    [{ CLAVE_CIFRADO_DATOS: 'corta' }, 'CLAVE_CIFRADO_DATOS debe ser una clave de 32 bytes'],
+    [{ CLAVE_CIFRADO_ID: '0' }, 'CLAVE_CIFRADO_ID debe ser un entero'],
+    [{ CLAVE_CIFRADO_ID: '40000' }, 'CLAVE_CIFRADO_ID debe ser un entero'],
+    [{ CLAVE_CIFRADO_ANTERIORES: 'sin-id' }, 'la entrada 1 debe ser id:clave'],
+    [{ CLAVE_CIFRADO_ANTERIORES: `1:${otra}` }, 'repite un id de clave'],
+  ])('rechaza %o', (cambios, mensaje) => {
+    const p = problemas(() => leerConfiguracion('api', variables('api', cambios)));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain(mensaje);
+    expect(p[0]).not.toContain(otra);
   });
 });
 

@@ -8,12 +8,6 @@ import { analizarUrlDeBaseDeDatos, type DatosDeConexion } from './url-base-de-da
 
 export type Proceso = 'api' | 'trabajador' | 'migracion';
 
-/**
- * Plazo tras el que otra petición puede recuperar una clave de idempotencia abandonada.
- * Una transacción de dinero debe terminar siempre antes. La fase 04 lo hace configurable.
- */
-export const PLAZO_CLAVE_ABANDONADA_MS = 60_000;
-
 export interface ConfiguracionDeBase {
   readonly conexion: DatosDeConexion;
   /** Certificados de confianza. Solo cuando la conexión usa TLS. */
@@ -36,6 +30,25 @@ export interface Configuracion {
   readonly puerto: number;
   readonly proxiesDeConfianza: readonly string[];
   readonly base: ConfiguracionDeBase;
+  /**
+   * Plazo tras el que otra petición puede recuperar una clave de idempotencia abandonada. Una
+   * transacción de dinero, contando la espera para obtener la conexión, termina siempre antes.
+   */
+  readonly plazoClaveAbandonadaMs: number;
+  /** Solo la API: cifra las respuestas guardadas de idempotencia. */
+  readonly cifrado: ConfiguracionDeCifrado | undefined;
+}
+
+export interface ClaveDeCifrado {
+  readonly id: number;
+  readonly clave: Buffer;
+}
+
+export interface ConfiguracionDeCifrado {
+  /** Con la que se cifra lo nuevo. */
+  readonly actual: ClaveDeCifrado;
+  /** Las retiradas, que solo descifran lo que se guardó con ellas. */
+  readonly anteriores: readonly ClaveDeCifrado[];
 }
 
 const obligatoria = z.string({ error: 'es obligatoria' });
@@ -98,10 +111,76 @@ const esquema = z.object({
   BD_ESPERA_CONSULTA_MS: entero(15_000, 1, ESPERA_MAXIMA_MS),
   BD_ESPERA_BLOQUEO_MS: entero(5000, 1, ESPERA_MAXIMA_MS),
   BD_ESPERA_INACTIVA_MS: entero(15_000, 1, ESPERA_MAXIMA_MS),
-  BD_ESPERA_TRANSACCION_MS: entero(30_000, 1, PLAZO_CLAVE_ABANDONADA_MS - 1),
+  BD_ESPERA_TRANSACCION_MS: entero(30_000, 1, ESPERA_MAXIMA_MS),
   BD_ESPERA_LISTO_MS: entero(2000, 1, ESPERA_MAXIMA_MS),
   BD_ESPERA_CERROJO_MIGRACION_MS: entero(300_000, 1, ESPERA_MAXIMA_MS),
+  IDEMPOTENCIA_PLAZO_ABANDONO_MS: entero(60_000, 1, ESPERA_MAXIMA_MS),
+  CLAVE_CIFRADO_DATOS: z.string().optional(),
+  CLAVE_CIFRADO_ID: z.string().optional(),
+  CLAVE_CIFRADO_ANTERIORES: z.string().optional(),
 });
+
+const ID_DE_CLAVE = /^[1-9]\d{0,4}$/;
+const ID_DE_CLAVE_MAXIMO = 32_767;
+
+function leerId(texto: string): number | undefined {
+  if (!ID_DE_CLAVE.test(texto)) return undefined;
+  const id = Number(texto);
+  return id <= ID_DE_CLAVE_MAXIMO ? id : undefined;
+}
+
+function leerClave(base64: string): Buffer | undefined {
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(base64)) return undefined;
+  const clave = Buffer.from(base64, 'base64');
+  return clave.length === 32 ? clave : undefined;
+}
+
+/**
+ * CLAVE_CIFRADO_DATOS y CLAVE_CIFRADO_ID son la clave actual. CLAVE_CIFRADO_ANTERIORES, las
+ * retiradas, como `id:clave,id:clave`. Nunca se muestra una clave en un problema.
+ */
+function leerCifrado(
+  v: Readonly<Record<string, string | undefined>>,
+  problemas: string[],
+): ConfiguracionDeCifrado | undefined {
+  const base64 = v['CLAVE_CIFRADO_DATOS'];
+  const textoId = v['CLAVE_CIFRADO_ID'];
+  if (base64 === undefined) problemas.push('CLAVE_CIFRADO_DATOS es obligatoria');
+  if (textoId === undefined) problemas.push('CLAVE_CIFRADO_ID es obligatoria');
+  if (base64 === undefined || textoId === undefined) return undefined;
+
+  const clave = leerClave(base64);
+  if (clave === undefined) {
+    problemas.push('CLAVE_CIFRADO_DATOS debe ser una clave de 32 bytes en base64');
+  }
+  const id = leerId(textoId);
+  if (id === undefined) {
+    problemas.push(`CLAVE_CIFRADO_ID debe ser un entero entre 1 y ${String(ID_DE_CLAVE_MAXIMO)}`);
+  }
+
+  const anteriores: ClaveDeCifrado[] = [];
+  const lista = v['CLAVE_CIFRADO_ANTERIORES'];
+  if (lista !== undefined) {
+    for (const [posicion, entrada] of lista.split(',').entries()) {
+      const [textoAnterior = '', claveAnterior = '', ...resto] = entrada.trim().split(':');
+      const idAnterior = leerId(textoAnterior);
+      const leida = leerClave(claveAnterior);
+      if (idAnterior === undefined || leida === undefined || resto.length > 0) {
+        problemas.push(
+          `CLAVE_CIFRADO_ANTERIORES: la entrada ${String(posicion + 1)} debe ser id:clave`,
+        );
+        continue;
+      }
+      anteriores.push({ id: idAnterior, clave: leida });
+    }
+  }
+  const ids = [id, ...anteriores.map((a) => a.id)].filter((n) => n !== undefined);
+  if (new Set(ids).size !== ids.length) {
+    problemas.push('CLAVE_CIFRADO_ANTERIORES repite un id de clave');
+  }
+  if (clave === undefined || id === undefined) return undefined;
+  return { actual: { id, clave }, anteriores };
+}
 
 function leerCa(archivo: string | undefined, problemas: string[]): readonly string[] | undefined {
   if (archivo === undefined) {
@@ -157,6 +236,18 @@ export function leerConfiguracion(
     else conexion = resultado.datos;
   }
   if (conexion?.tls === true) ca = leerCa(presentes['BD_CA_ARCHIVO'], problemas);
+  const cifrado = proceso === 'api' ? leerCifrado(presentes, problemas) : undefined;
+
+  if (leido.success) {
+    const { BD_ESPERA_TRANSACCION_MS: transaccion, BD_ESPERA_CONEXION_MS: conectar } = leido.data;
+    const plazo = leido.data.IDEMPOTENCIA_PLAZO_ABANDONO_MS;
+    if (transaccion + conectar >= plazo) {
+      problemas.push(
+        'BD_ESPERA_TRANSACCION_MS más BD_ESPERA_CONEXION_MS debe ser menor que ' +
+          `IDEMPOTENCIA_PLAZO_ABANDONO_MS (${String(plazo)})`,
+      );
+    }
+  }
 
   if (!leido.success || conexion === undefined || problemas.length > 0) {
     throw new ErrorDeConfiguracion(problemas);
@@ -181,5 +272,7 @@ export function leerConfiguracion(
       esperaListoMs: v.BD_ESPERA_LISTO_MS,
       esperaCerrojoMigracionMs: v.BD_ESPERA_CERROJO_MIGRACION_MS,
     },
+    plazoClaveAbandonadaMs: v.IDEMPOTENCIA_PLAZO_ABANDONO_MS,
+    cifrado,
   };
 }

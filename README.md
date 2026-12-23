@@ -11,6 +11,7 @@ API de envío de dinero nacional. Reglas de trabajo en `CLAUDE.md`, documentos e
 ```
 pnpm install
 cp .env.example .env
+# Escribe en CLAVE_CIFRADO_DATOS de .env una clave nueva: openssl rand -base64 32
 pnpm base:local      # PostgreSQL 18 en Docker, solo para esta máquina
 pnpm migrar
 pnpm dev             # API en http://localhost:3000

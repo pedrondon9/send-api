@@ -6,6 +6,7 @@ import { esquemaError } from '../../src/contratos/errores.js';
 import { crearApi } from '../../src/crear-api.js';
 import { leerConfiguracion } from '../../src/infra/configuracion/configuracion.js';
 import { ErrorDeAplicacion } from '../../src/infra/errores/error-de-aplicacion.js';
+import { CLAVES_DE_PRUEBA } from '../apoyo/claves.js';
 import { crearRegistro } from '../../src/infra/registros/registro.js';
 
 @Controller('prueba')
@@ -54,6 +55,7 @@ beforeAll(async () => {
     APP_NAME: 'Prueba',
     ENTORNO: 'local',
     BD_URL_APLICACION: 'postgresql://a:b@127.0.0.1:1/c',
+    ...CLAVES_DE_PRUEBA,
   });
   const registro = crearRegistro('prueba', { write: (l) => void lineas.push(l) });
   api = await crearApi(configuracion, registro, [ModuloDePrueba]);
