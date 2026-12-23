@@ -2,7 +2,7 @@
 
 Claude Code actualiza este archivo al terminar cada fase.
 
-**Fase en curso:** 04, terminada en la rama `fase-04` y pendiente de revisión y fusión. La 05 no empieza sin que Pedro lo pida
+**Fase en curso:** ninguna. La 04 está terminada y fusionada en `main`; la siguiente es la 05, que no empieza sin que Pedro lo pida
 **Versión del contrato:** 1.0.0
 
 | Fase | Estado | Fecha | Notas |
@@ -11,7 +11,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 | 01 Base | Terminada | 2026-12-22 | Fusionada en `main`. Arranca, se prueba y se compila, sin negocio. Revisada y corregida; integración continua en verde |
 | 02 Dinero y comisiones | Terminada | 2026-12-22 | Fusionada en `main`. `src/dominio`: `Xaf`, puntos básicos, validación de tarifa, cálculo y reparto de envíos, anulaciones y monedero, y estados de una operación. Cobertura completa obligatoria en `pnpm prueba`. Decisiones 62 y 63 |
 | 03 Contrato publicado | Terminada | 2026-12-23 | Fusionada en `main`. Revisada y corregida; integración continua en verde. Contrato `1.0.0` desde los esquemas Zod de `src/contratos`, con 256 rutas que responden 501 `NO_IMPLEMENTADO`. `pnpm contrato:comprobar` y `contrato:publicar`. Tarifa del contrato a `validarTarifa`. Respuestas abiertas y copias `…Entrada` estrictas de `Destinatario`, `Comisiones` y `Tramo`. Decisiones 64 a 66 |
-| 04 Libro de movimientos | Terminada, sin fusionar | 2026-12-23 | Rama `fase-04`. Tablas `master`, `agencia`, `operacion` (mínima), `cuenta`, `asiento`, `movimiento` e `idempotencia`, con sus reglas en la base. El saldo lo actualiza la base con cada movimiento. `src/modulos/libro`: una función por asiento de `docs/04`, `invertir` y `verificarLibro`. Registro de bloqueos en el orden de `docs/03`, reintento ante interbloqueos, servicio de idempotencia con respuesta cifrada y `pnpm libro:verificar`. Decisiones 67 a 71 |
+| 04 Libro de movimientos | Terminada | 2026-12-23 | Fusionada en `main`. Revisada y corregida; integración continua en verde. Tablas `master`, `agencia`, `operacion` (mínima), `cuenta`, `asiento`, `movimiento` e `idempotencia`, con sus reglas en la base. El saldo lo actualiza la base con cada movimiento. `src/modulos/libro`: una función por asiento de `docs/04`, `invertir` y `verificarLibro`. Registro de bloqueos en el orden de `docs/03`, reintento ante interbloqueos, servicio de idempotencia con respuesta cifrada y `pnpm libro:verificar`. Decisiones 67 a 71 |
 | 05 Personal, sesiones y permisos | Pendiente | | |
 | 06 Clientes y SMS | Pendiente | | |
 | 07 Envíos en agencia y caja | Pendiente | | |
@@ -53,6 +53,7 @@ Desde la fase 04 se comprueban completos el 1 y el 2, y que cada cierre va a las
 - **Fase 09:** en `PATCH /admin/parametros`, `cambios[].valor` es texto libre en el contrato, sin formato ni longitud máxima. Validar cada valor según su clave antes de guardarlo o de crear la petición de dos personas: los importes (`importe_minimo_recarga`, `importe_minimo_retiro` y los límites) con `XafPositivo`, los plazos y contadores como enteros en su rango, y una clave desconocida con `VALIDACION`.
 - **Fase 11:** la imagen de producción necesita los certificados de CA del sistema si no se indica `BD_CA_ARCHIVO`.
 - **Fase 11:** los contenedores de la API y del trabajador llevan `init: true` (o un init equivalente como PID 1), para que SIGTERM llegue a Node y el trabajador se cierre limpio.
+- **Fase 11:** ejecutar cada noche pruebas de mutación automáticas (por ejemplo, con Stryker) sobre `src/dominio` y `src/modulos/libro`. En la fase 04 se hicieron a mano y solo sobre `src/modulos/libro/asientos.ts`.
 - La regla de lint de importes los reconoce por su nombre fuera del dominio. Dentro, el tipo `Xaf` y la regla que prohíbe `Number()`, `parseInt`, `parseFloat` y `Math` en `src/dominio` lo cubren.
 - TypeScript se queda en la 6.0: `typescript-eslint` aún no admite la 7.
 
