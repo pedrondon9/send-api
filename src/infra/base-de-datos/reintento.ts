@@ -6,8 +6,12 @@ const REINTENTABLES = new Set(['40P01', '40001']);
 /** Un interbloqueo o un conflicto de serialización antes del COMMIT: no se guardó nada. */
 export function esReintentable(error: unknown): boolean {
   if (falloAlConfirmar(error)) return false;
-  const codigo = (error as { code?: unknown } | null)?.code;
-  return typeof codigo === 'string' && REINTENTABLES.has(codigo);
+  // Drizzle envuelve el error de PostgreSQL: el código está en la causa
+  for (let e = error, n = 0; e instanceof Error && n < 8; e = e.cause, n++) {
+    const codigo = (e as { code?: unknown }).code;
+    if (typeof codigo === 'string' && REINTENTABLES.has(codigo)) return true;
+  }
+  return false;
 }
 
 /**
