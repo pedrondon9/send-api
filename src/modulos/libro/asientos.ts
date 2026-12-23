@@ -426,6 +426,7 @@ export interface DevolucionDeComisionEscrita {
 
 export interface AnulacionEscrita {
   readonly asientoId: string;
+  /** `null` si no se pidió, o si el envío no cobró comisión: no hay nada que devolver. */
   readonly devolucion: DevolucionDeComisionEscrita | null;
 }
 
@@ -469,7 +470,7 @@ export async function anularEnvioAgencia(
   if (cerrada(await asientosDe(tx, { operacionId: d.operacionId }))) {
     return fallo('estado_no_valido');
   }
-  const devolver = d.quien === 'central' && d.devolverComision;
+  const devolver = d.quien === 'central' && d.devolverComision && comision > 0n;
   const ids = await idsDeCuentas(tx, {
     unicas: [
       'envios_pendientes',
@@ -666,6 +667,7 @@ export type DatosAnulacionEnvioApp = {
 
 export interface AnulacionAppEscrita {
   readonly asientoId: string;
+  /** `null` si no se pidió, o si el envío no cobró comisión. */
   readonly devolucionAsientoId: string | null;
 }
 
@@ -701,7 +703,7 @@ export async function anularEnvioApp(
     ],
   });
   if (!anulacion.ok) return anulacion;
-  if (d.quien === 'cliente' || !d.devolverComision)
+  if (d.quien === 'cliente' || !d.devolverComision || comision === 0n)
     return exito({ asientoId: anulacion.valor, devolucionAsientoId: null });
   const devolucion = await escribirDevolucionApp(tx, d.operacionId, cliente, ids, comision);
   if (!devolucion.ok) return devolucion;

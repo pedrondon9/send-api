@@ -576,6 +576,57 @@ describe('anulación y devolver comisión', () => {
     for (const d of devolver) expect(await e.cambios<unknown>(d)).toEqual(nada);
   });
 
+  it('comisión 0: anular con «devolver comisión» devuelve el importe y no mueve comisión', async () => {
+    const r = await red(200_000n);
+    const cliente = await e.cliente('GRATIS');
+    const recarga = await e.operacion('recarga_monedero');
+    exigir(
+      await e.tx((tx) =>
+        libro.recargaMonedero(tx, {
+          operacionId: recarga,
+          agenciaId: r.a,
+          clienteId: cliente,
+          importe: x(100_000n),
+          comision: x(0n),
+          parteAgente: x(0n),
+          iva: x(0n),
+        }),
+      ),
+    );
+    const enAgencia = await e.envio(r.a, 100_000n, 0n, 0n);
+    const app = await e.operacion('envio_app');
+    exigir(
+      await e.tx((tx) =>
+        libro.envioApp(tx, {
+          operacionId: app,
+          clienteId: cliente,
+          importe: x(100_000n),
+          comision: x(0n),
+        }),
+      ),
+    );
+    const central = { iva: x(0n), quien: 'central', devolverComision: true } as const;
+    const deAgencia = await e.cambios(() =>
+      e.tx((tx) => libro.anularEnvioAgencia(tx, { ...central, operacionId: enAgencia })),
+    );
+    expect(exigir(deAgencia.resultado).devolucion).toBeNull();
+    expect(deAgencia.cambios).toEqual({
+      envios_pendientes: -100_000n,
+      devoluciones_pendientes: 100_000n,
+    });
+    const deApp = await e.cambios(() =>
+      e.tx((tx) => libro.anularEnvioApp(tx, { ...central, operacionId: app })),
+    );
+    expect(exigir(deApp.resultado).devolucionAsientoId).toBeNull();
+    expect(deApp.cambios).toEqual({ envios_pendientes: -100_000n, 'cliente:GRATIS': 100_000n });
+    // Pedirla después tampoco: no hay nada que devolver
+    const nada = { ok: false, motivo: 'estado_no_valido' };
+    expect(
+      await e.tx((tx) => libro.devolverComisionAgencia(tx, { operacionId: enAgencia })),
+    ).toEqual(nada);
+    expect(await e.tx((tx) => libro.devolverComisionApp(tx, { operacionId: app }))).toEqual(nada);
+  });
+
   it('anular un envío de la app, con y sin devolver la comisión', async () => {
     const cliente = await e.cliente('C4');
     const r = await red(300_000n);
