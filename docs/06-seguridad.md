@@ -7,7 +7,8 @@ Referencia: OWASP ASVS, nivel 2 como mínimo. La fase 10 comprueba requisito a r
 - PIN de 4 cifras para el cliente y 6 para el agente y el master, con argon2id y un secreto del servidor. Bloqueo tras 3 fallos. Cambiarlo exige el actual. El cliente lo recupera con SMS y contraseña; el del agente lo desbloquea su master o la central; el del master, la central. La central, siempre con segundo factor.
 - El PIN no sustituye a la contraseña: confirma operaciones con la sesión abierta.
 - Sesiones opacas guardadas como hash. Cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`.
-- Caducidad por inactividad: central y master 30 minutos, agente 12 horas con bloqueo de pantalla a los 5 minutos, cliente 30 días con PIN al volver.
+- Caducidad por inactividad: central y master 30 minutos, agente 12 horas con bloqueo de pantalla a los 5 minutos, cliente 30 días con PIN al volver. El bloqueo de pantalla lo hace la app; la API comprueba la contraseña en `yo/desbloquear`.
+- Duración máxima, aunque haya actividad: central y master 12 horas, agente 16 horas.
 - Desactivar o bloquear a mano a alguien cierra sus sesiones al momento. El bloqueo automático, no. Estados en `docs/02-reglas-de-negocio.md`.
 - Segundo factor: aplicación TOTP obligatoria para la central; SMS para clientes, agentes y masters en un dispositivo nuevo. El master confirma con su PIN toda acción con dinero.
 - Alta de masters, agentes y personal con enlace de un solo uso que caduca en 72 horas. No se generan ni muestran contraseñas. El enlace se muestra una vez, se guarda solo su hash y cada enlace nuevo anula el anterior.
@@ -36,7 +37,8 @@ Valores iniciales, configurables. Los límites se aplican en este orden:
 - **Dispositivo reconocido:** aquel en el que la cuenta completó una entrada con segundo factor y eligió recordarlo. Se guarda el hash de un identificador aleatorio en una cookie `HttpOnly`, vale 90 días (provisional) y solo para esa cuenta. Los fallos desde otros dispositivos o IP no le afectan; los suyos se cuentan aparte.
 - En la central, recordar un dispositivo **no** evita el TOTP: solo evita que un tercero le impida entrar.
 - Un bloqueo manual, restablecer el acceso o cambiar el teléfono de acceso olvidan todos los dispositivos reconocidos.
-- Los fallos al reforzar la sesión cuentan para ese dispositivo. Con el bloqueo, la sesión sigue abierta pero no puede reforzarse: una sesión robada no sirve para adivinar el TOTP.
+- La duración vuelve a 15 minutos tras 24 horas sin fallos, contadas desde el fin del último bloqueo.
+- Los fallos al reforzar la sesión, y los de la contraseña actual con la sesión abierta, cuentan para ese dispositivo o, si no es reconocido, para esa sesión: quien ataca desde fuera no impide trabajar a quien ya entró. Con el bloqueo, la sesión sigue abierta pero no puede reforzarse: una sesión robada no sirve para adivinar el TOTP.
 - El bloqueo automático avisa por SMS al titular y crea una alerta `cuenta_bloqueada`, una vez por bloqueo.
 
 ## Acciones de dos personas
@@ -135,11 +137,11 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 
 ## Abuso del registro
 - Solo prefijos de Guinea Ecuatorial.
-- Límites de SMS por teléfono, IP, dispositivo y total diario, con corte y alerta.
+- Límites de SMS por teléfono (1 por minuto, 5 por hora y 10 al día), IP (20 por hora), dispositivo y total diario, con corte y alerta. Cuentan igual exista o no la cuenta.
 - La respuesta es la misma exista o no la cuenta.
 
 ## Peticiones
-- Comprobación de `Origin` en toda escritura. CORS cerrado: las aplicaciones llaman desde su propio dominio.
+- Comprobación de `Origin` en toda escritura: debe estar y ser el de una app; con sesión, el de la app en la que se abrió. CORS cerrado: las aplicaciones llaman desde su propio dominio.
 - Respuestas con `Cache-Control: no-store` y `nosniff`. Las demás cabeceras las pone cada aplicación.
 - Tamaño máximo de cuerpo: 100 KB, salvo en las dos rutas de justificantes, con 10 MB por archivo. No hay ninguna otra subida de archivos.
 

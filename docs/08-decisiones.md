@@ -74,6 +74,17 @@
 69. Fase 04, huecos H1 a H8. `operacion` nace mínima y la completa la fase 07. Las claves foráneas aún sin tabla (`asiento.devolucion_id` e `incidencia_id`, fase 07; `cuenta.cliente_id`, fase 06; `idempotencia.usuario_id`, fase 05) se anotan en `docs/ESTADO.md` y una prueba falla si aparece otra. Veinte peticiones a la vez con la misma clave producen un asiento; las que llegan mientras la primera sigue en curso reciben `OPERACION_EN_CURSO`, y al repetir, todas la misma respuesta. `invertir` solo admite los asientos con «inverso exacto» en `docs/04` (reserva de retiro, petición de reembolso o de salida, recarga de master por banco o tesorería). Un interbloqueo o un conflicto de serialización repite la operación entera, incluida la reserva de la clave, hasta 3 veces y nunca tras un `COMMIT` dudoso. Las alertas que pide el libro las crea quien llama, con el indicador que devuelve. La respuesta guardada se cifra con AES-256-GCM y la clave se identifica con `CLAVE_CIFRADO_ID`; las anteriores, en `CLAVE_CIFRADO_ANTERIORES`, siguen descifrando lo suyo (Pedro, 2026-12-23).
 70. Se confirman 60 segundos para recuperar una clave de idempotencia abandonada (M15), configurables con `IDEMPOTENCIA_PLAZO_ABANDONO_MS`. `BD_ESPERA_TRANSACCION_MS` más `BD_ESPERA_CONEXION_MS` deben quedar por debajo; si no, ningún proceso arranca. Matiza la 59 (Pedro, 2026-12-23).
 71. Cierres del libro (fase 04, revisión). Al pagar, anular, devolver la comisión, entregar o llevar una incidencia, el libro no recibe de quien llama la cuenta, el cliente, la agencia de origen, la comisión ni la parte de quien envía: los lee de los asientos ya escritos. Solo recibe la operación, quién actúa y lo que no se puede deducir. Si algo no encaja, `estado_no_valido` y no escribe nada. El tipo de la operación fija de qué cuenta sale cada salida. El verificador comprueba las dos cosas (Pedro, 2026-12-23).
+72. Acceso (fase 05). `CONTRASENA_INCORRECTA` 403 es el error de una contraseña actual equivocada con la sesión abierta. `NO_AUTENTICADO` queda para la sesión que no existe o caducó y para `acceso/entrar`, donde aún no hay sesión y no revela si la cuenta existe. Los fallos de la contraseña actual cuentan como los de reforzar la sesión (Pedro, 2026-12-23).
+73. La `Idempotency-Key` es de cada usuario: desde otra sesión de la misma persona devuelve el primer resultado; con otra persona es una petición nueva y se ejecuta. La API la mira después de la sesión y el permiso, y antes que los datos, la sesión reforzada, la contraseña, el PIN y el estado. Una contraseña o un PIN **nuevos** cuentan en la huella, con un HMAC: repetir la clave con otro valor responde `IDEMPOTENCIA_DISTINTA` (Pedro, 2026-12-23).
+74. Permisos por rol, límites de intentos, 90 días de dispositivo reconocido y 72 horas para confirmar: los de `docs/02` y `docs/06`. La duración de un bloqueo automático vuelve a 15 minutos tras 24 horas sin fallos **contadas desde el fin del último bloqueo**. Cierra P4, P17 y M15 (Pedro, 2026-12-23).
+75. El teléfono de acceso de una cuenta de baja queda libre para otra; la cuenta de baja conserva el suyo como histórico. Reactivarla exige que siga libre: si no, `TELEFONO_EN_USO`. Matiza la 11 y cierra M11 (Pedro, 2026-12-23).
+76. Que la misma persona cambiara el rol de dos cuentas no las relaciona entre sí. Cierra M21 (Pedro, 2026-12-23).
+77. Una sesión dura como mucho 12 horas en la central y en un master, y 16 horas en un punto de venta, aunque haya actividad. La de inactividad no cambia (Pedro, 2026-12-23).
+78. Códigos por SMS: 1 por minuto, 5 por hora y 10 al día por teléfono, y 20 por hora por IP. Configurables (Pedro, 2026-12-23).
+79. Ciudades iniciales, cada una con su región, creadas por migración y ampliables: Bata, Ebebiyín, Mongomo, Evinayong, Aconibe, Añisok, Mbini, Kogo, Niefang, Nsork, Mikomeseng y Ciudad de la Paz, en la Región Continental; Malabo, Luba, Baney, Riaba y San Antonio de Palé, en la Región Insular (Pedro, 2026-12-23).
+80. Un punto de venta de baja no cuenta para el límite de su master. Al reactivarlo se comprueba el límite (Pedro, 2026-12-23).
+81. Siempre queda al menos un superadmin activo: quitar el rol o dar de baja al último responde `ESTADO_NO_VALIDO`, también con dos cambios a la vez. Cierra la petición 19 (Pedro, 2026-12-23).
+82. Interpretaciones de la fase 05: el bloqueo de pantalla del punto de venta a los 5 minutos lo hace la app; activar la cuenta y recuperar la contraseña no abren sesión; un código TOTP vale una sola vez; `admin/alertas` se construye en la fase 09 y hasta entonces las alertas solo se crean. La fase 05 se entrega en dos partes, acceso y gestión (Pedro, 2026-12-23).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
@@ -83,7 +94,6 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P1 | ¿Nombre final? «Send» y «MoneySend» coinciden con marcas de Mastercard | `APP_NAME=Send` | Dominio, iconos, remitente SMS |
 | P2 | ¿Licencia propia o acuerdo con una entidad autorizada? | Monedero apagado en producción | **Apertura al público** |
 | P3 | ¿Topes legales de saldo e importe? | Los de `docs/02` | Apertura del monedero |
-| P4 | ¿Permisos por rol correctos? | Los de `docs/02` | Fase 05 |
 | P5 | ¿Doble aprobación de comisiones? | Sí | Fase 09 |
 | P7 | ¿Los masters ganan por recargas y retiros? | 0 % | Nada |
 | P8 | ¿Plazo para anular un agente? | 30 minutos | Nada |
@@ -95,7 +105,6 @@ Claude Code usa el valor provisional y lo deja configurable. No las cierra por s
 | P14 | ¿Dónde se aloja? | VPS con Docker Compose para `api` y `trabajador`. La base, en P27 | Fase 11 |
 | P15 | ¿Impresoras de las agencias? | Impresión del navegador a 80 mm | Apps |
 | P16 | ¿Segundo idioma? | Francés | Apps |
-| P17 | ¿Límites por IP, duración de un dispositivo reconocido y cuándo vuelve el bloqueo a 15 minutos? | Los de `docs/06`: 30 fallos por IP, 90 días y 24 horas sin fallos | Fase 05 |
 | P18 | ¿Desde qué importe confirma otra persona un reembolso? | 1.000.000 XAF | Fase 09 |
 | P19 | ¿Desde qué importe confirma otra persona una recarga de la tesorería? | 5.000.000 XAF | Fase 09 |
 | P20 | ¿Plazo para conciliar una salida bancaria? | 3 días | Fase 09 |

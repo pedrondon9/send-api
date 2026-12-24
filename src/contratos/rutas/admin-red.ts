@@ -80,7 +80,13 @@ export const rutasAdminRed = [
       motivo: z.string().min(4).max(300),
     }),
     respuesta: { estado: 200, esquema: AgenciaAdmin },
-    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'SEGUNDO_FACTOR'],
+    errores: [
+      'SIN_PERMISO',
+      'ESTADO_NO_VALIDO',
+      'TELEFONO_EN_USO',
+      'LIMITE_SUPERADO',
+      'SEGUNDO_FACTOR',
+    ],
   }),
   definirRuta({
     id: 'desbloquearPinAgencia',

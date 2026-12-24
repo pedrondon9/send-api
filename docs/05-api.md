@@ -16,9 +16,25 @@ Error:
 { "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo insuficiente", "detalle": {}, "peticion": "id" }
 ```
 
-Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `RECLAMACION_ABIERTA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `TELEFONO_NO_VALIDO` 422, `CODIGO_INCORRECTO` 422, `PRUEBA_NO_VALIDA` 422, `SALIDA_EN_ESPERA` 409, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429, `CUERPO_DEMASIADO_GRANDE` 413, `NO_DISPONIBLE` 503, `NO_IMPLEMENTADO` 501.
+Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDACION` 422, `ARCHIVO_NO_VALIDO` 422, `ESTADO_NO_VALIDO` 409, `IDEMPOTENCIA_DISTINTA` 409, `OPERACION_EN_CURSO` 409, `SALDO_INSUFICIENTE` 409, `SIN_CUENTA_BANCARIA` 409, `RECLAMACION_ABIERTA` 409, `CAJA_CERRADA` 409, `EFECTIVO_INSUFICIENTE` 409, `CODIGO_O_IMPORTE` 404, `CIUDAD_NO_VALIDA` 409, `MISMA_AGENCIA` 409, `PIN_INCORRECTO` 403, `PIN_BLOQUEADO` 423, `LIMITE_SUPERADO` 409, `PRODUCTO_INACTIVO` 409, `CUENTA_BLOQUEADA` 403, `CUENTA_SIN_VERIFICAR` 403, `SEGUNDO_FACTOR` 403, `SEGUNDO_FACTOR_PENDIENTE` 403, `TELEFONO_EN_USO` 409, `TELEFONO_NO_VALIDO` 422, `CODIGO_INCORRECTO` 422, `CONTRASENA_INCORRECTA` 403, `PRUEBA_NO_VALIDA` 422, `SALIDA_EN_ESPERA` 409, `ERROR_INTERNO` 500, `DEMASIADOS_INTENTOS` 429, `CUERPO_DEMASIADO_GRANDE` 413, `NO_DISPONIBLE` 503, `NO_IMPLEMENTADO` 501.
 
-`CODIGO_INCORRECTO` vale para un código SMS y para uno TOTP. `NO_DISPONIBLE` llega si la base no responde a tiempo, y `CUERPO_DEMASIADO_GRANDE`, con un cuerpo de más de 100 KB (decisión 60). `NO_IMPLEMENTADO` lo dan las rutas que aún no tienen negocio. Estos cuatro, `ERROR_INTERNO`, `NO_AUTENTICADO`, `SIN_PERMISO`, `VALIDACION`, `DEMASIADOS_INTENTOS` y `SEGUNDO_FACTOR_PENDIENTE` pueden llegar en cualquier ruta de su clase aunque no figuren en su `x-errores`.
+`CODIGO_INCORRECTO` vale para un código SMS y para uno TOTP. `CONTRASENA_INCORRECTA` llega en las rutas que piden la contraseña actual con la sesión abierta; `NO_AUTENTICADO` significa que la sesión no existe o caducó y, solo en `acceso/entrar`, que las credenciales no valen. `NO_DISPONIBLE` llega si la base no responde a tiempo, y `CUERPO_DEMASIADO_GRANDE`, con un cuerpo de más de 100 KB (decisión 60). `NO_IMPLEMENTADO` lo dan las rutas que aún no tienen negocio. Estos cuatro, `ERROR_INTERNO`, `NO_AUTENTICADO`, `SIN_PERMISO`, `VALIDACION`, `DEMASIADOS_INTENTOS` y `SEGUNDO_FACTOR_PENDIENTE` pueden llegar en cualquier ruta de su clase aunque no figuren en su `x-errores`.
+
+## En qué orden se comprueba una petición
+Es el mismo en todas las rutas (petición 27, decisión 73). La primera que falla da la respuesta:
+
+| Paso | Si falla |
+|---|---|
+| 1. Cuerpo legible y, en una escritura, `Origin` de una app | `CUERPO_DEMASIADO_GRANDE`, `VALIDACION`, `SIN_PERMISO` con `detalle.motivo = "origen"` |
+| 2. Sesión | `NO_AUTENTICADO`, `SEGUNDO_FACTOR_PENDIENTE` |
+| 3. Permiso | `SIN_PERMISO` |
+| 4. `Idempotency-Key` | El primer resultado, `OPERACION_EN_CURSO` o `IDEMPOTENCIA_DISTINTA`. `VALIDACION` si falta o no es un UUID |
+| 5. Datos | `VALIDACION` |
+| 6. Sesión reforzada | `SEGUNDO_FACTOR` |
+| 7. Contraseña o PIN | `CONTRASENA_INCORRECTA`, `PIN_INCORRECTO`, `PIN_BLOQUEADO`, `DEMASIADOS_INTENTOS` |
+| 8. Existencia, estado, espera, límites y saldo | `NO_ENCONTRADO`, `ESTADO_NO_VALIDO`, `SALIDA_EN_ESPERA`, `LIMITE_SUPERADO`, `SALDO_INSUFICIENTE`… |
+
+Un `VALIDACION` que depende de lo guardado, como un `pinActual` que falta, llega en el paso 8. Las rutas sin negocio comprueban los tres primeros antes de responder 501.
 
 ## Idempotencia y respuesta perdida
 No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente reenvía **la misma petición con la misma `Idempotency-Key`**:
@@ -32,7 +48,8 @@ No hay una ruta para preguntar qué pasó. Si se pierde la respuesta, el cliente
 
 - **Solo una respuesta 2xx consume la clave.** Cualquier error la deja libre, porque no se ha movido nada: `VALIDACION`, `PIN_INCORRECTO`, `SEGUNDO_FACTOR`, `SALDO_INSUFICIENTE`, 5xx y los demás. Tras corregir el PIN o reforzar la sesión, se repite con la misma clave y se ejecuta una sola vez. **Excepción, el `COMMIT` dudoso:** si la conexión con la base se corta al confirmar, la API no sabe si la operación se guardó. Responde 503 `NO_DISPONIBLE` y la clave queda `en_curso` hasta el plazo de abandono (`IDEMPOTENCIA_PLAZO_ABANDONO_MS`): mientras tanto, reenviarla responde 409 `OPERACION_EN_CURSO`. Si se guardó, la clave ya está consumida y la repetición devuelve el resultado. Si no, pasado el plazo se ejecuta una sola vez.
 - **Un 5xx o un corte visto por el cliente no prueba que la operación fallara:** la respuesta pudo perderse después de confirmar. Se reenvía lo mismo con la misma clave, nunca con una nueva.
-- La petición se compara por una huella de método, ruta y cuerpo que excluye PIN, contraseñas y códigos.
+- La petición se compara por una huella de método, ruta y cuerpo que excluye PIN, contraseñas y códigos. Una contraseña o un PIN **nuevos** sí cuentan: con otro valor hace falta otra clave.
+- **La clave es de cada usuario** (petición 28). La misma persona, desde otra sesión, recibe el primer resultado. Otra persona con la misma clave hace una petición nueva, que se ejecuta: la app no reenvía una petición pendiente si ha entrado otra persona.
 - **Las claves se recuerdan 24 horas.** Después pueden reutilizarse, y la misma petición se ejecutaría otra vez. Pasado ese plazo, el cliente no reenvía automáticamente: consulta antes si la operación existe.
 - Las respuestas guardadas van cifradas y se borran a las 24 horas.
 
@@ -50,7 +67,7 @@ Están en `contrato/openapi.json`, con 256 operaciones. Las que aún no tienen n
 | `x-errores` | Errores de negocio que puede devolver. Incluye siempre `NO_ENCONTRADO` en las rutas con `{id}` o `{ref}`, y `OPERACION_EN_CURSO` e `IDEMPOTENCIA_DISTINTA` en las que llevan `Idempotency-Key` |
 
 **Qué rutas llevan `Idempotency-Key` (petición 23).** Toda escritura que crea algo o tiene efectos, también las que no mueven dinero. No la llevan, por un motivo escrito en la prueba `pruebas/unitarias/contrato/reglas.prueba.ts`:
-- las que devuelven un secreto o abren una sesión, porque la respuesta guardada lo contendría: `acceso/registro/completar`, `entrar`, `segundo-factor`, `reforzar`, `totp/iniciar`, `totp/confirmar`, `invitacion/completar`, `recuperar/completar` y el recibo;
+- las que devuelven un secreto o cambian la sesión, y las de un solo uso sin sesión, donde no hay usuario al que ligar la clave: `acceso/registro/completar`, `entrar`, `segundo-factor`, `reforzar`, `totp/iniciar`, `totp/confirmar`, `invitacion/completar`, `recuperar/completar` y el recibo. Activar la cuenta y recuperar la contraseña no abren sesión: después se entra;
 - las que envían un código nuevo, porque repetir debe enviar otro: `…/codigo` en registro, recuperación, invitación, teléfono, recuperación del PIN, anulación y devoluciones;
 - las que solo consultan: `registro/comprobar`, `cobros/buscar`, `monedero/buscar` y `tarifas/simular`;
 - las que dan lo mismo al repetirlas: `acceso/salir`, `DELETE yo/sesiones/{id}`, `PATCH monedero/avisos` y `yo/desbloquear`.

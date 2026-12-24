@@ -2,6 +2,7 @@ import type { CodigoError } from '../contratos/errores.js';
 
 export const errores: Readonly<Record<CodigoError, string>> = {
   NO_AUTENTICADO: 'Inicia sesión para continuar',
+  CONTRASENA_INCORRECTA: 'La contraseña no es correcta',
   SEGUNDO_FACTOR: 'Confirma tu identidad con el segundo factor',
   SEGUNDO_FACTOR_PENDIENTE: 'Activa el segundo factor para continuar',
   SIN_PERMISO: 'No tienes permiso para hacer esto',

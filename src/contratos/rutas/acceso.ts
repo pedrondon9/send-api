@@ -17,6 +17,7 @@ export const rutasAcceso = [
       estado: 200,
       esquema: z.strictObject({ registro: Id, caduca: FechaHora, reenviarDesde: FechaHora }),
     },
+    errores: ['DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'comprobarCodigoRegistro',
@@ -89,7 +90,7 @@ export const rutasAcceso = [
       recordarDispositivo: z.boolean(),
     }),
     respuesta: { estado: 200, esquema: Yo },
-    errores: ['CODIGO_INCORRECTO', 'CUENTA_BLOQUEADA', 'DEMASIADOS_INTENTOS'],
+    errores: ['NO_AUTENTICADO', 'CODIGO_INCORRECTO', 'CUENTA_BLOQUEADA', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'salir',
@@ -111,6 +112,7 @@ export const rutasAcceso = [
     permiso: 'publica',
     cuerpo: z.strictObject({ telefono: Telefono }),
     respuesta: { estado: 200, esquema: z.strictObject({ recuperacion: Id, caduca: FechaHora }) },
+    errores: ['DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'completarRecuperacion',
@@ -129,7 +131,7 @@ export const rutasAcceso = [
       }),
     }),
     respuesta: { estado: 204 },
-    errores: ['CODIGO_INCORRECTO'],
+    errores: ['CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'pedirCodigoInvitacion',
@@ -200,7 +202,7 @@ export const rutasAcceso = [
     permiso: 'sesion',
     cuerpo: z.strictObject({ codigo: z.string().regex(/^\d{6}$/) }),
     respuesta: { estado: 204 },
-    errores: ['CODIGO_INCORRECTO'],
+    errores: ['CODIGO_INCORRECTO', 'ESTADO_NO_VALIDO', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'reforzarSesion',

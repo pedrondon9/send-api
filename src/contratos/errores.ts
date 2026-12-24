@@ -5,6 +5,7 @@ import { registrar } from './registro.js';
 /* eslint-disable propias/importes-sin-number -- son estados HTTP, aunque el código nombre un importe */
 export const ESTADO_HTTP_DE_ERROR = {
   NO_AUTENTICADO: 401,
+  CONTRASENA_INCORRECTA: 403,
   SEGUNDO_FACTOR: 403,
   SEGUNDO_FACTOR_PENDIENTE: 403,
   SIN_PERMISO: 403,

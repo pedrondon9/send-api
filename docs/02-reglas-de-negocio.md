@@ -85,7 +85,7 @@ La suma se calcula con la fila del master bloqueada.
 
 ## Teléfonos
 - `telefonoPublico` de un punto de venta: se muestra a los clientes. Lo cambia su master o quien tenga `agencias.gestionar`.
-- `telefonoAcceso`: sirve para entrar, recuperar la cuenta y recibir avisos de seguridad. **Es único entre todas las cuentas:** central, masters, puntos de venta y clientes. Si ya lo usa otra, se responde `TELEFONO_EN_USO`.
+- `telefonoAcceso`: sirve para entrar, recuperar la cuenta y recibir avisos de seguridad. **Es único entre todas las cuentas:** central, masters, puntos de venta y clientes. Si ya lo usa otra, se responde `TELEFONO_EN_USO`. El de una cuenta de baja queda libre; para reactivarla tiene que seguir libre.
 
 ## PIN y espera tras recuperar el acceso
 **Cambiar el PIN exige el PIN actual** y la contraseña. Si se olvidó o está bloqueado:
@@ -133,7 +133,7 @@ Vale para masters, puntos de venta y personal de la central.
 
 - Cuentan juntos los fallos de contraseña y de segundo factor. Vuelven a cero al completar una entrada.
 - Los fallos desde un dispositivo reconocido se cuentan aparte y solo bloquean ese dispositivo, con las mismas duraciones.
-- La duración vuelve a 15 minutos tras 24 horas sin fallos (valor provisional).
+- La duración vuelve a 15 minutos tras 24 horas sin fallos, contadas desde el fin del último bloqueo.
 - Un bloqueo manual sustituye al automático. El automático termina solo.
 - El bloqueo automático es para masters, puntos de venta y personal. El de un master no detiene su red. Los límites de intentos por IP, para todos.
 
@@ -142,7 +142,7 @@ Vale para masters, puntos de venta y personal de la central.
 - **Bloquear a un master a mano detiene toda su red**, sin cambiar el estado propio de cada punto de venta. Al desbloquearlo, cada uno vuelve al suyo. La liquidación y la baja también detienen toda la red, sin vuelta atrás.
 - Una red detenida no entra, no opera y sus sesiones se cierran. Sus envíos pendientes se pueden cobrar en otras agencias.
 
-**Desbloqueo a mano:** a un punto de venta, su master o quien tenga `agencias.gestionar`; a un master, quien tenga `masters.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con motivo y nunca uno mismo. En la central, además, con sesión reforzada. Recuperar la contraseña no quita un bloqueo.
+**Desbloqueo a mano:** a un punto de venta, su master o quien tenga `agencias.gestionar`; a un master, quien tenga `masters.gestionar`; al personal, quien tenga `usuarios.gestionar`. Siempre con motivo y nunca uno mismo. Nunca se queda la central sin un superadmin activo. En la central, además, con sesión reforzada. Recuperar la contraseña no quita un bloqueo.
 
 El bloqueo del PIN es distinto: solo impide confirmar operaciones y se rige por `docs/06-seguridad.md`.
 
@@ -151,7 +151,7 @@ Un **master** tiene nombre, titular, teléfono de acceso, límite de puntos de v
 
 **Tipos:** `interno` y `capital_propio`. **El tipo no se elige ni se edita:** se deduce de la marca del servidor. El master de la empresa es siempre `interno`; todos los demás, siempre `capital_propio`. El tipo determina su parte de la comisión. La del `interno` es siempre 0 % y no se configura.
 
-- Cada master crea sus puntos de venta, hasta su límite, con invitación y código SMS.
+- Cada master crea sus puntos de venta, hasta su límite, con invitación y código SMS. Los que están de baja no cuentan; reactivar uno exige que quepa.
 - **Todo punto de venta pertenece a un único master desde que se crea y nunca cambia.** No hay ruta ni operación para hacerlo, y la base de datos lo impide.
 - Un punto de venta no tiene tipo propio: es el de su master.
 - El tipo se fija en la operación, con la versión de tarifa: el de quien envía, al crearla; el de quien paga, al pagarla.

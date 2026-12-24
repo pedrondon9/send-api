@@ -87,7 +87,7 @@ export const rutasAdminPersonal = [
       motivo: z.string().min(4).max(300),
     }),
     respuesta: { estado: 200, esquema: UsuarioCentral },
-    errores: ['SEGUNDO_FACTOR'],
+    errores: ['SIN_PERMISO', 'ESTADO_NO_VALIDO', 'TELEFONO_EN_USO', 'SEGUNDO_FACTOR'],
   }),
   definirRuta({
     id: 'ascenderUsuario',

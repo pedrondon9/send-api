@@ -43,14 +43,15 @@ docs/  prompts/
 Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman dentro de su transacción, con sus funciones con nombre: `registrar` no sale del módulo. El saldo lo actualiza la base con cada movimiento (decisión 67). La idempotencia está en `src/infra/idempotencia`, porque la usan todos los módulos.
 
 ## Cómo se ejecuta una operación de dinero
-1. Validar la entrada con su esquema.
-2. Obtener usuario, rol, agencia y master de la sesión. Comprobar permiso y, si la ruta lo pide, sesión reforzada.
+El orden es el mismo para el que llama en todas las rutas (decisión 73 y `docs/05`): sesión, permiso, clave, datos, sesión reforzada, contraseña o PIN, y lo demás.
+1. Comprobar `Origin` en una escritura. Obtener usuario, rol, agencia y master de la sesión. Comprobar el permiso.
+2. **Mirar la clave de idempotencia**, sin escribir: si ya se completó, devolver su respuesta. Después, validar la entrada con su esquema y, si la ruta lo pide, la sesión reforzada. Así, un dato o un estado que hoy no valen no ocultan que la primera sí se hizo.
 3. **Reservar la clave de idempotencia** en una transacción corta y propia, que se confirma antes de seguir. La fila queda `en_curso`, con la huella de la petición y un identificador de intento. Si la clave ya existe y no ha caducado:
    - Huella distinta: 409 `IDEMPOTENCIA_DISTINTA`.
    - `en_curso`: 409 `OPERACION_EN_CURSO`, sin esperar.
    - `completada`: devolver la respuesta guardada, con su código HTTP.
-4. Abrir la transacción principal.
-5. Comprobar el PIN. Los fallos se cuentan en una transacción aparte, para que no se pierdan al revertir.
+4. Comprobar la contraseña o el PIN. El intento se cuenta **antes** de comprobarlo y en una transacción aparte: ni se pierde al revertir ni lo superan muchos a la vez.
+5. Abrir la transacción principal.
 6. Bloquear las filas afectadas (`FOR UPDATE`) en el orden de «Orden de bloqueo».
 7. Comprobar estado, producto, límites, saldo y caja **después** del bloqueo.
 8. Escribir operación, asiento, caja, auditoría y mensajes de salida.
@@ -60,25 +61,26 @@ Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman
 Si algo falla antes de confirmar, se revierte la transacción principal y se libera la clave en otra transacción corta, solo si sigue siendo del mismo intento.
 
 **Orden de bloqueo.** Es único para toda la API y evita interbloqueos. Cada operación bloquea solo lo que necesita, siempre en este orden, y dentro de cada grupo por id:
-1. `master`
-2. `agencia`
-3. `cliente`
-4. `operacion`
-5. `devolucion_efectivo`, `incidencia` y `reclamacion_master`, en ese orden
-6. La petición de dos personas
-7. `caja_sesion`
-8. `operacion_bancaria` y `numero_bancario`, en ese orden
-9. `cuenta`
+1. `usuario`, con `FOR NO KEY UPDATE`: no frena a quien solo lo cita con una clave foránea
+2. `master`
+3. `agencia`
+4. `cliente`
+5. `operacion`
+6. `devolucion_efectivo`, `incidencia` y `reclamacion_master`, en ese orden
+7. La petición de dos personas
+8. `caja_sesion`
+9. `operacion_bancaria` y `numero_bancario`, en ese orden
+10. `cuenta`
 
 Para saber qué master o agencia bloquear se lee antes la operación sin bloqueo, y tras bloquearla se comprueba que no ha cambiado. Nunca se bloquea una fila de un grupo anterior. Si aun así PostgreSQL detecta un interbloqueo, la transacción se revierte entera y se reintenta.
 
-Todo `FOR UPDATE` pasa por `bloquear()` (`src/infra/base-de-datos/bloqueos.ts`), que recuerda lo ya bloqueado en la transacción: una fila repetida no se pide otra vez, y un grupo anterior o, en la misma tabla, un id menor que otro ya bloqueado lanza `ErrorDeOrdenDeBloqueo` sin bloquear. Una prueba impide `FOR UPDATE` en cualquier otro archivo (decisión 68). El reintento lo hace `reintentarSiInterbloqueo`, que repite la operación entera desde la reserva de la clave, solo ante `40P01` o `40001` y nunca tras un `COMMIT` dudoso.
+Todo bloqueo de filas pasa por `bloquear()` (`src/infra/base-de-datos/bloqueos.ts`), que recuerda lo ya bloqueado en la transacción: una fila repetida no se pide otra vez, y un grupo anterior o, en la misma tabla, un id menor que otro ya bloqueado lanza `ErrorDeOrdenDeBloqueo` sin bloquear. Una prueba impide `FOR UPDATE` en cualquier otro archivo (decisión 68). El reintento lo hace `reintentarSiInterbloqueo`, que repite la operación entera desde la reserva de la clave, solo ante `40P01` o `40001` y nunca tras un `COMMIT` dudoso.
 
 **Por qué el paso 9 va dentro.** El dinero y la clave se confirman juntos. Si la conexión se corta justo después, el cliente puede ver un 5xx, pero la clave ya está consumida y el reintento devuelve el resultado en vez de repetir la operación.
 
 **Proceso caído a medias.** Una clave `en_curso` abandonada puede volver a reservarse pasado un plazo configurable (`IDEMPOTENCIA_PLAZO_ABANDONO_MS`, 60 segundos, decisión 70), con un intento nuevo y solo con la misma huella. La transacción principal tiene un límite de tiempo menor. Aunque el intento antiguo siguiera vivo, el paso 9 le impide confirmar.
 
-La huella incluye método, ruta y cuerpo (de un archivo, su SHA-256), y excluye PIN, contraseñas y códigos. Las claves se recuerdan 24 horas desde que se completan. Una fila caducada se trata como inexistente aunque la limpieza aún no la haya borrado.
+La huella incluye método, ruta y cuerpo (de un archivo, su SHA-256), y excluye PIN, contraseñas y códigos. De una contraseña o un PIN nuevos lleva un HMAC, nunca el valor. Las claves se recuerdan 24 horas desde que se completan. Una fila caducada se trata como inexistente aunque la limpieza aún no la haya borrado.
 
 ## Despliegue
 - Servicios de este repositorio: `api` y `trabajador`. El Compose de producción no incluye PostgreSQL. Ver «Base de datos externa».

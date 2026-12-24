@@ -6,7 +6,7 @@
 ## Objetivo
 Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al terminar la primera, para y espera aprobación.
 - **Entrega A:** puntos 1 y 2, con las tareas nocturnas y alertas que necesitan.
-- **Entrega B:** puntos 3 a 8.
+- **Entrega B:** puntos 3 a 10.
 
 ## Haz
 1. Masters y su red, con las rutas `/master/…`: recargar y retirar saldo, recoger comisión, pasarla a saldo, operaciones, movimientos e informe por punto de venta.
@@ -21,6 +21,12 @@ Todo lo que la central y los masters necesitan. **Se hace en dos entregas.** Al 
 6. Alertas con reglas y cierre manual, sin duplicar una alerta que ya está abierta.
 7. Informes calculados **desde el libro**, no estimados: importes, comisión por beneficiario, ciudades, canales, y CSV. Además, el informe diario de reembolsos para la contable.
 8. Tarea nocturna: verificar el libro, caducar recargas y revisar envíos sin cobrar. Los reembolsos con más de 48 horas en proceso se revisan cada hora.
+9. Peticiones de la app de administración que siguen abiertas (`contrato/PETICIONES.md` de su repositorio):
+   - **11.** Control de cambios simultáneos en borradores de tarifa, parámetros y agencias: un campo `version` que se devuelve al guardar y, si ya cambió, `ESTADO_NO_VALIDO`.
+   - **13.** Saber qué es el objeto de una alerta y adónde lleva. `Alerta.objeto` es texto, y convertirlo en un objeto rompería el contrato: va en un campo nuevo con `{ tipo, id }`. La tabla `alerta` guarda los dos desde la fase 05.
+   - **20.** Escribir en el contrato que JSON o CSV se elige con la cabecera `Accept`.
+   - **32.** Candidatos para reasignar un reembolso o una salida, para quien tiene `reembolsos.reasignar` y no `usuarios.gestionar`.
+10. `GET /admin/alertas` y resolverlas (decisión 82): la fase 05 solo las crea.
 
 ## Pruebas obligatorias
 - F03, F04, F16c, F21, F25, F25b, F25c, F25d, F26, F27 y F29.

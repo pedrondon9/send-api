@@ -9,15 +9,12 @@ La fase 00 no admite más preguntas. Una duda nueva se añade aquí con la fase 
 
 | Duda | Fase | Mientras tanto |
 |---|---|---|
-| ¿Son correctas 72 horas para confirmar una petición de dos personas? (M15) | 05 | 72 horas |
 | ¿Basta con los límites por IP y por cuenta para los clientes, sin bloqueo automático? (M10) | 06 | Sí |
 | ¿Son correctos los valores de las anulaciones y entregas sin SMS? (P24) | 07 | 3 al día y 300.000 XAF contando ambas juntas; alerta desde la segunda en 7 días |
 | ¿Qué se hace con un retiro que nadie recoge? (M1) | 08 | No caduca |
 | ¿El banco cobra comisión al devolver una transferencia? Entonces llegaría menos importe del que salió | 09 | Solo se admite el importe exacto |
 | ¿Qué se hace con un envío que nadie cobra? (P9) | 11, antes del piloto | Alerta a los 30 días |
-| ¿Se libera el teléfono de acceso de una cuenta dada de baja, conservando el histórico? (M11) | 05 | Sigue ocupado |
 | ¿El titular de dos puntos, o un master o agente que quiera ser cliente, necesita dos números? (M12) | 06 | Sí: un teléfono, una cuenta |
-| ¿Cuenta como relación reciente que la misma persona cambiara el rol de las dos cuentas? (M21) | 05 | No |
 | ¿Ve el master el motivo de un reembolso rechazado? (M23) | 09 | No |
 | ¿Cuánto tiempo guarda la agencia el comprobante firmado, y se pide en una incidencia? (M37) | 07 | Lo guarda la agencia; no se pide |
 | Si ninguna agencia de la empresa está operativa y la reclamada es de otra red, ¿quién entrega el dinero de una incidencia? (M41) | 09 | Solo una agencia de la empresa |
@@ -262,17 +259,17 @@ Revisados en la fase 03, con la aprobación de Pedro del 2026-12-22. La columna 
 | M8 | Un código TOTP equivocado responde `CODIGO_SMS` | Renombrar el error a uno neutro antes de `1.0.0` | `CODIGO_INCORRECTO` |
 | M9 | Bloquear o desbloquear a un cliente no lleva `Idempotency-Key` ni segundo factor; a un agente, sí | Igualarlos | Clave y sesión reforzada |
 | M10 | El bloqueo automático es para agentes y personal. Los clientes tienen solo los límites por IP y por cuenta e IP | Confirmar si basta | Duda de la fase 06 |
-| M11 | Un teléfono de acceso de una cuenta dada de baja sigue ocupado. Quien deja la empresa no podría ser cliente con ese número, y las operadoras reasignan números | Liberarlo al dar de baja, conservando el histórico | Duda de la fase 05 |
+| M11 | Un teléfono de acceso de una cuenta dada de baja sigue ocupado. Quien deja la empresa no podría ser cliente con ese número, y las operadoras reasignan números | Liberarlo al dar de baja, conservando el histórico | Decisión 75: se libera |
 | M12 | El titular de dos puntos de venta, o un master o agente que quiera ser cliente, necesita dos números | Confirmarlo con el negocio | Duda de la fase 06 |
 | M13 | Un solo superadmin puede bloquear, dar de baja o bajar de rol a todos los demás | Exigir también dos personas | Duda de la fase 09 |
 | M14 | Resuelto en `borrador.5`: alerta `cuenta_bloqueada` | — | — |
-| M15 | Plazos provisionales: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Preguntarlos en las fases 05 y 04 | Dudas de las fases 04 y 05 |
+| M15 | Plazos provisionales: 72 horas para confirmar una petición y 60 segundos para recuperar una clave abandonada | Preguntarlos en las fases 05 y 04 | Decisiones 70 y 74 |
 | M16 | Resuelto en `borrador.9`: número único entre todas las entradas y entre todas las salidas | — | — |
 | M17 | Resuelto en `borrador.6`: una sola cuenta bancaria, registrada con dos personas. Desde `borrador.7` es del master | — | — |
 | M18 | Resuelto en `borrador.6`: segunda persona desde un importe, e informe de conciliación diaria | — | — |
 | M19 | Resuelto en `borrador.6`: las cuentas del comando del servidor confirman desde el primer día | — | — |
 | M20 | Decidido: se mantienen tres superadmins, más el comando del servidor | — | — |
-| M21 | Dos cuentas a las que la misma persona cambió el rol no quedan relacionadas entre sí | Valorar contar también el autor común | Duda de la fase 05 |
+| M21 | Dos cuentas a las que la misma persona cambió el rol no quedan relacionadas entre sí | Valorar contar también el autor común | Decisión 76: no quedan relacionadas |
 | M22 | Cualquiera con `operaciones.ver` puede cerrar una alerta, también una que hable de su propia acción | Impedir cerrar las alertas propias | `alerta_propia` |
 | M23 | El master ve que su reembolso se rechazó, pero no el motivo | Decidir si se le muestra | Duda de la fase 09 |
 | M24 | Al reasignar un reembolso, la comprobación en el banco de quien lo recibe es una norma, no un control | Pedir una confirmación expresa, como al rechazar | `comprobadoEnBanco` |

@@ -3,7 +3,7 @@
 Claude Code actualiza este archivo al terminar cada fase.
 
 **Fase en curso:** ninguna. La 04 está terminada y fusionada en `main`; la siguiente es la 05, que no empieza sin que Pedro lo pida
-**Versión del contrato:** 1.0.0
+**Versión del contrato:** 1.1.0
 
 | Fase | Estado | Fecha | Notas |
 |---|---|---|---|

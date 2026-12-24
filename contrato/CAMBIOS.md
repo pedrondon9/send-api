@@ -1,5 +1,26 @@
 # Cambios del contrato
 
+## 1.1.0
+Del 2026-12-23. **Compatible con `1.0.0`:** no quita ni cambia ningún campo. Añade un código de error y lo declara donde faltaba. Conviene copiar el archivo de tu app y tratar los códigos nuevos.
+
+| Aplicación | Qué cambia | Qué hacer |
+|---|---|---|
+| Todas | **`CONTRASENA_INCORRECTA` 403:** la contraseña actual no es correcta y la sesión sigue abierta. Lo responden `/yo/contrasena`, `/yo/pin`, `/yo/desbloquear`, `/yo/telefono/codigo`, `/yo/pin/recuperar/codigo` y `/yo/pin/recuperar`, que dejan de declarar `NO_AUTENTICADO` | Mostrar el error junto al campo. **No cerrar la sesión.** `NO_AUTENTICADO` significa siempre que hay que volver a entrar y, en `/acceso/entrar`, que las credenciales no valen |
+| Todas | Esas mismas rutas pueden responder `DEMASIADOS_INTENTOS`. También las que envían o comprueban un código, y `/acceso/totp/confirmar` | Esperar `detalle.esperaSegundos` |
+| Todas | `/acceso/segundo-factor` declara `NO_AUTENTICADO`: pasaron más de 10 minutos desde la contraseña, o no hubo | Volver a pedir la contraseña |
+| Administración | `/acceso/totp/confirmar` declara `ESTADO_NO_VALIDO`: no se ha empezado con `/acceso/totp/iniciar` | Empezar de nuevo |
+| Administración | `PATCH /admin/usuarios/{id}` declara `ESTADO_NO_VALIDO` si dejaría la central sin un superadmin activo, `SIN_PERMISO` sobre uno mismo y `TELEFONO_EN_USO` al reactivar si otra cuenta usa ya su teléfono | Tratarlos |
+| Administración | `PATCH /admin/agencias/{id}` declara, al reactivar, `TELEFONO_EN_USO` y `LIMITE_SUPERADO` (el límite de puntos de su master) | Tratarlos |
+
+**Aclaraciones, sin cambio en el archivo de rutas**
+- **Orden de las comprobaciones** (petición 27). Es el mismo en todas las rutas: cuerpo legible y `Origin`, sesión, permiso, `Idempotency-Key`, datos, sesión reforzada, contraseña o PIN, y lo demás. Tabla en `docs/05-api.md`.
+- **La clave de idempotencia es de cada usuario** (petición 28). La misma persona recibe el primer resultado también desde otra sesión. **Si entra otra persona, no reenvíes la petición pendiente de la anterior:** se ejecutaría como una nueva.
+- Una contraseña o un PIN **nuevos** cuentan al comparar una petición repetida: con otro valor, usa otra clave. La contraseña actual, el PIN con el que se confirma y los códigos siguen sin contar.
+- **`Origin` es obligatorio en toda escritura** y debe ser el de la app en la que se abrió la sesión. Un navegador lo envía solo; un proxy de desarrollo no debe quitarlo ni cambiarlo.
+- **Una ruta sin construir ya no responde siempre 501:** antes comprueba `Origin`, sesión y permiso, así que sin entrar responde 401 y con otro rol 403.
+- Activar la cuenta y recuperar la contraseña no abren sesión: después hay que entrar.
+- Una sesión dura como mucho 12 horas en administración y 16 en un punto de venta, aunque haya actividad.
+
 ## 1.0.0
 Primera versión publicada, del 2026-12-22, y **rehecha el 2026-12-23**, antes de que ninguna app la copiara: si copiaste un archivo el 2026-12-22, vuelve a copiarlo. El bueno tiene el esquema `NumeroDeCuenta`. Desde aquí rige `docs/10-contrato-y-repositorios.md`: dentro de la versión 1 nada se rompe, y una comprobación automática rechaza una ruptura sin subir la versión mayor. Las apps deben tolerar valores de enum y campos de respuesta desconocidos, porque llegan en versiones menores. Por eso las respuestas no cierran sus campos (no llevan `additionalProperties: false`): no las valides en modo estricto. Las entradas sí son estrictas: un campo que el contrato no tiene responde `VALIDACION`.
 
@@ -13,7 +34,7 @@ Primera versión publicada, del 2026-12-22, y **rehecha el 2026-12-23**, antes d
 
 Los tipos se generan con `openapi-typescript`; la API comprueba que compilan en modo estricto. Los importes son texto (`Xaf: string`): nunca `number`.
 
-**Todas las rutas responden 501 `NO_IMPLEMENTADO`** con el formato de error común hasta que su fase las construya. Cómo probar mientras tanto, en `contrato/ENSAYO.md`.
+**Todas las rutas responden 501 `NO_IMPLEMENTADO`** con el formato de error común hasta que su fase las construya (desde `1.1.0`, después de comprobar la sesión). Cómo probar mientras tanto, en `contrato/ENSAYO.md`.
 
 ### Qué rompe respecto a borrador.9
 

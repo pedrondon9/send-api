@@ -1,11 +1,13 @@
 # Ensayo para las aplicaciones
 
-Cómo probar una aplicación contra la API mientras se construye. Contrato `1.0.0`.
+Cómo probar una aplicación contra la API mientras se construye. Contrato `1.1.0`.
 
 ## Qué hay hoy
 **Todavía no hay imagen de ensayo.** La imagen con datos de ejemplo, SMS simulados y una cuenta conocida para cada rol llega en la fase 11 (`docs/10-contrato-y-repositorios.md`). Hasta entonces:
 
-- Todas las rutas del contrato existen y responden **501 `NO_IMPLEMENTADO`**, con el formato de error común. Cada fase sustituye las suyas por las reales sin cambiar el contrato.
+- Funcionan de verdad la entrada, la sesión, el segundo factor, la activación, la recuperación, `/yo` y el PIN de la central, los masters y los puntos de venta (fase 05, entrega A). El registro y las rutas propias del cliente llegan en la fase 06.
+- Las demás rutas del contrato existen y responden **501 `NO_IMPLEMENTADO`**, con el formato de error común. Cada fase sustituye las suyas por las reales sin cambiar el contrato.
+- **Desde `1.1.0`, una ruta sin construir comprueba antes `Origin`, sesión y permiso.** Sin `Origin` de una app, una escritura responde 403 `SIN_PERMISO`; sin sesión, 401 `NO_AUTENTICADO`; con un rol que no puede usarla, 403 `SIN_PERMISO`. Solo después, 501. Para ver el 501 hay que entrar.
 - Una ruta o un método que no están en el contrato responden 404 `NO_ENCONTRADO`.
 - Sirve para comprobar que la app llama a las rutas correctas, trata el formato de error y genera sus tipos. Para las pantallas, usa datos simulados con los esquemas del archivo de tu app.
 

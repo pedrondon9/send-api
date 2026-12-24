@@ -52,6 +52,7 @@ export const rutasYo = [
       }),
     }),
     respuesta: { estado: 204 },
+    errores: ['VALIDACION', 'CONTRASENA_INCORRECTA', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'cambiarPin',
@@ -76,7 +77,13 @@ export const rutasYo = [
       pin: z.string().regex(/^(\d{4}|\d{6})$/),
     }),
     respuesta: { estado: 204 },
-    errores: ['VALIDACION', 'NO_AUTENTICADO', 'PIN_INCORRECTO', 'PIN_BLOQUEADO'],
+    errores: [
+      'VALIDACION',
+      'CONTRASENA_INCORRECTA',
+      'PIN_INCORRECTO',
+      'PIN_BLOQUEADO',
+      'DEMASIADOS_INTENTOS',
+    ],
   }),
   definirRuta({
     id: 'desbloquearPantalla',
@@ -92,7 +99,7 @@ export const rutasYo = [
       secreto: z.string().min(4).max(128),
     }),
     respuesta: { estado: 204 },
-    errores: ['PIN_INCORRECTO', 'PIN_BLOQUEADO', 'NO_AUTENTICADO'],
+    errores: ['PIN_INCORRECTO', 'PIN_BLOQUEADO', 'CONTRASENA_INCORRECTA', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'pedirCambioTelefono',
@@ -104,6 +111,7 @@ export const rutasYo = [
     permiso: 'cliente',
     cuerpo: z.strictObject({ contrasena: z.string(), telefono: Telefono }),
     respuesta: { estado: 200, esquema: z.strictObject({ cambio: Id, caduca: FechaHora }) },
+    errores: ['CONTRASENA_INCORRECTA', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'confirmarCambioTelefono',
@@ -132,7 +140,7 @@ export const rutasYo = [
       estado: 200,
       esquema: z.strictObject({ caduca: FechaHora, reenviarDesde: FechaHora }),
     },
-    errores: ['NO_AUTENTICADO', 'DEMASIADOS_INTENTOS'],
+    errores: ['CONTRASENA_INCORRECTA', 'DEMASIADOS_INTENTOS'],
   }),
   definirRuta({
     id: 'recuperarPin',
@@ -150,6 +158,6 @@ export const rutasYo = [
       pin: z.string().regex(/^\d{4}$/),
     }),
     respuesta: { estado: 204 },
-    errores: ['NO_AUTENTICADO', 'CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
+    errores: ['CONTRASENA_INCORRECTA', 'CODIGO_INCORRECTO', 'DEMASIADOS_INTENTOS'],
   }),
 ] as const;

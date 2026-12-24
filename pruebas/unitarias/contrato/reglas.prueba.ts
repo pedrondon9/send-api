@@ -44,9 +44,9 @@ describe('Reglas del contrato', () => {
       'POST /acceso/segundo-factor': 'abre sesión',
       'POST /acceso/reforzar': 'refuerza la sesión',
       'POST /acceso/totp/iniciar': 'devuelve el secreto TOTP',
-      'POST /acceso/totp/confirmar': 'devuelve los códigos de recuperación',
-      'POST /acceso/invitacion/completar': 'abre sesión',
-      'POST /acceso/recuperar/completar': 'abre sesión',
+      'POST /acceso/totp/confirmar': 'cambia la sesión, y su código vale una vez',
+      'POST /acceso/invitacion/completar': 'un solo uso y sin usuario al que ligar la clave',
+      'POST /acceso/recuperar/completar': 'un solo uso y sin usuario al que ligar la clave',
       'POST /agencia/operaciones/{ref}/recibo': 'lleva el código de cobro',
       // Envían un código nuevo que anula el anterior: repetirla debe enviar otro
       'POST /acceso/registro/codigo': 'código nuevo',
