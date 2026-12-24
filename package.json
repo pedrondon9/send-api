@@ -25,6 +25,7 @@
     "contrato:exportar": "pnpm compilar && node dist/exportar-contrato.js",
     "contrato:comprobar": "pnpm compilar && node dist/comprobar-contrato.js",
     "contrato:publicar": "pnpm compilar && node dist/comprobar-contrato.js --publicar",
+    "servidor": "pnpm compilar && node --env-file-if-exists=.env dist/servidor.js",
     "libro:verificar": "pnpm compilar && node --env-file-if-exists=.env dist/verificar-libro.js"
   },
   "dependencies": {

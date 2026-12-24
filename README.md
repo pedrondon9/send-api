@@ -11,7 +11,8 @@ API de envío de dinero nacional. Reglas de trabajo en `CLAUDE.md`, documentos e
 ```
 pnpm install
 cp .env.example .env
-# Escribe en CLAVE_CIFRADO_DATOS de .env una clave nueva: openssl rand -base64 32
+# Escribe en .env una clave distinta en cada una de estas: openssl rand -base64 32
+#   CLAVE_CIFRADO_DATOS, CLAVE_SESION, CLAVE_PIN y CLAVE_HMAC_CODIGOS
 pnpm base:local      # PostgreSQL 18 en Docker, solo para esta máquina
 pnpm migrar
 pnpm dev             # API en http://localhost:3000
@@ -20,6 +21,15 @@ pnpm dev:trabajador  # en otra terminal
 Comprueba `http://localhost:3000/salud` y `http://localhost:3000/listo`.
 
 Si el puerto 5432 está ocupado, define `BD_PUERTO_LOCAL` antes de `pnpm base:local` y cambia el puerto en las dos URL de `.env`. Para borrar la base local y sus datos: `docker compose down -v`.
+
+## Primeras cuentas
+Ninguna ruta crea al primer superadministrador: lo hace un comando, que muestra un enlace de activación una sola vez.
+```
+pnpm servidor superadmin --usuario ana --nombre "Ana Nsue" --telefono 222000001
+pnpm servidor master-empresa --nombre "Agencias propias" --titular "Ana Nsue" --telefono 222000002
+pnpm servidor restablecer --usuario ana   # último recurso: acceso perdido
+```
+Crea hasta tres superadministradores. Cada uso queda en la auditoría y crea una alerta. En local, los SMS se leen en `http://localhost:3000/simulado/sms` con el trabajador en marcha.
 
 ## Comprobar
 ```

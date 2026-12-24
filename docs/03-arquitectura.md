@@ -38,7 +38,7 @@ docs/  prompts/
 `dominio` no importa nada de las demás carpetas ni paquetes, `contratos` solo usa `dominio` y Zod, e `infra` no conoce los módulos. Un módulo usa otro solo por su `index.ts`, y no hay ciclos. Lo vigila `pnpm lint:dependencias`.
 
 ## Módulos de la API
-`identidad`, `clientes`, `masters`, `agencias`, `tesoreria`, `banco` (justificantes y verificación), `libro`, `tarifas`, `operaciones`, `caja`, `mensajes`, `productos`, `informes`, `alertas`, `auditoria`.
+`identidad` (tablas de cuentas), `acceso` (entrada, sesiones, permisos, PIN y la guarda de todas las rutas), `clientes`, `masters`, `agencias`, `tesoreria`, `banco` (justificantes y verificación), `libro`, `tarifas`, `operaciones`, `caja`, `mensajes`, `productos`, `informes`, `alertas`, `auditoria`.
 
 Solo `libro` escribe en `asiento`, `movimiento` y `cuenta`. Los demás lo llaman dentro de su transacción, con sus funciones con nombre: `registrar` no sale del módulo. El saldo lo actualiza la base con cada movimiento (decisión 67). La idempotencia está en `src/infra/idempotencia`, porque la usan todos los módulos.
 
