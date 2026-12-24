@@ -42,6 +42,26 @@ it.each<Senal>(['SIGTERM', 'SIGINT'])(
   },
 );
 
+it('si pg-boss no puede arrancar, el trabajador sigue y lo vuelve a intentar', async () => {
+  const comoAdmin = (consulta: string) =>
+    conCliente(contenedor, 'postgres', (c) => c.query(consulta));
+  await comoAdmin('DELETE FROM pgboss.schedule');
+  await comoAdmin('REVOKE USAGE ON SCHEMA pgboss FROM api_aplicacion');
+  const lineas: string[] = [];
+  const senales = new EventEmitter();
+  const { parado } = await crearTrabajador(
+    leerConfiguracion('trabajador', variablesDe(contenedor)),
+    crearRegistro('prueba', { write: (l) => void lineas.push(l) }),
+    senales,
+  );
+  await expect.poll(() => lineas.join(''), { timeout: 5000 }).toContain('se vuelve a intentar');
+  await comoAdmin('GRANT USAGE ON SCHEMA pgboss TO api_aplicacion');
+  const programadas = async () => (await comoAdmin('SELECT 1 FROM pgboss.schedule')).rows.length;
+  await expect.poll(programadas, { timeout: 15_000 }).toBe(1);
+  senales.emit('SIGTERM');
+  await parado;
+});
+
 // En Windows, enviar una señal a otro proceso lo termina sin avisarle
 it.skipIf(process.platform === 'win32')(
   'el programa compilado sale con 0 al recibir SIGTERM',

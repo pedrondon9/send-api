@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BaseDeDatos, type Consultas } from '../../src/infra/base-de-datos/base-de-datos.js';
+import { Publica } from '../../src/infra/http/rutas-servidas.js';
 import { leerConfiguracion } from '../../src/infra/configuracion/configuracion.js';
 import { crearRegistro } from '../../src/infra/registros/registro.js';
 import {
@@ -18,6 +19,7 @@ import {
   variablesDe,
 } from '../apoyo/postgres.js';
 
+@Publica()
 @Controller('prueba')
 class ControladorDePrueba {
   constructor(@Inject(BaseDeDatos) private readonly base: BaseDeDatos) {}
