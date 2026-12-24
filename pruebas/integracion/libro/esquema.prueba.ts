@@ -16,11 +16,17 @@ const SIN_CLAVE_FORANEA_PENDIENTE: Readonly<Record<string, string>> = {
   'asiento.devolucion_id': '07: devolucion_efectivo',
   'asiento.incidencia_id': '07: incidencia',
   'cuenta.cliente_id': '06: cliente',
-  'idempotencia.usuario_id': '05: usuario',
 };
 
 /** Columnas uuid que no apuntan a otra fila. */
-const NO_SON_REFERENCIAS = ['idempotencia.clave', 'idempotencia.intento'];
+const NO_SON_REFERENCIAS = [
+  'idempotencia.clave',
+  'idempotencia.intento',
+  'credencial_pin.bloqueado_por_intento',
+  // Con su tipo al lado: apuntan a tablas distintas
+  'alerta.objeto_id',
+  'auditoria.objeto_id',
+];
 
 let contenedor: StartedPostgreSqlContainer;
 let admin: Client;
@@ -51,7 +57,7 @@ async function nuevoMaster(esEmpresa = false): Promise<string> {
 
 async function nuevaAgencia(masterId: string): Promise<string> {
   const { rows } = await app.query<{ id: string }>(
-    "INSERT INTO agencia (master_id, nombre) VALUES ($1, 'A') RETURNING id",
+    "INSERT INTO agencia (master_id, nombre, ciudad_id) SELECT $1, 'A', id FROM ciudad WHERE nombre = 'Bata' RETURNING id",
     [masterId],
   );
   return primera(rows).id;

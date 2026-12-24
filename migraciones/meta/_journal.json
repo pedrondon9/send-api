@@ -22,6 +22,20 @@
       "when": 1798022519719,
       "tag": "0002_libro-reglas",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798105573192,
+      "tag": "0003_identidad-tablas",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798105574298,
+      "tag": "0004_identidad-reglas",
+      "breakpoints": true
     }
   ]
 }

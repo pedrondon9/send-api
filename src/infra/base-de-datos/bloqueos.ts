@@ -6,6 +6,7 @@ import type { Consultas } from './base-de-datos.js';
  * tabla, por id. Las de fases posteriores ya tienen el suyo, aunque aún no existan.
  */
 const ORDEN = [
+  'usuario',
   'master',
   'agencia',
   'cliente',
@@ -38,8 +39,11 @@ interface Bloqueados {
 const registros = new WeakMap<Consultas, Bloqueados>();
 
 /**
- * Bloquea con FOR UPDATE las filas `ids` de `tabla`, en orden de id, y devuelve las que existen.
- * Es el único sitio de la API con FOR UPDATE (lo vigila una prueba).
+ * Bloquea las filas `ids` de `tabla`, en orden de id, y devuelve las que existen.
+ * Es el único sitio de la API que bloquea filas al leer (lo vigila una prueba).
+ *
+ * `usuario` va con FOR NO KEY UPDATE: casi toda tabla lo cita con una clave foránea, y FOR UPDATE
+ * detendría a quien solo escribe una de esas filas. Las demás, con FOR UPDATE.
  *
  * - Una fila que esta transacción ya bloqueó no se vuelve a pedir: no hace nada.
  * - Pedir una tabla anterior a otra ya bloqueada, o en la misma tabla un id menor que uno ya
@@ -72,9 +76,10 @@ export async function bloquear(
     throw new ErrorDeOrdenDeBloqueo(`Se bloquea en ${tabla} un id menor que otro ya bloqueado`);
   }
 
+  const modo = tabla === 'usuario' ? sql`FOR NO KEY UPDATE` : sql`FOR UPDATE`;
   // El nombre de la tabla sale de ORDEN, nunca de fuera
   const { rows } = await tx.execute<{ id: string }>(
-    sql`SELECT id FROM ${sql.identifier(tabla)} WHERE id = ANY(${sql.param(nuevos)}::uuid[]) ORDER BY id FOR UPDATE`,
+    sql`SELECT id FROM ${sql.identifier(tabla)} WHERE id = ANY(${sql.param(nuevos)}::uuid[]) ORDER BY id ${modo}`,
   );
   const tablaBloqueada = deLaTabla ?? { ids: new Set<string>(), mayor: '' };
   for (const id of nuevos) tablaBloqueada.ids.add(id);

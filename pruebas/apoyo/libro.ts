@@ -105,7 +105,8 @@ export class Escenario {
 
   async agencia(nombre: string, masterId: string): Promise<string> {
     const { rows } = await this.base.consultas.execute<{ id: string }>(sql`
-      INSERT INTO agencia (master_id, nombre, estado) VALUES (${masterId}, ${nombre}, 'activa')
+      INSERT INTO agencia (master_id, nombre, estado, ciudad_id)
+      SELECT ${masterId}, ${nombre}, 'activa', id FROM ciudad WHERE nombre = 'Bata'
       RETURNING id`);
     const id = primera(rows).id;
     this.nombres.set(id, nombre);
@@ -116,6 +117,16 @@ export class Escenario {
     const id = randomUUID();
     await this.tx((tx) => libro.crearCuentaDeCliente(tx, id));
     this.nombres.set(id, nombre);
+    return id;
+  }
+
+  /** Una persona cualquiera de la central, activa. Para lo que solo necesita que exista. */
+  async usuario(): Promise<string> {
+    const id = randomUUID();
+    const telefono = `+240${String(Math.trunc(Number.parseInt(id.slice(0, 8), 16) % 1e9)).padStart(9, '0')}`;
+    await this.base.consultas.execute(sql`
+      INSERT INTO usuario (id, tipo, nombre, telefono_acceso, nombre_usuario, rol)
+      VALUES (${id}, 'central', 'Persona', ${telefono}, ${`u${id.slice(0, 12)}`}, 'gestor')`);
     return id;
   }
 

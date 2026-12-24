@@ -26,6 +26,7 @@ import { urlDe, variablesDe } from '../../apoyo/postgres.js';
 let contenedor: StartedPostgreSqlContainer;
 let base: BaseDeDatos;
 let e: Escenario;
+let usuario: string;
 let m: string;
 let agencia: string;
 const cifrador = new Cifrador({ actual: { id: 1, clave: Buffer.alloc(32, 1) }, anteriores: [] });
@@ -34,6 +35,7 @@ beforeAll(async () => {
   contenedor = await baseMigrada();
   base = baseDeDatosDe(contenedor);
   e = new Escenario(base);
+  usuario = await e.usuario();
   m = await e.master('MR');
   agencia = await e.agencia('AR', m);
   await e.ingresoBancario(m, 1_000_000n);
@@ -45,7 +47,7 @@ afterAll(async () => {
 });
 
 const peticion = (): PeticionIdempotente => ({
-  usuarioId: randomUUID(),
+  usuarioId: usuario,
   clave: randomUUID(),
   huella: 'ab'.repeat(32),
 });

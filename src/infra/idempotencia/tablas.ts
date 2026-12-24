@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
-  customType,
   index,
   pgTable,
   primaryKey,
@@ -10,10 +9,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({
-  dataType: () => 'bytea',
-});
+import { bytea } from '../base-de-datos/columnas.js';
 
 /**
  * Claves de `Idempotency-Key` (docs/03). Solo una respuesta 2xx consume la clave, y se guarda
@@ -22,7 +18,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 export const idempotencia = pgTable(
   'idempotencia',
   {
-    // Sin clave foránea hasta la fase 05, que crea `usuario`
+    // Su clave foránea a `usuario` está en la migración 0004: infra no importa los módulos
     usuarioId: uuid('usuario_id').notNull(),
     // Un uuid, como `Id` en el contrato
     clave: uuid().notNull(),

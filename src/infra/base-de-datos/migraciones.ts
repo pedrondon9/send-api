@@ -6,6 +6,7 @@ import { Client, type ClientBase, type Pool } from 'pg';
 import { z } from 'zod';
 import type { ConfiguracionDeBase } from '../configuracion/configuracion.js';
 import type { Registro } from '../registros/registro.js';
+import { migrarCola } from './cola.js';
 import { opcionesDeConexion } from './conexion.js';
 
 // Vale igual desde src/ y desde dist/
@@ -81,6 +82,7 @@ export async function migrar(base: ConfiguracionDeBase, registro: Registro): Pro
     if (pendientes.length > 0) {
       throw new Error(`Migraciones sin aplicar por su fecha: ${pendientes.join(', ')}`);
     }
+    await migrarCola(cliente, registro);
     registro.info({ total: diario.length }, 'Migraciones al día');
   } finally {
     await cliente.end();

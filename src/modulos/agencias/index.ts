@@ -1,1 +1,1 @@
-export { agencia } from './tablas.js';
+export { agencia, agenciaUsuario, ciudad } from './tablas.js';

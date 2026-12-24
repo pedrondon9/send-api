@@ -16,6 +16,7 @@ import { baseDeDatosDe, baseMigrada, Escenario, primera, x } from '../../apoyo/l
 let contenedor: StartedPostgreSqlContainer;
 let base: BaseDeDatos;
 let e: Escenario;
+let usuario: string;
 let agencia: string;
 
 const CLAVE_1 = { id: 1, clave: Buffer.alloc(32, 1) };
@@ -26,6 +27,7 @@ beforeAll(async () => {
   contenedor = await baseMigrada();
   base = baseDeDatosDe(contenedor, { BD_POOL_MAXIMO: '30' });
   e = new Escenario(base);
+  usuario = await e.usuario();
   const m = await e.master('MI');
   agencia = await e.agencia('AI', m);
   await e.ingresoBancario(m, 1_000_000n);
@@ -42,7 +44,7 @@ const huella = (texto: string): string =>
   Buffer.from(texto.padEnd(32, '-')).toString('hex').slice(0, 64);
 
 function peticion(cuerpo = 'recarga de 400'): PeticionIdempotente {
-  return { usuarioId: randomUUID(), clave: randomUUID(), huella: huella(cuerpo) };
+  return { usuarioId: usuario, clave: randomUUID(), huella: huella(cuerpo) };
 }
 
 /** Recarga 400 al punto de venta y responde 201 con el asiento. */
@@ -162,10 +164,10 @@ describe('idempotencia', () => {
     await servicio.ejecutar(caducada, recargar());
     await base.consultas.execute(sql`
       UPDATE idempotencia SET caduca_en = now() - interval '1 second'
-      WHERE usuario_id = ${caducada.usuarioId}`);
+      WHERE usuario_id = ${caducada.usuarioId} AND clave = ${caducada.clave}`);
     expect(await servicio.borrarCaducadas()).toBeGreaterThanOrEqual(1);
     const { rows } = await base.consultas.execute(
-      sql`SELECT 1 FROM idempotencia WHERE usuario_id = ${caducada.usuarioId}`,
+      sql`SELECT 1 FROM idempotencia WHERE usuario_id = ${caducada.usuarioId} AND clave = ${caducada.clave}`,
     );
     expect(rows).toEqual([]);
   });
@@ -174,7 +176,7 @@ describe('idempotencia', () => {
     const p = peticion();
     const guardada = await new Idempotencia(base, cifrador, PLAZO_MS * 60).ejecutar(p, recargar());
     const { rows } = await base.consultas.execute<{ respuesta: Buffer; clave_cifrado_id: number }>(
-      sql`SELECT respuesta, clave_cifrado_id FROM idempotencia WHERE usuario_id = ${p.usuarioId}`,
+      sql`SELECT respuesta, clave_cifrado_id FROM idempotencia WHERE usuario_id = ${p.usuarioId} AND clave = ${p.clave}`,
     );
     const fila = primera(rows);
     expect(fila.clave_cifrado_id).toBe(1);
