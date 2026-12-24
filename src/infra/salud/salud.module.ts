@@ -1,8 +1,10 @@
 import { Controller, Get, Inject, Module } from '@nestjs/common';
 import { BaseDeDatos } from '../base-de-datos/base-de-datos.js';
 import { ErrorDeAplicacion } from '../errores/error-de-aplicacion.js';
+import { Publica } from '../http/rutas-servidas.js';
 
 /** Para la supervisión del servidor. Van fuera de /api/v1 y no forman parte del contrato. */
+@Publica()
 @Controller()
 class SaludController {
   constructor(@Inject(BaseDeDatos) private readonly base: BaseDeDatos) {}

@@ -6,9 +6,11 @@ import { esquemaError } from '../../src/contratos/errores.js';
 import { crearApi } from '../../src/crear-api.js';
 import { leerConfiguracion } from '../../src/infra/configuracion/configuracion.js';
 import { ErrorDeAplicacion } from '../../src/infra/errores/error-de-aplicacion.js';
+import { Publica } from '../../src/infra/http/rutas-servidas.js';
 import { CLAVES_DE_PRUEBA } from '../apoyo/claves.js';
 import { crearRegistro } from '../../src/infra/registros/registro.js';
 
+@Publica()
 @Controller('prueba')
 class ControladorDePrueba {
   @Get('interno')

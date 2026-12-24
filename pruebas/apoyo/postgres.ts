@@ -71,12 +71,13 @@ export interface ResultadoDeProceso {
  * Solo recibe las variables indicadas, no las de quien lanza las pruebas.
  */
 export function ejecutar(
-  programa: 'api' | 'trabajador' | 'migrar' | 'verificar-libro',
+  programa: 'api' | 'trabajador' | 'migrar' | 'verificar-libro' | 'servidor',
   variables: Record<string, string>,
   hasta?: string,
+  argumentos: readonly string[] = [],
 ): Promise<ResultadoDeProceso> {
   return new Promise((resolver, rechazar) => {
-    const proceso = spawn(process.execPath, [`dist/${programa}.js`], {
+    const proceso = spawn(process.execPath, [`dist/${programa}.js`, ...argumentos], {
       // Windows necesita SystemRoot para abrir conexiones
       env: { SystemRoot: process.env['SystemRoot'], ...variables },
     });

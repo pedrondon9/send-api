@@ -10,7 +10,7 @@ export interface PeticionIdempotente {
   /** De la sesión, nunca del cliente. */
   readonly usuarioId: string;
   readonly clave: string;
-  /** SHA-256 en hexadecimal de método, ruta y cuerpo, sin PIN, contraseñas ni códigos. */
+  /** HMAC en hexadecimal de método, camino y cuerpo (`src/infra/http/huella.ts`). */
   readonly huella: string;
 }
 
@@ -19,6 +19,14 @@ export interface RespuestaGuardada {
   readonly codigoHttp: number;
   /** `undefined` si la respuesta no lleva cuerpo, como un 204. */
   readonly cuerpo?: unknown;
+}
+
+interface FilaDeClave extends Record<string, unknown> {
+  readonly huella: string;
+  readonly estado: 'en_curso' | 'completada';
+  readonly codigo_http: number | null;
+  readonly respuesta: Buffer | null;
+  readonly clave_cifrado_id: number | null;
 }
 
 const VIGENCIA = sql`interval '24 hours'`;
@@ -43,18 +51,22 @@ export class Idempotencia {
   ejecutar(
     peticion: PeticionIdempotente,
     trabajo: (tx: Consultas) => Promise<RespuestaGuardada>,
+    /** Entre la reserva y la transacción: contraseña o PIN. Si falla, la clave queda libre. */
+    antes?: () => Promise<void>,
   ): Promise<RespuestaGuardada> {
-    return reintentarSiInterbloqueo(() => this.unaVez(peticion, trabajo));
+    return reintentarSiInterbloqueo(() => this.unaVez(peticion, trabajo, antes));
   }
 
   private async unaVez(
     peticion: PeticionIdempotente,
     trabajo: (tx: Consultas) => Promise<RespuestaGuardada>,
+    antes: (() => Promise<void>) | undefined,
   ): Promise<RespuestaGuardada> {
     const reserva = await this.reservar(peticion);
     if ('guardada' in reserva) return reserva.guardada;
     const { intento } = reserva;
     try {
+      await antes?.();
       return await this.base.transaccion(async (tx) => {
         const respuesta = await trabajo(tx);
         if (respuesta.codigoHttp < 200 || respuesta.codigoHttp > 299) {
@@ -78,6 +90,33 @@ export class Idempotencia {
       if (!falloAlConfirmar(error)) await this.liberar(peticion, intento);
       throw error;
     }
+  }
+
+  /**
+   * Mira la clave sin escribir nada: su respuesta si ya se consumió, o `undefined` si está libre.
+   * Lanza si está en curso o es de otra petición. Quien va a ejecutar la reserva después.
+   */
+  async consultar(peticion: PeticionIdempotente): Promise<RespuestaGuardada | undefined> {
+    const { rows } = await this.base.consultas.execute<FilaDeClave>(sql`
+      SELECT huella, estado, codigo_http, respuesta, clave_cifrado_id FROM idempotencia
+      WHERE usuario_id = ${peticion.usuarioId} AND clave = ${peticion.clave}
+        AND (caduca_en IS NULL OR caduca_en > now())
+        AND NOT (estado = 'en_curso' AND huella = ${peticion.huella}
+          AND reservada_en <= now() - make_interval(secs => ${this.plazoAbandonoMs / 1000}))`);
+    return rows[0] === undefined ? undefined : this.leer(peticion, rows[0]);
+  }
+
+  private leer(peticion: PeticionIdempotente, fila: FilaDeClave): RespuestaGuardada {
+    if (fila.huella !== peticion.huella) throw new ErrorDeAplicacion('IDEMPOTENCIA_DISTINTA');
+    if (fila.estado === 'en_curso') throw new ErrorDeAplicacion('OPERACION_EN_CURSO');
+    if (fila.codigo_http === null || fila.respuesta === null || fila.clave_cifrado_id === null) {
+      throw new Error('Una clave completada sin respuesta guardada');
+    }
+    const texto = this.cifrador.descifrar(
+      { claveId: fila.clave_cifrado_id, datos: fila.respuesta },
+      contexto(peticion),
+    );
+    return { codigoHttp: fila.codigo_http, cuerpo: leerCuerpo(texto) };
   }
 
   private async reservar(
@@ -106,27 +145,12 @@ export class Idempotencia {
         RETURNING 1`);
       if (recuperada.rows.length > 0) return { intento };
 
-      const { rows } = await db.execute<{
-        huella: string;
-        estado: 'en_curso' | 'completada';
-        codigo_http: number | null;
-        respuesta: Buffer | null;
-        clave_cifrado_id: number | null;
-      }>(sql`
+      const { rows } = await db.execute<FilaDeClave>(sql`
         SELECT huella, estado, codigo_http, respuesta, clave_cifrado_id FROM idempotencia
         WHERE usuario_id = ${usuarioId} AND clave = ${clave}`);
       const fila = rows[0];
       if (fila === undefined) continue;
-      if (fila.huella !== huella) throw new ErrorDeAplicacion('IDEMPOTENCIA_DISTINTA');
-      if (fila.estado === 'en_curso') throw new ErrorDeAplicacion('OPERACION_EN_CURSO');
-      if (fila.codigo_http === null || fila.respuesta === null || fila.clave_cifrado_id === null) {
-        throw new Error('Una clave completada sin respuesta guardada');
-      }
-      const texto = this.cifrador.descifrar(
-        { claveId: fila.clave_cifrado_id, datos: fila.respuesta },
-        contexto(peticion),
-      );
-      return { guardada: { codigoHttp: fila.codigo_http, cuerpo: leerCuerpo(texto) } };
+      return { guardada: this.leer(peticion, fila) };
     }
     throw new ErrorDeAplicacion('OPERACION_EN_CURSO');
   }

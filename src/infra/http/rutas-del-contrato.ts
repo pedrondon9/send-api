@@ -1,22 +1,7 @@
-import { Controller, Module, RequestMapping, RequestMethod, type Type } from '@nestjs/common';
+import { Controller, Module, type Type } from '@nestjs/common';
 import { PERMISOS, type DefinicionDeRuta } from '../../contratos/ruta.js';
 import { ErrorDeAplicacion } from '../errores/error-de-aplicacion.js';
-
-/** Prefijo de todas las rutas del contrato (`docs/05`). */
-export const PREFIJO_DEL_CONTRATO = 'api/v1';
-
-const METODOS: Readonly<Record<DefinicionDeRuta['metodo'], RequestMethod>> = {
-  get: RequestMethod.GET,
-  post: RequestMethod.POST,
-  put: RequestMethod.PUT,
-  patch: RequestMethod.PATCH,
-  delete: RequestMethod.DELETE,
-};
-
-/** `/agencia/envios/{ref}` → `/agencia/envios/:ref`, como lo entiende Express. */
-export function rutaDeExpress(ruta: string): string {
-  return ruta.replace(/\{([A-Za-z]\w*)\}/g, ':$1');
-}
+import { Ruta, SinNegocio } from './rutas-servidas.js';
 
 /**
  * Denegado por defecto: una ruta sin permiso conocido impide arrancar. El tipo ya lo exige; esto
@@ -35,8 +20,8 @@ export function comprobarPermisos(rutas: readonly DefinicionDeRuta[]): void {
 
 /**
  * Registra las rutas del contrato que todavía no tienen negocio. Responden 501 con el formato
- * común (`NO_IMPLEMENTADO`), a través del filtro de errores. Cada fase que implemente una la
- * quita de esta lista y la sirve desde su módulo.
+ * común (`NO_IMPLEMENTADO`), después de comprobar sesión y permiso. Cada fase sirve las suyas desde
+ * su módulo, y dejan de estar aquí.
  */
 export function moduloDeRutasSinNegocio(rutas: readonly DefinicionDeRuta[]): Type {
   comprobarPermisos(rutas);
@@ -56,13 +41,10 @@ export function moduloDeRutasSinNegocio(rutas: readonly DefinicionDeRuta[]): Typ
     });
     const descriptor = Object.getOwnPropertyDescriptor(prototipo, nombre);
     if (descriptor === undefined) throw new Error(`No se pudo registrar ${ruta.id}`);
-    RequestMapping({ path: rutaDeExpress(ruta.ruta), method: METODOS[ruta.metodo] })(
-      prototipo,
-      nombre,
-      descriptor,
-    );
+    Ruta(ruta)(prototipo, nombre, descriptor);
+    SinNegocio()(prototipo, nombre, descriptor);
   }
-  Controller(PREFIJO_DEL_CONTRATO)(RutasSinNegocio);
+  Controller()(RutasSinNegocio);
 
   // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- un módulo de NestJS es una clase vacía con decorador
   class RutasSinNegocioModule {}
