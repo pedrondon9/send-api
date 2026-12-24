@@ -8,7 +8,7 @@ const PROCESOS: Proceso[] = ['api', 'trabajador', 'migracion'];
 
 function variables(proceso: Proceso, cambios: Record<string, string | undefined> = {}) {
   const url = proceso === 'migracion' ? 'BD_URL_MIGRACION' : 'BD_URL_APLICACION';
-  const claves = proceso === 'api' ? CLAVES_DE_PRUEBA : {};
+  const claves = proceso === 'migracion' ? {} : CLAVES_DE_PRUEBA;
   return { APP_NAME: 'Prueba', ENTORNO: 'local', [url]: URL_LOCAL, ...claves, ...cambios };
 }
 
@@ -115,7 +115,7 @@ describe('variables', () => {
 describe('claves de cifrado', () => {
   const otra = Buffer.alloc(32, 9).toString('base64');
 
-  it('la API lee la actual y las anteriores; los demás procesos no las piden', () => {
+  it('la API y el trabajador leen la actual y las anteriores; los demás no las piden', () => {
     const c = leerConfiguracion(
       'api',
       variables('api', { CLAVE_CIFRADO_ID: '3', CLAVE_CIFRADO_ANTERIORES: `1:${otra}, 2:${otra}` }),
@@ -123,7 +123,9 @@ describe('claves de cifrado', () => {
     expect(c.cifrado?.actual.id).toBe(3);
     expect(c.cifrado?.actual.clave).toHaveLength(32);
     expect(c.cifrado?.anteriores.map((a) => a.id)).toEqual([1, 2]);
-    expect(leerConfiguracion('trabajador', variables('trabajador')).cifrado).toBeUndefined();
+    expect(leerConfiguracion('trabajador', variables('trabajador')).cifrado?.actual.id).toBe(1);
+    expect(leerConfiguracion('verificador', variables('verificador')).cifrado).toBeUndefined();
+    expect(leerConfiguracion('migracion', variables('migracion')).cifrado).toBeUndefined();
   });
 
   it.each([
@@ -139,6 +141,52 @@ describe('claves de cifrado', () => {
     expect(p).toHaveLength(1);
     expect(p[0]).toContain(mensaje);
     expect(p[0]).not.toContain(otra);
+  });
+});
+
+describe('acceso', () => {
+  const leer = (cambios: Record<string, string | undefined>, proceso: Proceso = 'api') =>
+    leerConfiguracion(proceso, variables(proceso, cambios));
+
+  it('la API y el servidor leen claves, orígenes y límites; el trabajador no los pide', () => {
+    const c = leer({ ACCESO_FALLOS_BLOQUEO: '4' });
+    expect(c.acceso?.claves.pin).toHaveLength(32);
+    expect(c.acceso?.origenes.admin).toBe('https://admin.ejemplo');
+    expect(c.acceso?.politica).toMatchObject({
+      fallosPorIp: 30,
+      fallosParaBloquear: 4,
+      dispositivoDias: 90,
+      codigosPorHora: 5,
+      codigosPorDia: 10,
+      codigosPorIpHora: 20,
+    });
+    expect(leer({}, 'servidor').acceso).toBeDefined();
+    expect(leer({ CLAVE_PIN: undefined }, 'trabajador').acceso).toBeUndefined();
+  });
+
+  it.each([
+    [{ CLAVE_SESION: undefined }, 'CLAVE_SESION es obligatoria'],
+    [{ CLAVE_PIN: 'corta' }, 'CLAVE_PIN debe ser una clave de 32 bytes'],
+    [{ CLAVE_PIN: CLAVES_DE_PRUEBA['CLAVE_SESION'] }, 'Cada clave debe ser distinta'],
+    [{ ORIGEN_AGENTE: undefined }, 'ORIGEN_AGENTE es obligatoria'],
+    [{ ORIGEN_AGENTE: 'https://agente.ejemplo/' }, 'ORIGEN_AGENTE debe ser un origen'],
+    [{ ORIGEN_AGENTE: 'agente.ejemplo' }, 'ORIGEN_AGENTE debe ser un origen'],
+    [{ ORIGEN_AGENTE: 'https://admin.ejemplo' }, 'su propio origen'],
+  ])('rechaza %o', (cambios, mensaje) => {
+    const p = problemas(() => leer(cambios));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain(mensaje);
+  });
+
+  it('fuera de local los orígenes usan https', () => {
+    const url = `${URL_LOCAL}?sslmode=verify-full`;
+    const v = { ...conUrl('api', 'ensayo', url), ORIGEN_ADMIN: 'http://admin.ejemplo' };
+    expect(problemas(() => leerConfiguracion('api', v))).toEqual([
+      'ORIGEN_ADMIN debe usar https fuera de local',
+    ]);
+    expect(leer({ ORIGEN_ADMIN: 'http://localhost:5175' }).acceso?.origenes.admin).toBe(
+      'http://localhost:5175',
+    );
   });
 });
 

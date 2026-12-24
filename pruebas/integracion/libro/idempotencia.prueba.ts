@@ -6,6 +6,7 @@ import type { BaseDeDatos, Consultas } from '../../../src/infra/base-de-datos/ba
 import { Cifrador } from '../../../src/infra/cifrado/cifrado.js';
 import { ErrorDeAplicacion } from '../../../src/infra/errores/error-de-aplicacion.js';
 import {
+  borrarClavesCaducadas,
   Idempotencia,
   type PeticionIdempotente,
   type RespuestaGuardada,
@@ -165,7 +166,7 @@ describe('idempotencia', () => {
     await base.consultas.execute(sql`
       UPDATE idempotencia SET caduca_en = now() - interval '1 second'
       WHERE usuario_id = ${caducada.usuarioId} AND clave = ${caducada.clave}`);
-    expect(await servicio.borrarCaducadas()).toBeGreaterThanOrEqual(1);
+    expect(await borrarClavesCaducadas(base.consultas)).toBeGreaterThanOrEqual(1);
     const { rows } = await base.consultas.execute(
       sql`SELECT 1 FROM idempotencia WHERE usuario_id = ${caducada.usuarioId} AND clave = ${caducada.clave}`,
     );

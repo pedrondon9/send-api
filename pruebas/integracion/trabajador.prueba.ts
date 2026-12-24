@@ -24,25 +24,19 @@ async function conexionesAbiertas(): Promise<number> {
 }
 
 it.each<Senal>(['SIGTERM', 'SIGINT'])(
-  'con %s para el latido y cierra sus conexiones',
+  'con %s para los trabajos y cierra sus conexiones',
   async (senal) => {
     const lineas: string[] = [];
     const registro = crearRegistro('prueba', { write: (l) => void lineas.push(l) });
     const senales = new EventEmitter();
-    const intervalos = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout');
-
-    const antes = intervalos().length;
     const { parado } = await crearTrabajador(
       leerConfiguracion('trabajador', variablesDe(contenedor)),
       registro,
       senales,
     );
-    expect(intervalos().length).toBe(antes + 1);
-
     senales.emit(senal);
     senales.emit(senal);
     await parado;
-    expect(intervalos().length).toBe(antes);
     expect(lineas.filter((l) => l.includes('Trabajador parado'))).toHaveLength(1);
     await expect.poll(conexionesAbiertas).toBe(0);
   },

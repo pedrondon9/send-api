@@ -6,8 +6,11 @@ import { z } from 'zod';
 import { ErrorDeConfiguracion } from './error-de-configuracion.js';
 import { analizarUrlDeBaseDeDatos, type DatosDeConexion } from './url-base-de-datos.js';
 
-/** `verificador` es `pnpm libro:verificar`: solo lee, con el usuario de la aplicación. */
-export type Proceso = 'api' | 'trabajador' | 'migracion' | 'verificador';
+/**
+ * `verificador` es `pnpm libro:verificar`: solo lee, con el usuario de la aplicación. `servidor` es
+ * `pnpm servidor`: crea los primeros superadministradores y el master de la empresa.
+ */
+export type Proceso = 'api' | 'trabajador' | 'migracion' | 'verificador' | 'servidor';
 
 export interface ConfiguracionDeBase {
   readonly conexion: DatosDeConexion;
@@ -36,8 +39,42 @@ export interface Configuracion {
    * transacción de dinero, contando la espera para obtener la conexión, termina siempre antes.
    */
   readonly plazoClaveAbandonadaMs: number;
-  /** Solo la API: cifra las respuestas guardadas de idempotencia. */
+  /** API, trabajador y servidor: respuestas de idempotencia, SMS por enviar y secretos TOTP. */
   readonly cifrado: ConfiguracionDeCifrado | undefined;
+  /** API y servidor. */
+  readonly acceso: ConfiguracionDeAcceso | undefined;
+  readonly sms: ConfiguracionDeSms;
+}
+
+export interface ConfiguracionDeAcceso {
+  readonly claves: {
+    /** HMAC de cookies, contadores y huellas de petición. */
+    readonly sesion: Buffer;
+    /** Secreto de argon2 para el PIN. */
+    readonly pin: Buffer;
+    /** HMAC de códigos SMS, de recuperación y de enlaces. */
+    readonly codigos: Buffer;
+  };
+  readonly origenes: { readonly cliente: string; readonly agente: string; readonly admin: string };
+  readonly politica: Politica;
+}
+
+/** Límites y plazos de docs/06 y decisiones 74, 77 y 78. */
+export interface Politica {
+  readonly fallosPorIp: number;
+  readonly ventanaIpS: number;
+  readonly fallosPorCuentaEIp: number;
+  readonly fallosParaBloquear: number;
+  readonly bloqueoS: number;
+  readonly dispositivoDias: number;
+  readonly codigosPorHora: number;
+  readonly codigosPorDia: number;
+  readonly codigosPorIpHora: number;
+  readonly smsMaximoDiario: number;
+}
+
+export interface ConfiguracionDeSms {
+  readonly proveedor: 'simulado' | 'twilio';
 }
 
 export interface ClaveDeCifrado {
@@ -116,6 +153,19 @@ const esquema = z.object({
   BD_ESPERA_LISTO_MS: entero(2000, 1, ESPERA_MAXIMA_MS),
   BD_ESPERA_CERROJO_MIGRACION_MS: entero(300_000, 1, ESPERA_MAXIMA_MS),
   IDEMPOTENCIA_PLAZO_ABANDONO_MS: entero(60_000, 1, ESPERA_MAXIMA_MS),
+  ACCESO_FALLOS_POR_IP: entero(30, 1, 10_000),
+  ACCESO_VENTANA_IP_S: entero(900, 1, 86_400),
+  ACCESO_FALLOS_CUENTA_IP: entero(3, 1, 100),
+  ACCESO_FALLOS_BLOQUEO: entero(10, 1, 100),
+  ACCESO_BLOQUEO_S: entero(900, 1, 86_400),
+  ACCESO_DISPOSITIVO_DIAS: entero(90, 1, 365),
+  SMS_CODIGOS_POR_HORA: entero(5, 1, 1000),
+  SMS_CODIGOS_POR_DIA: entero(10, 1, 10_000),
+  SMS_CODIGOS_POR_IP_HORA: entero(20, 1, 10_000),
+  SMS_MAXIMO_DIARIO: entero(500, 1, 1_000_000),
+  SMS_PROVEEDOR: z
+    .enum(['simulado', 'twilio'], { error: 'debe ser simulado o twilio' })
+    .default('simulado'),
   CLAVE_CIFRADO_DATOS: z.string().optional(),
   CLAVE_CIFRADO_ID: z.string().optional(),
   CLAVE_CIFRADO_ANTERIORES: z.string().optional(),
@@ -183,6 +233,70 @@ function leerCifrado(
   return { actual: { id, clave }, anteriores };
 }
 
+const CLAVES_DE_ACCESO = {
+  sesion: 'CLAVE_SESION',
+  pin: 'CLAVE_PIN',
+  codigos: 'CLAVE_HMAC_CODIGOS',
+} as const;
+const ORIGENES = {
+  cliente: 'ORIGEN_CLIENTE',
+  agente: 'ORIGEN_AGENTE',
+  admin: 'ORIGEN_ADMIN',
+} as const;
+
+function leerAcceso(
+  v: Readonly<Record<string, string | undefined>>,
+  estricto: boolean,
+  politica: Politica | undefined,
+  problemas: string[],
+): ConfiguracionDeAcceso | undefined {
+  const clave = (nombre: string): Buffer => {
+    const texto = v[nombre];
+    if (texto === undefined) problemas.push(`${nombre} es obligatoria`);
+    const leida = texto === undefined ? undefined : leerClave(texto);
+    if (texto !== undefined && leida === undefined) {
+      problemas.push(`${nombre} debe ser una clave de 32 bytes en base64`);
+    }
+    return leida ?? Buffer.alloc(0);
+  };
+  const origen = (nombre: string): string => {
+    const texto = v[nombre];
+    if (texto === undefined) {
+      problemas.push(`${nombre} es obligatoria`);
+      return '';
+    }
+    // Se compara con la cabecera Origin letra a letra: solo esquema, nombre y puerto
+    const url = URL.canParse(texto) ? new URL(texto) : undefined;
+    if (url?.origin !== texto || !/^https?:$/.test(url.protocol)) {
+      problemas.push(`${nombre} debe ser un origen, como https://app.ejemplo, sin barra final`);
+    } else if (estricto && url.protocol !== 'https:') {
+      problemas.push(`${nombre} debe usar https fuera de local`);
+    }
+    return texto;
+  };
+  const claves = {
+    sesion: clave(CLAVES_DE_ACCESO.sesion),
+    pin: clave(CLAVES_DE_ACCESO.pin),
+    codigos: clave(CLAVES_DE_ACCESO.codigos),
+  };
+  const origenes = {
+    cliente: origen(ORIGENES.cliente),
+    agente: origen(ORIGENES.agente),
+    admin: origen(ORIGENES.admin),
+  };
+  const textos = Object.values(CLAVES_DE_ACCESO).map((n) => v[n]);
+  textos.push(v['CLAVE_CIFRADO_DATOS']);
+  const puestas = textos.filter((t) => t !== undefined);
+  if (new Set(puestas).size !== puestas.length) {
+    problemas.push('Cada clave debe ser distinta: genera una para cada variable');
+  }
+  const lista = Object.values(origenes).filter((o) => o !== '');
+  if (new Set(lista).size !== lista.length) {
+    problemas.push('Cada aplicación debe tener su propio origen');
+  }
+  return politica === undefined ? undefined : { claves, origenes, politica };
+}
+
 function leerCa(archivo: string | undefined, problemas: string[]): readonly string[] | undefined {
   if (archivo === undefined) {
     // Las del sistema, no las que Node lleva incluidas: es lo que dice docs/03
@@ -200,6 +314,21 @@ function leerCa(archivo: string | undefined, problemas: string[]): readonly stri
     problemas.push('BD_CA_ARCHIVO no es un archivo de certificado que se pueda leer');
     return undefined;
   }
+}
+
+function politicaDe(v: z.output<typeof esquema>): Politica {
+  return {
+    fallosPorIp: v.ACCESO_FALLOS_POR_IP,
+    ventanaIpS: v.ACCESO_VENTANA_IP_S,
+    fallosPorCuentaEIp: v.ACCESO_FALLOS_CUENTA_IP,
+    fallosParaBloquear: v.ACCESO_FALLOS_BLOQUEO,
+    bloqueoS: v.ACCESO_BLOQUEO_S,
+    dispositivoDias: v.ACCESO_DISPOSITIVO_DIAS,
+    codigosPorHora: v.SMS_CODIGOS_POR_HORA,
+    codigosPorDia: v.SMS_CODIGOS_POR_DIA,
+    codigosPorIpHora: v.SMS_CODIGOS_POR_IP_HORA,
+    smsMaximoDiario: v.SMS_MAXIMO_DIARIO,
+  };
 }
 
 /** Lee y valida las variables que usa un proceso. Lanza todos los problemas a la vez. */
@@ -237,7 +366,15 @@ export function leerConfiguracion(
     else conexion = resultado.datos;
   }
   if (conexion?.tls === true) ca = leerCa(presentes['BD_CA_ARCHIVO'], problemas);
-  const cifrado = proceso === 'api' ? leerCifrado(presentes, problemas) : undefined;
+  const cifrado =
+    proceso === 'api' || proceso === 'trabajador' || proceso === 'servidor'
+      ? leerCifrado(presentes, problemas)
+      : undefined;
+  const politica = leido.success ? politicaDe(leido.data) : undefined;
+  const acceso =
+    proceso === 'api' || proceso === 'servidor'
+      ? leerAcceso(presentes, estricto, politica, problemas)
+      : undefined;
 
   if (leido.success) {
     const { BD_ESPERA_TRANSACCION_MS: transaccion, BD_ESPERA_CONEXION_MS: conectar } = leido.data;
@@ -275,5 +412,7 @@ export function leerConfiguracion(
     },
     plazoClaveAbandonadaMs: v.IDEMPOTENCIA_PLAZO_ABANDONO_MS,
     cifrado,
+    acceso,
+    sms: { proveedor: v.SMS_PROVEEDOR },
   };
 }

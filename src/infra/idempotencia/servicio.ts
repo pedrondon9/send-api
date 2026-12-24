@@ -141,17 +141,14 @@ export class Idempotencia {
       // El error que importa es el de la operación; la clave se recupera pasado el plazo
     }
   }
+}
 
-  /**
-   * Borra las claves caducadas con sus respuestas, y las abandonadas de hace más de 24 horas.
-   * La programará el trabajador cuando llegue pg-boss (fase 05).
-   */
-  async borrarCaducadas(): Promise<number> {
-    const { rowCount } = await this.base.consultas.execute(sql`
-      DELETE FROM idempotencia
-      WHERE caduca_en <= now() OR (estado = 'en_curso' AND reservada_en <= now() - ${VIGENCIA})`);
-    return rowCount ?? 0;
-  }
+/** Borra las claves caducadas con sus respuestas, y las abandonadas de hace más de 24 horas. */
+export async function borrarClavesCaducadas(db: Consultas): Promise<number> {
+  const { rowCount } = await db.execute(sql`
+    DELETE FROM idempotencia
+    WHERE caduca_en <= now() OR (estado = 'en_curso' AND reservada_en <= now() - ${VIGENCIA})`);
+  return rowCount ?? 0;
 }
 
 // Una respuesta sin cuerpo se guarda como texto vacío, que ningún JSON produce

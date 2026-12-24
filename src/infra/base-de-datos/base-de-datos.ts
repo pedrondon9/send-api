@@ -168,9 +168,7 @@ export class BaseDeDatos implements OnApplicationShutdown {
   /** SQL ya escrito por otra biblioteca (`pg-boss`), con sus valores aparte. */
   async ejecutarTexto(texto: string, valores: unknown[] = []): Promise<{ rows: unknown[] }> {
     // Sin valores puede traer varias sentencias: `pg` devuelve entonces una lista
-    return (await (valores.length > 0
-      ? this.pool.query(texto, valores)
-      : this.pool.query(texto)));
+    return await (valores.length > 0 ? this.pool.query(texto, valores) : this.pool.query(texto));
   }
 
   /** `deadlock_timeout` en milisegundos, tal como lo ve una conexión de la aplicación. */
