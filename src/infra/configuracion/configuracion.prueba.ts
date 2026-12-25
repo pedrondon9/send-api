@@ -81,10 +81,13 @@ describe('variables', () => {
     ['ZONA_HORARIA', 'Africa/Inventada'],
     ['PROXIES_DE_CONFIANZA', '0.0.0.0/0'],
     ['PROXIES_DE_CONFIANZA', 'todos'],
+    ['SMS_SIMULADO_IPS', '0.0.0.0/0'],
+    ['SMS_SIMULADO_CLAVE', 'corta'],
+    ['SMS_SIMULADO_CLAVE', CLAVES_DE_PRUEBA['CLAVE_SESION'] ?? ''],
   ])('rechaza %s=%s', (nombre, valor) => {
     const p = problemas(() => leerConfiguracion('api', variables('api', { [nombre]: valor })));
     expect(p).toHaveLength(1);
-    expect(p[0]).toContain(nombre);
+    expect(p[0]).toContain(valor.length === 44 ? 'debe ser distinta' : nombre);
   });
 
   it('una transacción, con la espera de conexión, termina antes del plazo de una clave', () => {

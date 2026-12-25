@@ -75,6 +75,12 @@ export interface Politica {
 
 export interface ConfiguracionDeSms {
   readonly proveedor: 'simulado' | 'twilio';
+  /** Quién puede leer los SMS simulados en ensayo. Solo la API. */
+  readonly simulado: {
+    readonly clave: Buffer | undefined;
+    /** IP o redes. */
+    readonly ips: readonly string[];
+  };
 }
 
 export interface ClaveDeCifrado {
@@ -123,6 +129,14 @@ function esIpORed(texto: string): boolean {
   );
 }
 
+const listaDeIps = z
+  .string()
+  .transform((texto) => texto.split(',').map((p) => p.trim()))
+  .refine((lista) => lista.every(esIpORed), {
+    error: 'debe ser una lista de IP o redes separadas por comas',
+  })
+  .default([]);
+
 const ESPERA_MAXIMA_MS = 600_000;
 
 const esquema = z.object({
@@ -136,13 +150,7 @@ const esquema = z.object({
     .refine(esZonaHoraria, { error: 'no es una zona horaria conocida' })
     .default('Africa/Malabo'),
   PUERTO: entero(3000, 0, 65_535),
-  PROXIES_DE_CONFIANZA: z
-    .string()
-    .transform((texto) => texto.split(',').map((p) => p.trim()))
-    .refine((lista) => lista.every(esIpORed), {
-      error: 'debe ser una lista de IP o redes separadas por comas',
-    })
-    .default([]),
+  PROXIES_DE_CONFIANZA: listaDeIps,
   BD_CA_ARCHIVO: z.string().optional(),
   BD_POOL_MAXIMO: entero(10, 1, 1000),
   BD_ESPERA_CONEXION_MS: entero(5000, 1, ESPERA_MAXIMA_MS),
@@ -166,6 +174,7 @@ const esquema = z.object({
   SMS_PROVEEDOR: z
     .enum(['simulado', 'twilio'], { error: 'debe ser simulado o twilio' })
     .default('simulado'),
+  SMS_SIMULADO_IPS: listaDeIps,
   CLAVE_CIFRADO_DATOS: z.string().optional(),
   CLAVE_CIFRADO_ID: z.string().optional(),
   CLAVE_CIFRADO_ANTERIORES: z.string().optional(),
@@ -285,7 +294,7 @@ function leerAcceso(
     admin: origen(ORIGENES.admin),
   };
   const textos = Object.values(CLAVES_DE_ACCESO).map((n) => v[n]);
-  textos.push(v['CLAVE_CIFRADO_DATOS']);
+  textos.push(v['CLAVE_CIFRADO_DATOS'], v['SMS_SIMULADO_CLAVE']);
   const puestas = textos.filter((t) => t !== undefined);
   if (new Set(puestas).size !== puestas.length) {
     problemas.push('Cada clave debe ser distinta: genera una para cada variable');
@@ -375,6 +384,11 @@ export function leerConfiguracion(
     proceso === 'api' || proceso === 'servidor'
       ? leerAcceso(presentes, estricto, politica, problemas)
       : undefined;
+  const textoSimulado = proceso === 'api' ? presentes['SMS_SIMULADO_CLAVE'] : undefined;
+  const claveSimulado = textoSimulado === undefined ? undefined : leerClave(textoSimulado);
+  if (textoSimulado !== undefined && claveSimulado === undefined) {
+    problemas.push('SMS_SIMULADO_CLAVE debe ser una clave de 32 bytes en base64');
+  }
 
   if (leido.success) {
     const { BD_ESPERA_TRANSACCION_MS: transaccion, BD_ESPERA_CONEXION_MS: conectar } = leido.data;
@@ -413,6 +427,9 @@ export function leerConfiguracion(
     plazoClaveAbandonadaMs: v.IDEMPOTENCIA_PLAZO_ABANDONO_MS,
     cifrado,
     acceso,
-    sms: { proveedor: v.SMS_PROVEEDOR },
+    sms: {
+      proveedor: v.SMS_PROVEEDOR,
+      simulado: { clave: claveSimulado, ips: v.SMS_SIMULADO_IPS },
+    },
   };
 }

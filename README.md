@@ -29,7 +29,7 @@ pnpm servidor superadmin --usuario ana --nombre "Ana Nsue" --telefono 222000001
 pnpm servidor master-empresa --nombre "Agencias propias" --titular "Ana Nsue" --telefono 222000002
 pnpm servidor restablecer --usuario ana   # último recurso: acceso perdido
 ```
-Crea hasta tres superadministradores. Cada uso queda en la auditoría y crea una alerta. En local, los SMS se leen en `http://localhost:3000/simulado/sms` con el trabajador en marcha.
+Crea hasta tres superadministradores. Cada uso queda en la auditoría y crea una alerta. En local, los SMS se leen en `http://localhost:3000/simulado/sms` con el trabajador en marcha. En ensayo hace falta `SMS_SIMULADO_CLAVE` o `SMS_SIMULADO_IPS` (`contrato/ENSAYO.md`).
 
 ## Comprobar
 ```

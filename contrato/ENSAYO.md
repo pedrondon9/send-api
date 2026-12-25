@@ -32,6 +32,8 @@ La cookie de sesión es `__Host-sesion`, con `Secure`. Chrome y Firefox la acept
 
 Para tener con qué entrar, crea la primera cuenta con `pnpm servidor` (README) y abre el enlace que muestra. Los SMS son simulados: con el trabajador en marcha (`pnpm dev:trabajador`), se leen en `http://localhost:3000/simulado/sms?telefono=%2B240222000001`.
 
+En ensayo esa dirección responde 404 salvo a quien envía la cabecera `X-Sms-Simulado-Clave` con el valor de `SMS_SIMULADO_CLAVE`, o llama desde una IP de `SMS_SIMULADO_IPS`. No pongas esa clave en el código de una app: es para las personas y las pruebas automáticas. En producción la dirección no existe.
+
 ## Generar los tipos
 Copia sin editarlo el archivo de tu app desde `contrato/`. La API comprueba en sus pruebas que los tipos se generan y compilan en modo estricto con [openapi-typescript](https://openapi-ts.dev):
 
