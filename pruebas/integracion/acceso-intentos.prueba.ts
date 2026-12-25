@@ -281,6 +281,33 @@ describe('códigos por SMS', () => {
     expect((await e.navegador('agente').entrar(cuenta.identificador)).estado).toBe(200);
   });
 
+  it('entrar otra vez en el mismo minuto reutiliza el código vigente, sin otro SMS', async () => {
+    const cuenta = await e.cuenta('agente');
+    const primero = e.navegador('agente');
+    await primero.entrar(cuenta.identificador);
+    const codigo = await e.codigo(cuenta.telefono);
+    const segundo = e.navegador('agente');
+    const r = await segundo.entrar(cuenta.identificador);
+    expect(r.cuerpo).toEqual({ estado: 'segundo_factor', metodo: 'sms' });
+    expect(await e.cuantosSms(cuenta.telefono)).toBe(1);
+    const paso = { codigo, recordarDispositivo: false };
+    expect((await segundo.post('/acceso/segundo-factor', paso)).estado).toBe(200);
+
+    // Ya usado, no vale para nadie más ni se reutiliza: hay que esperar al minuto
+    expect((await primero.post('/acceso/segundo-factor', paso)).cuerpo.codigo).toBe(
+      'CODIGO_INCORRECTO',
+    );
+    const tercero = await e.navegador('agente').entrar(cuenta.identificador);
+    expect(tercero.cuerpo.codigo).toBe('DEMASIADOS_INTENTOS');
+    expect(tercero.cuerpo.detalle.esperaSegundos).toBeLessThanOrEqual(60);
+    await envejecer('61 seconds');
+    expect((await e.navegador('agente').entrar(cuenta.identificador)).estado).toBe(200);
+    // Pasado el minuto se envía otro, aunque el anterior siguiera vigente
+    await envejecer('61 seconds');
+    expect((await e.navegador('agente').entrar(cuenta.identificador)).estado).toBe(200);
+    expect(await e.cuantosSms(cuenta.telefono)).toBe(3);
+  });
+
   it('20 por hora desde una IP', async () => {
     const n = e.navegador('agente');
     const estados: number[] = [];

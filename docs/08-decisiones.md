@@ -91,6 +91,7 @@
 86. En ensayo, `/simulado/sms` exige la clave `SMS_SIMULADO_CLAVE` en la cabecera `X-Sms-Simulado-Clave` o una IP de `SMS_SIMULADO_IPS`. Sin ninguna de las dos responde 404, como si no existiera. En producción la ruta no existe; en local está abierta (Pedro, 2026-12-25).
 87. La alerta por cambiar el límite de un master se guarda con el tipo `limite_master`. El tipo se publica en la versión del contrato de la fase 09, junto con las demás peticiones pendientes; hasta entonces `admin/alertas` responde 501 y ninguna app lo ve (Pedro, 2026-12-25).
 88. Recuperar la contraseña tiene sus propios topes de SMS por teléfono, 5 por hora y 10 al día, configurables y separados de los de entrar y activar: quien pide recuperaciones con el teléfono de otra persona no la deja sin códigos para entrar. El límite por IP y el máximo diario total siguen siendo comunes. Matiza la 78 y la 83 (Pedro, 2026-12-25).
+89. Al entrar, un código enviado hace menos de un minuto que siga vigente se reutiliza sin enviar otro SMS (Pedro, 2026-12-25).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.
