@@ -6,6 +6,7 @@ import { ApiModule } from './api.module.js';
 import type { Configuracion } from './infra/configuracion/configuracion.js';
 import { FiltroDeErrores } from './infra/errores/filtro-de-errores.js';
 import { alRecibirPeticion } from './infra/http/peticion.js';
+import { limitarProfundidad } from './infra/http/profundidad.js';
 import { comprobarRutasDeclaradas } from './infra/http/rutas-servidas.js';
 import { registroParaNest, type Registro } from './infra/registros/registro.js';
 
@@ -35,6 +36,7 @@ export async function crearApi(
   // Sin `enableCors`: las aplicaciones llaman desde su propio dominio
   api.use(alRecibirPeticion(registro));
   api.useBodyParser('json', { limit: '100kb' });
+  api.use(limitarProfundidad);
   api.useGlobalFilters(new FiltroDeErrores(registro));
   api.enableShutdownHooks();
   return api;

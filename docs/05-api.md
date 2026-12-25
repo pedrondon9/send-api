@@ -20,6 +20,8 @@ Códigos: `NO_AUTENTICADO` 401, `SIN_PERMISO` 403, `NO_ENCONTRADO` 404, `VALIDAC
 
 `CODIGO_INCORRECTO` vale para un código SMS y para uno TOTP. `CONTRASENA_INCORRECTA` llega en las rutas que piden la contraseña actual con la sesión abierta; `NO_AUTENTICADO` significa que la sesión no existe o caducó y, solo en `acceso/entrar`, que las credenciales no valen. `NO_DISPONIBLE` llega si la base no responde a tiempo, y `CUERPO_DEMASIADO_GRANDE`, con un cuerpo de más de 100 KB (decisión 60). `NO_IMPLEMENTADO` lo dan las rutas que aún no tienen negocio. Estos cuatro, `ERROR_INTERNO`, `NO_AUTENTICADO`, `SIN_PERMISO`, `VALIDACION`, `DEMASIADOS_INTENTOS` y `SEGUNDO_FACTOR_PENDIENTE` pueden llegar en cualquier ruta de su clase aunque no figuren en su `x-errores`.
 
+Un cuerpo JSON con más de 20 niveles de anidamiento responde `VALIDACION`: ninguno del contrato pasa de 4.
+
 ## En qué orden se comprueba una petición
 Es el mismo en todas las rutas (petición 27, decisión 73). La primera que falla da la respuesta:
 

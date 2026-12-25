@@ -76,6 +76,8 @@ function enviar(cuerpo: string, cabeceras: Record<string, string> = {}) {
   });
 }
 
+const anidado = (niveles: number) => '['.repeat(niveles) + '1' + ']'.repeat(niveles);
+
 describe('F24: un fallo responde con su código HTTP y sin traza interna', () => {
   it.each([
     ['/prueba/interno', 500, 'ERROR_INTERNO', {}],
@@ -99,11 +101,18 @@ describe('F24: un fallo responde con su código HTTP y sin traza interna', () =>
   it.each([
     ['JSON mal formado', '{"pin":12x4}', {}, 422, 'VALIDACION'],
     ['más de 100 KB', JSON.stringify('x'.repeat(102_400)), {}, 413, 'CUERPO_DEMASIADO_GRANDE'],
+    ['20.000 listas anidadas', anidado(20_000), {}, 422, 'VALIDACION'],
+    ['21 niveles', anidado(21), {}, 422, 'VALIDACION'],
+    ['10.000 objetos', '{"a":'.repeat(10_000) + '1' + '}'.repeat(10_000), {}, 422, 'VALIDACION'],
     ['codificación desconocida', '{}', { 'content-encoding': 'rara' }, 422, 'VALIDACION'],
   ])('cuerpo: %s', async (_, cuerpo, cabeceras, estado, codigo) => {
     const respuesta = await enviar(cuerpo, cabeceras);
     expect(respuesta.status).toBe(estado);
     expect(esquemaError.parse(await respuesta.json())).toMatchObject({ codigo });
+  });
+
+  it('un cuerpo de 20 niveles se acepta', async () => {
+    expect((await enviar(anidado(20))).status).toBe(201);
   });
 
   it('un cuerpo de casi 100 KB se acepta', async () => {
