@@ -87,7 +87,7 @@
 82. Interpretaciones de la fase 05: el bloqueo de pantalla del punto de venta a los 5 minutos lo hace la app; activar la cuenta y recuperar la contraseña no abren sesión; un código TOTP vale una sola vez; `admin/alertas` se construye en la fase 09 y hasta entonces las alertas solo se crean. La fase 05 se entrega en dos partes, acceso y gestión (Pedro, 2026-12-23).
 83. El límite de 1 SMS por minuto se cuenta por teléfono y por tipo de código (activación, entrada, recuperación…). Los de la hora y el día siguen siendo por teléfono, sumando todos los tipos. Matiza la 78 (Pedro, 2026-12-25).
 84. `pnpm servidor restablecer` quita también los bloqueos de ese superadministrador, manuales y automáticos (Pedro, 2026-12-25).
-85. El master de la empresa nace con un límite de 50 puntos de venta. Cambiarlo es una acción de dos personas (Pedro, 2026-12-25).
+85. El master de la empresa nace con un límite de 50 puntos de venta. El límite de cualquier master, incluido el de la empresa, lo cambia una sola persona de la central con `PATCH /admin/masters/{id}`, con motivo, registro en la auditoría y una alerta (Pedro, 2026-12-25).
 86. En ensayo, `/simulado/sms` exige la clave `SMS_SIMULADO_CLAVE` en la cabecera `X-Sms-Simulado-Clave` o una IP de `SMS_SIMULADO_IPS`. Sin ninguna de las dos responde 404, como si no existiera. En producción la ruta no existe; en local está abierta (Pedro, 2026-12-25).
 
 ## Pendientes

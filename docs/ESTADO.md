@@ -39,7 +39,7 @@ Desde la fase 04 se comprueban completos el 1 y el 2, y que cada cierre va a las
 - **Fase 09:** 6 (reembolsos), 7 (salidas de la central), 10 (cada salida de `banco_respaldo` con su entrada verificada o su transferencia devuelta), 15 (solo hacia una cuenta bancaria de ese master) y 16 (reclamaciones).
 
 ## Deuda conocida
-- **Fase 05, entrega B:** cambiar el límite de puntos de venta del master de la empresa necesita a dos personas (decisión 85), y el contrato 1.1.0 no tiene cómo: `PATCH /admin/masters/{id}` cambia `limitePuntos` con una sola. Decidir con Pedro la ruta antes de construirla. Hasta entonces responde 501 y nadie puede cambiarlo.
+- **Fase 05, entrega B:** cambiar el límite de puntos de venta de un master crea una alerta (decisión 85), pero ningún `Alerta.tipo` del contrato 1.1.0 le corresponde, y uno nuevo es un cambio menor. Propuesta, por confirmar con Pedro: guardarla con un tipo propio, `limite_master`, y publicarlo en el contrato cuando se construya `admin/alertas`, en la fase 09. Hasta entonces esa ruta responde 501 y ninguna app lo ve.
 - **Fase 05, entrega B:** las tablas de peticiones de dos personas comparten el puesto `peticion` del orden de bloqueo: `bloquear()` recibe hoy el nombre de la tabla, y habrá que darle ese puesto a cada una.
 - **Fase 05:** el `.env` local de cada máquina necesita las cuatro claves y los tres orígenes para arrancar la API (README).
 - **Fases 07 y 09:** crear las alertas que el libro deja indicadas: `redNoAlcanza` al devolver una comisión, lo que pone Send en una incidencia y `saldo_insuficiente` al anular una recarga de master ya aceptada.
