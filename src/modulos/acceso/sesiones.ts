@@ -137,6 +137,20 @@ export class Sesiones {
       WHERE id = ${sesionId}`);
   }
 
+  /**
+   * La sesión tal como está ahora, con la fila de `usuario` ya bloqueada: otra petición pudo
+   * cerrarla después de que la guarda la leyera. `undefined` si ya no está abierta.
+   */
+  async releer(
+    tx: Consultas,
+    sesionId: string,
+  ): Promise<{ readonly limitada: boolean; readonly reforzada: boolean } | undefined> {
+    const { rows } = await tx.execute<{ limitada: boolean; reforzada: boolean }>(sql`
+      SELECT limitada, coalesce(reforzada_hasta > now(), false) AS reforzada
+      FROM sesion WHERE id = ${sesionId} AND cerrada_en IS NULL`);
+    return rows[0];
+  }
+
   async quitarLimite(tx: Consultas, sesionId: string): Promise<void> {
     await tx.execute(sql`UPDATE sesion SET limitada = false WHERE id = ${sesionId}`);
   }
@@ -154,7 +168,12 @@ export class Sesiones {
     return rows.length > 0;
   }
 
+  /**
+   * Las cierra y anula las entradas a medias: quien puso la contraseña antes de este cambio no
+   * puede terminar después con el segundo factor.
+   */
   async cerrarTodas(tx: Consultas, usuarioId: string, salvo: string | null = null): Promise<void> {
+    await tx.execute(sql`DELETE FROM entrada_pendiente WHERE usuario_id = ${usuarioId}`);
     await tx.execute(sql`
       UPDATE sesion SET cerrada_en = now()
       WHERE usuario_id = ${usuarioId} AND cerrada_en IS NULL AND id IS DISTINCT FROM ${salvo}::uuid`);

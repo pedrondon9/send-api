@@ -96,19 +96,18 @@ export class Acceso {
       throw new ErrorDeAplicacion('CUENTA_BLOQUEADA');
     }
 
-    if (cuenta.tipo === 'central') {
-      if (await this.s.segundoFactor.activo(cuenta.id)) {
-        await this.s.intentos.deshacer(intento);
-        return this.dejarPendiente(cuenta, origen, 'totp', null);
-      }
-      // Aún sin TOTP: entra solo para configurarlo
-      return this.abrir(intento, cuenta, origen, { dispositivoId, limitada: true });
-    }
-    // En un dispositivo reconocido no hace falta otro SMS
-    if (dispositivoId !== null) {
-      return this.abrir(intento, cuenta, origen, { dispositivoId, limitada: false });
+    // La central sin TOTP entra solo para configurarlo; en un dispositivo reconocido no hace falta
+    // otro SMS
+    const central = cuenta.tipo === 'central';
+    if (central || dispositivoId !== null) {
+      const abierta = await this.abrir(intento, cuenta, origen, {
+        dispositivoId,
+        limitada: central,
+      });
+      if (abierta !== undefined) return abierta;
     }
     await this.s.intentos.deshacer(intento);
+    if (central) return this.dejarPendiente(cuenta, origen, 'totp', null);
     const { id } = await this.s.codigos.enviar({
       proposito: 'entrada',
       usuarioId: cuenta.id,
@@ -154,17 +153,22 @@ export class Acceso {
         metodo === 'sms'
           ? await this.s.codigos.comprobar(entrada.codigoId, 'entrada', datos.codigo)
           : undefined;
-      if (metodo === 'totp' && !(await this.s.segundoFactor.usarTotp(cuenta.id, datos.codigo))) {
-        throw new ErrorDeAplicacion('CODIGO_INCORRECTO');
-      }
       return this.s.base.transaccion(async (tx) => {
         await bloquear(tx, 'usuario', [cuenta.id]);
-        // Un paso pendiente vale una vez, aunque lleguen dos códigos buenos a la vez
+        // Vale una vez, aunque lleguen dos códigos buenos a la vez, y ya no existe si entretanto
+        // cambió la contraseña
         const { rows } = await tx.execute(sql`
           UPDATE entrada_pendiente SET usada_en = now()
           WHERE id = ${entrada.id} AND usada_en IS NULL RETURNING 1`);
         if (rows.length === 0) throw new ErrorDeAplicacion('NO_AUTENTICADO');
         if (codigoSms !== undefined) await this.s.codigos.usar(tx, codigoSms.id);
+        // Con la fila bloqueada: se comprueba con el secreto que vale ahora
+        if (
+          metodo === 'totp' &&
+          !(await this.s.segundoFactor.usarTotp(tx, cuenta.id, datos.codigo))
+        ) {
+          throw new ErrorDeAplicacion('CODIGO_INCORRECTO');
+        }
         if (metodo === 'recuperacion')
           await this.gastarRecuperacion(tx, cuenta, datos.codigo, origen.ip);
 
@@ -190,19 +194,17 @@ export class Acceso {
   ): Promise<void> {
     if (contexto.tipo !== 'central') throw new ErrorDeAplicacion('SIN_PERMISO');
     const cuenta = await this.cuentaDe(contexto);
-    await this.conContador(contexto, cuenta, ip, async () => {
-      if (datos.metodo !== 'recuperacion') {
-        if (!(await this.s.segundoFactor.usarTotp(cuenta.id, datos.codigo))) {
+    await this.conContador(contexto, cuenta, ip, () =>
+      this.s.base.transaccion(async (tx) => {
+        await this.sesionVigente(tx, contexto);
+        if (datos.metodo === 'recuperacion') {
+          await this.gastarRecuperacion(tx, cuenta, datos.codigo, ip);
+        } else if (!(await this.s.segundoFactor.usarTotp(tx, cuenta.id, datos.codigo))) {
           throw new ErrorDeAplicacion('CODIGO_INCORRECTO');
         }
-        await this.s.sesiones.reforzar(this.s.base.consultas, contexto.sesionId);
-        return;
-      }
-      await this.s.base.transaccion(async (tx) => {
-        await this.gastarRecuperacion(tx, cuenta, datos.codigo, ip);
         await this.s.sesiones.reforzar(tx, contexto.sesionId);
-      });
-    });
+      }),
+    );
   }
 
   async iniciarTotp(
@@ -211,13 +213,13 @@ export class Acceso {
   ): Promise<{ uri: string; codigosRecuperacion: string[] }> {
     if (contexto.tipo !== 'central') throw new ErrorDeAplicacion('SIN_PERMISO');
     const cuenta = await this.cuentaDe(contexto);
-    const activo = await this.s.segundoFactor.activo(cuenta.id);
-    // Una sesión robada no basta para sustituirlo. La limitada viene de un código de recuperación
-    if (activo && !contexto.limitada && !contexto.reforzada) {
-      throw new ErrorDeAplicacion('SEGUNDO_FACTOR');
-    }
     return this.s.base.transaccion(async (tx) => {
-      await bloquear(tx, 'usuario', [cuenta.id]);
+      const sesion = await this.sesionVigente(tx, contexto);
+      const activo = await this.s.segundoFactor.activo(cuenta.id, tx);
+      // Una sesión robada no basta para sustituirlo. La limitada viene de un código de recuperación
+      if (activo && !sesion.limitada && !sesion.reforzada) {
+        throw new ErrorDeAplicacion('SEGUNDO_FACTOR');
+      }
       await auditar(tx, {
         autorId: cuenta.id,
         accion: 'totp.iniciado',
@@ -236,7 +238,7 @@ export class Acceso {
     const cuenta = await this.cuentaDe(contexto);
     await this.conContador(contexto, cuenta, ip, () =>
       this.s.base.transaccion(async (tx) => {
-        await bloquear(tx, 'usuario', [cuenta.id]);
+        await this.sesionVigente(tx, contexto);
         await this.s.segundoFactor.confirmar(tx, cuenta.id, codigo);
         await this.s.sesiones.quitarLimite(tx, contexto.sesionId);
         // Las que se abrieron con el anterior dejan de valer
@@ -251,14 +253,30 @@ export class Acceso {
     );
   }
 
-  /** Contraseña actual, con la sesión abierta. Si falla, la sesión sigue. */
-  async comprobarContrasena(contexto: Contexto, contrasena: string, ip: string): Promise<void> {
+  /**
+   * Contraseña actual, con la sesión abierta. Si falla, la sesión sigue. Devuelve el hash con el
+   * que se comprobó, para `contrasenaVigente`.
+   */
+  async comprobarContrasena(contexto: Contexto, contrasena: string, ip: string): Promise<string> {
     const cuenta = await this.cuentaDe(contexto);
     await this.conContador(contexto, cuenta, ip, async () => {
       if (!(await comprobarHash(contrasena, cuenta.contrasena_hash))) {
         throw new ErrorDeAplicacion('CONTRASENA_INCORRECTA');
       }
     });
+    return cuenta.contrasena_hash ?? '';
+  }
+
+  /**
+   * Bloquea la cuenta y repite, ya sin carreras, lo que se comprobó fuera de la transacción: la
+   * sesión sigue abierta y la contraseña es la misma. Si no, una recuperación terminada entretanto
+   * quedaría pisada por quien conocía la contraseña anterior.
+   */
+  async contrasenaVigente(tx: Consultas, contexto: Contexto, comprobada: string): Promise<void> {
+    await this.sesionVigente(tx, contexto);
+    if ((await this.hashActual(tx, contexto.usuarioId)) !== comprobada) {
+      throw new ErrorDeAplicacion('CONTRASENA_INCORRECTA');
+    }
   }
 
   async exigirContrasenaNueva(contexto: Contexto, nueva: string): Promise<void> {
@@ -274,12 +292,13 @@ export class Acceso {
   async cambiarContrasena(
     tx: Consultas,
     contexto: Contexto,
-    hash: string,
+    /** `comprobada` es el hash que devolvió `comprobarContrasena`. */
+    { comprobada, nueva }: { readonly comprobada: string; readonly nueva: string },
     ip: string,
   ): Promise<void> {
-    await bloquear(tx, 'usuario', [contexto.usuarioId]);
+    await this.contrasenaVigente(tx, contexto, comprobada);
     await tx.execute(
-      sql`UPDATE usuario SET contrasena_hash = ${hash} WHERE id = ${contexto.usuarioId}`,
+      sql`UPDATE usuario SET contrasena_hash = ${nueva} WHERE id = ${contexto.usuarioId}`,
     );
     await this.s.sesiones.cerrarTodas(tx, contexto.usuarioId, contexto.sesionId);
     await auditar(tx, {
@@ -509,15 +528,42 @@ export class Acceso {
     });
   }
 
+  /** Bloquea la cuenta. Devuelve su sesión, o `NO_AUTENTICADO` si la cerraron entretanto. */
+  private async sesionVigente(tx: Consultas, contexto: Contexto) {
+    await bloquear(tx, 'usuario', [contexto.usuarioId]);
+    const sesion = await this.s.sesiones.releer(tx, contexto.sesionId);
+    if (sesion === undefined) throw new ErrorDeAplicacion('NO_AUTENTICADO');
+    return sesion;
+  }
+
+  private async hashActual(tx: Consultas, usuarioId: string): Promise<string | null> {
+    const { rows } = await tx.execute<{ hash: string | null }>(
+      sql`SELECT contrasena_hash AS hash FROM usuario WHERE id = ${usuarioId}`,
+    );
+    return rows[0]?.hash ?? null;
+  }
+
+  /** Bloquea la cuenta. La contraseña con la que se entra tiene que seguir siendo la suya. */
+  private async mismaContrasena(tx: Consultas, cuenta: Cuenta): Promise<void> {
+    await bloquear(tx, 'usuario', [cuenta.id]);
+    if ((await this.hashActual(tx, cuenta.id)) !== cuenta.contrasena_hash) {
+      throw new ErrorDeAplicacion('NO_AUTENTICADO');
+    }
+  }
+
+  /** `undefined` si la sesión iba a ser limitada y la cuenta ya tiene TOTP: hay que pedirlo. */
   private async abrir(
     intento: Intento,
     cuenta: Cuenta,
     origen: Origen,
     datos: { readonly dispositivoId: string | null; readonly limitada: boolean },
-  ): Promise<ResultadoDeEntrar> {
-    const sesion = await this.s.base.transaccion((tx) =>
-      this.crearSesion(tx, cuenta, origen, datos),
-    );
+  ): Promise<ResultadoDeEntrar | undefined> {
+    const sesion = await this.s.base.transaccion(async (tx) => {
+      await this.mismaContrasena(tx, cuenta);
+      if (datos.limitada && (await this.s.segundoFactor.activo(cuenta.id, tx))) return undefined;
+      return this.crearSesion(tx, cuenta, origen, datos);
+    });
+    if (sesion === undefined) return undefined;
     await this.s.intentos.acertar(intento);
     return { estado: 'abierta', sesion };
   }
@@ -580,10 +626,13 @@ export class Acceso {
     codigoId: string | null,
   ): Promise<ResultadoDeEntrar> {
     const token = nuevoToken();
-    await this.s.base.consultas.execute(sql`
-      INSERT INTO entrada_pendiente (hash, usuario_id, aplicacion, metodo, codigo_id, caduca_en)
-      VALUES (${this.resumenPendiente(token)}, ${cuenta.id}, ${origen.aplicacion}, ${metodo},
-        ${codigoId}, now() + make_interval(secs => ${PENDIENTE_S}))`);
+    await this.s.base.transaccion(async (tx) => {
+      await this.mismaContrasena(tx, cuenta);
+      await tx.execute(sql`
+        INSERT INTO entrada_pendiente (hash, usuario_id, aplicacion, metodo, codigo_id, caduca_en)
+        VALUES (${this.resumenPendiente(token)}, ${cuenta.id}, ${origen.aplicacion}, ${metodo},
+          ${codigoId}, now() + make_interval(secs => ${PENDIENTE_S}))`);
+    });
     return { estado: 'segundo_factor', metodo, pendiente: token, cookieS: PENDIENTE_S };
   }
 

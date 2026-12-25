@@ -25,8 +25,8 @@ export class SegundoFactor {
     private readonly nombreApp: string,
   ) {}
 
-  async activo(usuarioId: string): Promise<boolean> {
-    const { rows } = await this.base.consultas.execute(
+  async activo(usuarioId: string, db: Consultas = this.base.consultas): Promise<boolean> {
+    const { rows } = await db.execute(
       sql`SELECT 1 FROM segundo_factor WHERE usuario_id = ${usuarioId} AND activado_en IS NOT NULL`,
     );
     return rows.length > 0;
@@ -85,8 +85,8 @@ export class SegundoFactor {
   }
 
   /** Gasta un código TOTP: cada uno vale una vez, también dentro de sus 30 segundos. */
-  async usarTotp(usuarioId: string, codigo: string): Promise<boolean> {
-    const { rows } = await this.base.consultas.execute<Fila>(sql`
+  async usarTotp(tx: Consultas, usuarioId: string, codigo: string): Promise<boolean> {
+    const { rows } = await tx.execute<Fila>(sql`
       SELECT secreto, secreto_clave_id, nuevo_secreto, nuevo_secreto_clave_id
       FROM segundo_factor WHERE usuario_id = ${usuarioId} AND activado_en IS NOT NULL`);
     const f = rows[0];
@@ -97,7 +97,7 @@ export class SegundoFactor {
       new Date(),
     );
     if (paso === undefined) return false;
-    const usado = await this.base.consultas.execute(sql`
+    const usado = await tx.execute(sql`
       UPDATE segundo_factor SET ultimo_paso = ${paso}
       WHERE usuario_id = ${usuarioId} AND (ultimo_paso IS NULL OR ultimo_paso < ${paso})
       RETURNING 1`);

@@ -69,12 +69,13 @@ export class YoController {
   @Ruta(ruta('cambiarContrasena'))
   async cambiarContrasena(@Peticion() p: PeticionDe<De<'cambiarContrasena'>>): Promise<void> {
     const { actual, nueva } = p.cuerpo;
+    let comprobada = '';
     let hash = '';
     await p.unaVez(
-      (tx) => this.acceso.cambiarContrasena(tx, p.contexto, hash, p.ip),
+      (tx) => this.acceso.cambiarContrasena(tx, p.contexto, { comprobada, nueva: hash }, p.ip),
       async () => {
         await this.acceso.exigirContrasenaNueva(p.contexto, nueva);
-        await this.acceso.comprobarContrasena(p.contexto, actual, p.ip);
+        comprobada = await this.acceso.comprobarContrasena(p.contexto, actual, p.ip);
         hash = await this.acceso.hashearContrasena(nueva);
       },
     );
@@ -84,9 +85,11 @@ export class YoController {
   async cambiarPin(@Peticion() p: PeticionDe<De<'cambiarPin'>>): Promise<void> {
     const { contrasena, pin, pinActual } = p.cuerpo;
     const { usuarioId, tipo } = p.contexto;
+    let comprobada = '';
     let hash = '';
     await p.unaVez(
       async (tx) => {
+        await this.acceso.contrasenaVigente(tx, p.contexto, comprobada);
         const cambio = pinActual !== undefined;
         if (cambio) await this.pines.cambiar(tx, usuarioId, hash);
         else await this.pines.crear(tx, usuarioId, hash);
@@ -99,7 +102,7 @@ export class YoController {
       },
       async () => {
         this.pines.exigirFormato(pin, tipo);
-        await this.acceso.comprobarContrasena(p.contexto, contrasena, p.ip);
+        comprobada = await this.acceso.comprobarContrasena(p.contexto, contrasena, p.ip);
         // Falta el actual, o se envía sin haber ninguno (tras un desbloqueo)
         const { creado } = await this.pines.estado(usuarioId);
         if (creado !== (pinActual !== undefined)) {
