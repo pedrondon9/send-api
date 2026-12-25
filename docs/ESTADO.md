@@ -2,7 +2,7 @@
 
 Claude Code actualiza este archivo al terminar cada fase.
 
-**Fase en curso:** 05, en la rama `fase-05`. Entrega A (acceso) hecha y corregida tras la primera revisión de Pedro (decisiones 83 a 87); pendiente de que la apruebe; la B (gestión) no empieza antes
+**Fase en curso:** 05, en la rama `fase-05`. Entrega A (acceso) hecha y corregida tras las dos revisiones (decisiones 83 a 89); pendiente de que la apruebe; la B (gestión) no empieza antes
 **Versión del contrato:** 1.1.0
 
 | Fase | Estado | Fecha | Notas |
