@@ -47,7 +47,14 @@ export class Pines {
       if (creado) throw new ErrorDeAplicacion('PIN_BLOQUEADO');
       throw new ErrorDeAplicacion('ESTADO_NO_VALIDO', { motivo: 'sin_pin' });
     }
-    if (await comprobarHash(pin, fila.hash, this.secreto)) {
+    let correcto: boolean;
+    try {
+      correcto = await comprobarHash(pin, fila.hash, this.secreto);
+    } catch (error) {
+      await this.quitarFallo(usuarioId, fila.hash);
+      throw error;
+    }
+    if (correcto) {
       // Si otro intento lo bloqueó entretanto, sigue bloqueado: solo se deshace el propio
       await this.base.consultas.execute(sql`
         UPDATE credencial_pin SET fallos = 0, bloqueado_en = NULL, bloqueado_por_intento = NULL
@@ -78,6 +85,17 @@ export class Pines {
     });
     if (bloqueado) throw new ErrorDeAplicacion('PIN_BLOQUEADO');
     throw new ErrorDeAplicacion('PIN_INCORRECTO', { intentosRestantes: FALLOS - fila.fallos });
+  }
+
+  /**
+   * El PIN no se llegó a comprobar (la API está saturada): el fallo apuntado no lo era. Si contó
+   * para bloquearlo, aunque lo bloqueara otro intento, tampoco había tres fallos.
+   */
+  private async quitarFallo(usuarioId: string, hash: string): Promise<void> {
+    await this.base.consultas.execute(sql`
+      UPDATE credencial_pin SET fallos = greatest(fallos - 1, 0), bloqueado_en = NULL,
+        bloqueado_por_intento = NULL
+      WHERE usuario_id = ${usuarioId} AND hash = ${hash}`);
   }
 
   /** 4 cifras el cliente y 6 el punto de venta y el master. La central no tiene PIN. */

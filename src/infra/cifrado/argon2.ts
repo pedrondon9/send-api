@@ -72,7 +72,7 @@ export async function hashear(texto: string, secreto?: Buffer): Promise<string> 
   return `$argon2id$v=19$m=${String(memory)},t=${String(passes)},p=${String(parallelism)}$${sinRelleno(sal)}$${sinRelleno(hash)}`;
 }
 
-let deNadie: Promise<string> | undefined;
+let deNadie: string | undefined;
 
 /**
  * Comprueba un texto. Sin `guardado` (no hay cuenta, o no tiene contraseña) hace el mismo trabajo
@@ -83,8 +83,9 @@ export async function comprobarHash(
   guardado: string | null | undefined,
   secreto?: Buffer,
 ): Promise<boolean> {
-  deNadie ??= hashear(randomBytes(16).toString('hex'));
-  const partes = FORMATO.exec(guardado ?? (await deNadie));
+  // Si la cola está llena, falla este intento y el siguiente lo vuelve a calcular
+  const hashGuardado = guardado ?? (deNadie ??= await hashear(randomBytes(16).toString('hex')));
+  const partes = FORMATO.exec(hashGuardado);
   if (partes === null) throw new Error('Hash con un formato desconocido');
   const [, m = '', t = '', p = '', sal = '', esperado = ''] = partes;
   const bytes = Buffer.from(esperado, 'base64');

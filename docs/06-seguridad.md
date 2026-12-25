@@ -9,6 +9,7 @@ Referencia: OWASP ASVS, nivel 2 como mínimo. La fase 10 comprueba requisito a r
 - Sesiones opacas guardadas como hash. Cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`.
 - Caducidad por inactividad: central y master 30 minutos, agente 12 horas con bloqueo de pantalla a los 5 minutos, cliente 30 días con PIN al volver. El bloqueo de pantalla lo hace la app; la API comprueba la contraseña en `yo/desbloquear`.
 - Duración máxima, aunque haya actividad: central y master 12 horas, agente 16 horas.
+- Un intento solo cuenta si falla la credencial. Si no se llegó a comprobar, por ejemplo con `NO_DISPONIBLE` porque hay demasiadas entradas a la vez, no cuenta para ninguna espera ni bloqueo, tampoco el del PIN.
 - Cambiar, recuperar o restablecer la contraseña anula también las entradas a medias: quien puso la anterior no puede terminar con el segundo factor. Lo que se comprobó antes de escribir (contraseña, sesión y TOTP) se repite con la cuenta bloqueada en la base.
 - Desactivar o bloquear a mano a alguien cierra sus sesiones al momento. El bloqueo automático, no. Estados en `docs/02-reglas-de-negocio.md`.
 - Segundo factor: aplicación TOTP obligatoria para la central; SMS para clientes, agentes y masters en un dispositivo nuevo. El master confirma con su PIN toda acción con dinero.

@@ -213,29 +213,55 @@ export class Intentos {
     };
   }
 
-  /** Quita lo que apuntó este intento, sin tocar una espera o un bloqueo que puso otro. */
+  /**
+   * Quita lo que apuntó este intento, sin tocar la espera que puso otro. Un bloqueo que puso otro
+   * también se quita si contó este: sin él no había fallos suficientes. Lee cada fila ya bloqueada:
+   * otro intento puede haberla cambiado, y aún puede querer hacerlo.
+   */
   private async corregir(intento: Intento, modo: 0 | 'cero'): Promise<void> {
     await this.base.transaccion(async (tx) => {
       for (const a of intento.apuntados) {
-        const fallosPrevios = a.antes?.fallos ?? 0;
-        const mia = sql`espera_hasta IS NOT DISTINCT FROM ${a.despues.esperaHasta}`;
-        const aCero = modo === 'cero' && a.ambito !== 'ip';
+        const { rows } = await tx.execute<Fila & { vigente: boolean }>(sql`
+          UPDATE intento_acceso SET fallos = fallos
+          WHERE ambito = ${a.ambito} AND clave = ${a.clave}
+          RETURNING fallos, espera_hasta, bloqueos, fin_bloqueo,
+            coalesce(espera_hasta > clock_timestamp(), false) AS vigente`);
+        const fila = rows[0];
+        if (fila === undefined) continue;
+        const actual = {
+          fallos: fila.fallos,
+          bloqueos: fila.bloqueos,
+          esperaHasta: fechaONada(fila.espera_hasta),
+          finBloqueo: fechaONada(fila.fin_bloqueo),
+        };
+        const nuevo = sinEsteFallo(a, actual, fila.vigente);
+        const fallos = modo === 'cero' && a.ambito !== 'ip' ? 0 : nuevo.fallos;
         await tx.execute(sql`
-          UPDATE intento_acceso SET
-            fallos = ${
-              aCero
-                ? sql`0`
-                : a.bloqueado
-                  ? sql`CASE WHEN ${mia} THEN ${fallosPrevios} ELSE fallos END`
-                  : sql`greatest(fallos - 1, 0)`
-            },
-            bloqueos = CASE WHEN ${a.bloqueado} AND ${mia} THEN ${a.despues.bloqueos - 1} ELSE bloqueos END,
-            fin_bloqueo = CASE WHEN ${a.bloqueado} AND ${mia} THEN ${a.antes?.finBloqueo ?? null}::timestamptz ELSE fin_bloqueo END,
-            espera_hasta = CASE WHEN ${mia} THEN NULL ELSE espera_hasta END
+          UPDATE intento_acceso SET fallos = ${fallos}, bloqueos = ${nuevo.bloqueos},
+            espera_hasta = ${nuevo.esperaHasta}, fin_bloqueo = ${nuevo.finBloqueo}
           WHERE ambito = ${a.ambito} AND clave = ${a.clave}`);
       }
     });
   }
+}
+
+type Corregible = Pick<Contador, 'fallos' | 'bloqueos' | 'esperaHasta' | 'finBloqueo'>;
+
+/** Cómo queda un contador sin el fallo que apuntó `a`. */
+function sinEsteFallo(a: Apuntado, actual: Corregible, vigente: boolean): Corregible {
+  const mia = actual.esperaHasta?.getTime() === a.despues.esperaHasta?.getTime();
+  const esperaHasta = mia ? null : actual.esperaHasta;
+  // Los que había antes de este intento, lo bloqueara él o no
+  const bloqueos = a.despues.bloqueos - (a.bloqueado ? 1 : 0);
+  const finBloqueo = a.bloqueado ? (a.antes?.finBloqueo ?? null) : a.despues.finBloqueo;
+  if (a.bloqueado && mia) {
+    return { fallos: a.antes?.fallos ?? 0, bloqueos, esperaHasta, finBloqueo };
+  }
+  const { bloqueoEn } = a.reglas;
+  if (bloqueoEn !== undefined && !mia && vigente && actual.bloqueos === bloqueos + 1) {
+    return { fallos: bloqueoEn - 1, bloqueos, esperaHasta: null, finBloqueo };
+  }
+  return { ...actual, fallos: Math.max(actual.fallos - 1, 0), esperaHasta };
 }
 
 // Con SQL directo, `drizzle` devuelve las fechas como texto

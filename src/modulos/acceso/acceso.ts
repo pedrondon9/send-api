@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { CodigoError } from '../../contratos/errores.js';
 import type { App } from '../../contratos/ruta.js';
 import type { BaseDeDatos, Consultas } from '../../infra/base-de-datos/base-de-datos.js';
 import { bloquear } from '../../infra/base-de-datos/bloqueos.js';
@@ -78,36 +79,42 @@ export class Acceso {
     origen: Origen,
   ): Promise<ResultadoDeEntrar> {
     const identificador = normalizarIdentificador(datos.identificador);
-    const cuenta = await this.buscarCuenta(origen.aplicacion, identificador);
-    const dispositivoId = await this.s.dispositivos.reconocer(origen.dispositivo, cuenta?.id);
+    const encontrada = await this.buscarCuenta(origen.aplicacion, identificador);
+    const dispositivoId = await this.s.dispositivos.reconocer(origen.dispositivo, encontrada?.id);
     const intento = await this.s.intentos.alEntrar({
       aplicacion: origen.aplicacion,
       identificador,
       ip: origen.ip,
       dispositivoId,
     });
-    const correcta = await comprobarHash(datos.contrasena, cuenta?.contrasena_hash);
-    if (!correcta || cuenta === undefined) {
-      await this.fallo(intento, cuenta, origen.ip, dispositivoId);
-      throw new ErrorDeAplicacion('NO_AUTENTICADO');
-    }
-    if (!cuenta.operativa) {
-      await this.s.intentos.deshacer(intento);
-      throw new ErrorDeAplicacion('CUENTA_BLOQUEADA');
-    }
-
-    // La central sin TOTP entra solo para configurarlo; en un dispositivo reconocido no hace falta
-    // otro SMS
-    const central = cuenta.tipo === 'central';
-    if (central || dispositivoId !== null) {
-      const abierta = await this.abrir(intento, cuenta, origen, {
-        dispositivoId,
-        limitada: central,
-      });
-      if (abierta !== undefined) return abierta;
+    const { cuenta, abierta } = await this.siFalla(
+      intento,
+      encontrada,
+      origen.ip,
+      dispositivoId,
+      async () => {
+        const correcta = await comprobarHash(datos.contrasena, encontrada?.contrasena_hash);
+        if (!correcta || encontrada === undefined) throw new ErrorDeAplicacion('NO_AUTENTICADO');
+        if (!encontrada.operativa) throw new ErrorDeAplicacion('CUENTA_BLOQUEADA');
+        // La central sin TOTP entra solo para configurarlo; en un dispositivo reconocido no hace
+        // falta otro SMS
+        const limitada = encontrada.tipo === 'central';
+        return {
+          cuenta: encontrada,
+          abierta:
+            limitada || dispositivoId !== null
+              ? await this.abrir(encontrada, origen, { dispositivoId, limitada })
+              : undefined,
+        };
+      },
+      ['NO_AUTENTICADO'],
+    );
+    if (abierta !== undefined) {
+      await this.s.intentos.acertar(intento);
+      return abierta;
     }
     await this.s.intentos.deshacer(intento);
-    if (central) return this.dejarPendiente(cuenta, origen, 'totp', null);
+    if (cuenta.tipo === 'central') return this.dejarPendiente(cuenta, origen, 'totp', null);
     const { id } = await this.s.codigos.enviar({
       proposito: 'entrada',
       usuarioId: cuenta.id,
@@ -333,9 +340,9 @@ export class Acceso {
       invitado.nombreUsuario ?? '',
     ]);
     const ultimo = await this.ultimoCodigo('activacion', invitado.usuarioId, invitado.telefono);
-    const intento = await this.s.intentos.desdeIp(origen.ip);
-    const codigo = await this.s.codigos.comprobar(ultimo, 'activacion', datos.codigo);
-    await this.s.intentos.deshacer(intento);
+    const codigo = await this.contandoPorIp(origen.ip, () =>
+      this.s.codigos.comprobar(ultimo, 'activacion', datos.codigo),
+    );
     const hash = await hashear(datos.contrasena);
     await this.s.base.transaccion(async (tx) => {
       const { usuarioId } = invitado;
@@ -386,12 +393,18 @@ export class Acceso {
   ): Promise<void> {
     // La longitud depende de la app, no de la cuenta: así no dice si existe
     exigirContrasenaValida(datos.contrasena, tipoDe(origen.aplicacion), 'contrasena');
-    const intento = await this.s.intentos.desdeIp(origen.ip);
-    const codigo = await this.s.codigos.comprobar(datos.recuperacion, 'recuperacion', datos.codigo);
-    const cuenta = await this.leerCuenta(codigo.usuarioId);
-    if (cuenta?.tipo !== tipoDe(origen.aplicacion))
-      throw new ErrorDeAplicacion('CODIGO_INCORRECTO');
-    await this.s.intentos.deshacer(intento);
+    const { codigo, cuenta } = await this.contandoPorIp(origen.ip, async () => {
+      const comprobado = await this.s.codigos.comprobar(
+        datos.recuperacion,
+        'recuperacion',
+        datos.codigo,
+      );
+      const suya = await this.leerCuenta(comprobado.usuarioId);
+      if (suya?.tipo !== tipoDe(origen.aplicacion)) {
+        throw new ErrorDeAplicacion('CODIGO_INCORRECTO');
+      }
+      return { codigo: comprobado, cuenta: suya };
+    });
     exigirContrasenaValida(datos.contrasena, cuenta.tipo, 'contrasena', datosPropios(cuenta));
     const hash = await hashear(datos.contrasena);
     await this.s.base.transaccion(async (tx) => {
@@ -435,13 +448,28 @@ export class Acceso {
   // ─── Piezas ─────────────────────────────────────────────────────────────────────────────
 
   private async invitadoDe(token: string, origen: Origen) {
-    const intento = await this.s.intentos.desdeIp(origen.ip);
-    const invitado = await this.s.invitaciones.buscar(token);
-    // Cada enlace es de una app: el de un punto de venta no vale en administración
-    const deEstaApp = (invitado?.tipo === 'agente' ? 'agente' : 'admin') === origen.aplicacion;
-    if (invitado === undefined || !deEstaApp) throw new ErrorDeAplicacion('NO_ENCONTRADO');
-    await this.s.intentos.deshacer(intento);
-    return invitado;
+    return this.contandoPorIp(origen.ip, async () => {
+      const invitado = await this.s.invitaciones.buscar(token);
+      // Cada enlace es de una app: el de un punto de venta no vale en administración
+      const deEstaApp = (invitado?.tipo === 'agente' ? 'agente' : 'admin') === origen.aplicacion;
+      if (invitado === undefined || !deEstaApp) throw new ErrorDeAplicacion('NO_ENCONTRADO');
+      return invitado;
+    });
+  }
+
+  /** Enlaces y códigos sin cuenta a la vista: el fallo cuenta solo para la IP. */
+  private async contandoPorIp<T>(ip: string, trabajo: () => Promise<T>): Promise<T> {
+    const intento = await this.s.intentos.desdeIp(ip);
+    try {
+      const resultado = await trabajo();
+      await this.s.intentos.deshacer(intento);
+      return resultado;
+    } catch (error) {
+      if (!esDe(error, ['CODIGO_INCORRECTO', 'NO_ENCONTRADO'])) {
+        await this.s.intentos.deshacer(intento);
+      }
+      throw error;
+    }
   }
 
   private async ultimoCodigo(
@@ -469,21 +497,22 @@ export class Acceso {
     return resultado;
   }
 
-  /** Solo un código o una contraseña equivocados cuentan: cualquier otro fallo quita el intento. */
+  /**
+   * Solo cuentan los errores de credenciales. Cualquier otro, como `NO_DISPONIBLE` con la API
+   * saturada, quita el intento: no se llegó a saber si acertaba.
+   */
   private async siFalla<T>(
     intento: Intento,
-    cuenta: Cuenta,
+    cuenta: Cuenta | undefined,
     ip: string,
     dispositivoId: string | null,
     trabajo: () => Promise<T>,
+    deCredenciales: readonly CodigoError[] = ['CODIGO_INCORRECTO', 'CONTRASENA_INCORRECTA'],
   ): Promise<T> {
     try {
       return await trabajo();
     } catch (error) {
-      const equivocado =
-        error instanceof ErrorDeAplicacion &&
-        (error.codigo === 'CODIGO_INCORRECTO' || error.codigo === 'CONTRASENA_INCORRECTA');
-      if (equivocado) await this.fallo(intento, cuenta, ip, dispositivoId);
+      if (esDe(error, deCredenciales)) await this.fallo(intento, cuenta, ip, dispositivoId);
       else await this.s.intentos.deshacer(intento);
       throw error;
     }
@@ -553,7 +582,6 @@ export class Acceso {
 
   /** `undefined` si la sesión iba a ser limitada y la cuenta ya tiene TOTP: hay que pedirlo. */
   private async abrir(
-    intento: Intento,
     cuenta: Cuenta,
     origen: Origen,
     datos: { readonly dispositivoId: string | null; readonly limitada: boolean },
@@ -563,9 +591,7 @@ export class Acceso {
       if (datos.limitada && (await this.s.segundoFactor.activo(cuenta.id, tx))) return undefined;
       return this.crearSesion(tx, cuenta, origen, datos);
     });
-    if (sesion === undefined) return undefined;
-    await this.s.intentos.acertar(intento);
-    return { estado: 'abierta', sesion };
+    return sesion && { estado: 'abierta', sesion };
   }
 
   private async crearSesion(
@@ -681,6 +707,9 @@ export class Acceso {
     return rows[0];
   }
 }
+
+const esDe = (error: unknown, codigos: readonly CodigoError[]): boolean =>
+  error instanceof ErrorDeAplicacion && codigos.includes(error.codigo);
 
 /** Quién entra con su teléfono en cada app. */
 function tipoDe(aplicacion: App): TipoDeUsuario {
