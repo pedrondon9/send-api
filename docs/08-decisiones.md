@@ -89,6 +89,7 @@
 84. `pnpm servidor restablecer` quita también los bloqueos de ese superadministrador, manuales y automáticos (Pedro, 2026-12-25).
 85. El master de la empresa nace con un límite de 50 puntos de venta. El límite de cualquier master, incluido el de la empresa, lo cambia una sola persona de la central con `PATCH /admin/masters/{id}`, con motivo, registro en la auditoría y una alerta (Pedro, 2026-12-25).
 86. En ensayo, `/simulado/sms` exige la clave `SMS_SIMULADO_CLAVE` en la cabecera `X-Sms-Simulado-Clave` o una IP de `SMS_SIMULADO_IPS`. Sin ninguna de las dos responde 404, como si no existiera. En producción la ruta no existe; en local está abierta (Pedro, 2026-12-25).
+87. La alerta por cambiar el límite de un master se guarda con el tipo `limite_master`. El tipo se publica en la versión del contrato de la fase 09, junto con las demás peticiones pendientes; hasta entonces `admin/alertas` responde 501 y ninguna app lo ve (Pedro, 2026-12-25).
 
 ## Pendientes
 Claude Code usa el valor provisional y lo deja configurable. No las cierra por su cuenta.

@@ -2,7 +2,7 @@
 
 Claude Code actualiza este archivo al terminar cada fase.
 
-**Fase en curso:** 05, en la rama `fase-05`. Entrega A (acceso) hecha y corregida tras la primera revisión de Pedro (decisiones 83 a 86); pendiente de que la apruebe; la B (gestión) no empieza antes
+**Fase en curso:** 05, en la rama `fase-05`. Entrega A (acceso) hecha y corregida tras la primera revisión de Pedro (decisiones 83 a 87); pendiente de que la apruebe; la B (gestión) no empieza antes
 **Versión del contrato:** 1.1.0
 
 | Fase | Estado | Fecha | Notas |
@@ -12,7 +12,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 | 02 Dinero y comisiones | Terminada | 2026-12-22 | Fusionada en `main`. `src/dominio`: `Xaf`, puntos básicos, validación de tarifa, cálculo y reparto de envíos, anulaciones y monedero, y estados de una operación. Cobertura completa obligatoria en `pnpm prueba`. Decisiones 62 y 63 |
 | 03 Contrato publicado | Terminada | 2026-12-23 | Fusionada en `main`. Revisada y corregida; integración continua en verde. Contrato `1.0.0` desde los esquemas Zod de `src/contratos`, con 256 rutas que responden 501 `NO_IMPLEMENTADO`. `pnpm contrato:comprobar` y `contrato:publicar`. Tarifa del contrato a `validarTarifa`. Respuestas abiertas y copias `…Entrada` estrictas de `Destinatario`, `Comisiones` y `Tramo`. Decisiones 64 a 66 |
 | 04 Libro de movimientos | Terminada | 2026-12-23 | Fusionada en `main`. Revisada y corregida; integración continua en verde. Tablas `master`, `agencia`, `operacion` (mínima), `cuenta`, `asiento`, `movimiento` e `idempotencia`, con sus reglas en la base. El saldo lo actualiza la base con cada movimiento. `src/modulos/libro`: una función por asiento de `docs/04`, `invertir` y `verificarLibro`. Registro de bloqueos en el orden de `docs/03`, reintento ante interbloqueos, servicio de idempotencia con respuesta cifrada y `pnpm libro:verificar`. Decisiones 67 a 71 |
-| 05 Personal, sesiones y permisos | En curso | | Entrega A: tablas de identidad, contrato `1.1.0`, guarda global, `Origin`, entrada, TOTP, bloqueos, activación, recuperación, PIN, espera, `/yo`, bandeja de SMS con proveedor simulado, `pg-boss` y `pnpm servidor`. Módulo `src/modulos/acceso`. Entrega B: gestión de personal, masters y puntos de venta, y acciones de dos personas. Decisiones 72 a 86 |
+| 05 Personal, sesiones y permisos | En curso | | Entrega A: tablas de identidad, contrato `1.1.0`, guarda global, `Origin`, entrada, TOTP, bloqueos, activación, recuperación, PIN, espera, `/yo`, bandeja de SMS con proveedor simulado, `pg-boss` y `pnpm servidor`. Módulo `src/modulos/acceso`. Entrega B: gestión de personal, masters y puntos de venta, y acciones de dos personas. Decisiones 72 a 87 |
 | 06 Clientes y SMS | Pendiente | | |
 | 07 Envíos en agencia y caja | Pendiente | | |
 | 08 Monedero | Pendiente | | |
@@ -39,7 +39,8 @@ Desde la fase 04 se comprueban completos el 1 y el 2, y que cada cierre va a las
 - **Fase 09:** 6 (reembolsos), 7 (salidas de la central), 10 (cada salida de `banco_respaldo` con su entrada verificada o su transferencia devuelta), 15 (solo hacia una cuenta bancaria de ese master) y 16 (reclamaciones).
 
 ## Deuda conocida
-- **Fase 05, entrega B:** cambiar el límite de puntos de venta de un master crea una alerta (decisión 85), pero ningún `Alerta.tipo` del contrato 1.1.0 le corresponde, y uno nuevo es un cambio menor. Propuesta, por confirmar con Pedro: guardarla con un tipo propio, `limite_master`, y publicarlo en el contrato cuando se construya `admin/alertas`, en la fase 09. Hasta entonces esa ruta responde 501 y ninguna app lo ve.
+- **Fase 05, entrega B:** cambiar el límite de puntos de venta de un master guarda una alerta de tipo `limite_master` (decisiones 85 y 87), que el contrato 1.1.0 no tiene: `crearAlerta` debe admitirlo sin tocar el contrato.
+- **Fase 09:** publicar `limite_master` en `Alerta.tipo`, en la versión del contrato de esa fase y junto con las demás peticiones pendientes, antes de que `admin/alertas` deje de responder 501 (decisión 87).
 - **Fase 05, entrega B:** las tablas de peticiones de dos personas comparten el puesto `peticion` del orden de bloqueo: `bloquear()` recibe hoy el nombre de la tabla, y habrá que darle ese puesto a cada una.
 - **Fase 05:** el `.env` local de cada máquina necesita las cuatro claves y los tres orígenes para arrancar la API (README).
 - **Fases 07 y 09:** crear las alertas que el libro deja indicadas: `redNoAlcanza` al devolver una comisión, lo que pone Send en una incidencia y `saldo_insuficiente` al anular una recarga de master ya aceptada.
