@@ -69,6 +69,9 @@ export interface Politica {
   readonly dispositivoDias: number;
   readonly codigosPorHora: number;
   readonly codigosPorDia: number;
+  /** Los de recuperar la contraseña se cuentan aparte: los pide cualquiera (decisión 88). */
+  readonly recuperacionesPorHora: number;
+  readonly recuperacionesPorDia: number;
   readonly codigosPorIpHora: number;
   readonly smsMaximoDiario: number;
 }
@@ -169,6 +172,8 @@ const esquema = z.object({
   ACCESO_DISPOSITIVO_DIAS: entero(90, 1, 365),
   SMS_CODIGOS_POR_HORA: entero(5, 1, 1000),
   SMS_CODIGOS_POR_DIA: entero(10, 1, 10_000),
+  SMS_RECUPERACIONES_POR_HORA: entero(5, 1, 1000),
+  SMS_RECUPERACIONES_POR_DIA: entero(10, 1, 10_000),
   SMS_CODIGOS_POR_IP_HORA: entero(20, 1, 10_000),
   SMS_MAXIMO_DIARIO: entero(500, 1, 1_000_000),
   SMS_PROVEEDOR: z
@@ -335,6 +340,8 @@ function politicaDe(v: z.output<typeof esquema>): Politica {
     dispositivoDias: v.ACCESO_DISPOSITIVO_DIAS,
     codigosPorHora: v.SMS_CODIGOS_POR_HORA,
     codigosPorDia: v.SMS_CODIGOS_POR_DIA,
+    recuperacionesPorHora: v.SMS_RECUPERACIONES_POR_HORA,
+    recuperacionesPorDia: v.SMS_RECUPERACIONES_POR_DIA,
     codigosPorIpHora: v.SMS_CODIGOS_POR_IP_HORA,
     smsMaximoDiario: v.SMS_MAXIMO_DIARIO,
   };

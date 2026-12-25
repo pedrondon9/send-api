@@ -175,14 +175,20 @@ export class Codigos {
       FROM codigo_verificacion
       WHERE ${filtro} AND creado_en > now() - make_interval(secs => ${plazoS})
       ORDER BY creado_en DESC OFFSET ${maximo - 1} LIMIT 1)`;
-    const mismoTelefono = sql`telefono = ${telefono}`;
+    // Una recuperación la pide cualquiera que sepa el teléfono: con topes comunes, dejaría a su
+    // titular sin códigos para entrar (decisión 88)
+    const recupera = proposito === 'recuperacion';
+    const mismoTelefono = sql`telefono = ${telefono}
+      AND (proposito = 'recuperacion') = ${recupera}`;
+    const porHora = recupera ? politica.recuperacionesPorHora : politica.codigosPorHora;
+    const porDia = recupera ? politica.recuperacionesPorDia : politica.codigosPorDia;
     // En IPv6, su red /64
     const mismaIp = sql`ip <<= network(set_masklen(${ip}::inet, CASE family(${ip}::inet) WHEN 4 THEN 32 ELSE 64 END))`;
     const { rows } = await tx.execute<{ espera: number; tope: number | null }>(sql`
       SELECT ${espera(sql`usuario_id IS NOT NULL`, politica.smsMaximoDiario, 86_400)} AS tope, greatest(
         ${espera(sql`${mismoTelefono} AND proposito = ${proposito}`, 1, ENTRE_ENVIOS_S)},
-        ${espera(mismoTelefono, politica.codigosPorHora, 3600)},
-        ${espera(mismoTelefono, politica.codigosPorDia, 86_400)},
+        ${espera(mismoTelefono, porHora, 3600)},
+        ${espera(mismoTelefono, porDia, 86_400)},
         ${espera(mismaIp, politica.codigosPorIpHora, 3600)},
         0) AS espera`);
     const { espera: propia = 0, tope = null } = rows[0] ?? {};

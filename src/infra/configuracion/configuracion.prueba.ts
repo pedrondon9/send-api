@@ -161,6 +161,8 @@ describe('acceso', () => {
       dispositivoDias: 90,
       codigosPorHora: 5,
       codigosPorDia: 10,
+      recuperacionesPorHora: 5,
+      recuperacionesPorDia: 10,
       codigosPorIpHora: 20,
     });
     expect(leer({}, 'servidor').acceso).toBeDefined();

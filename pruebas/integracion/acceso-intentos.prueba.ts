@@ -241,20 +241,44 @@ describe('códigos por SMS', () => {
     const TIPOS = ['activacion', 'entrada', 'recuperacion'] as const;
     for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('enviado');
     for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('DEMASIADOS_INTENTOS');
-    // Cinco en la hora, sumando los tres tipos
+    // Cinco en la hora entre activar y entrar
     await envejecer('61 seconds');
     expect(await enviar('activacion')).toBe('enviado');
     expect(await enviar('entrada')).toBe('enviado');
-    expect(await enviar('recuperacion')).toBe('DEMASIADOS_INTENTOS');
+    await envejecer('61 seconds');
+    expect(await enviar('entrada')).toBe('enviado');
+    await envejecer('61 seconds');
+    expect(await enviar('activacion')).toBe('DEMASIADOS_INTENTOS');
+    expect(await enviar('entrada')).toBe('DEMASIADOS_INTENTOS');
     // Diez en el día
     await envejecer('1 hour');
-    for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('enviado');
-    await envejecer('61 seconds');
-    expect(await enviar('activacion')).toBe('enviado');
-    expect(await enviar('entrada')).toBe('enviado');
+    for (let i = 0; i < 5; i++) {
+      expect(await enviar('entrada')).toBe('enviado');
+      await envejecer('61 seconds');
+    }
     await envejecer('1 hour');
-    for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('DEMASIADOS_INTENTOS');
-    expect(await e.cuantosSms(telefono)).toBe(10);
+    expect(await enviar('activacion')).toBe('DEMASIADOS_INTENTOS');
+    expect(await enviar('entrada')).toBe('DEMASIADOS_INTENTOS');
+    // Los de recuperar van aparte
+    expect(await enviar('recuperacion')).toBe('enviado');
+    expect(await e.cuantosSms(telefono)).toBe(12);
+  });
+
+  it('agotar las recuperaciones de otra persona no le impide entrar', async () => {
+    const cuenta = await e.cuenta('agente');
+    for (let vez = 0; vez < 2; vez++) {
+      for (let i = 0; i < 5; i++) {
+        expect((await pedir(e.navegador('agente'), cuenta.telefono)).estado).toBe(200);
+        await envejecer('61 seconds');
+      }
+      expect((await pedir(e.navegador('agente'), cuenta.telefono)).estado).toBe(429);
+      const r = await e.navegador('agente').entrar(cuenta.identificador);
+      expect(r.cuerpo).toEqual({ estado: 'segundo_factor', metodo: 'sms' });
+      await envejecer('1 hour');
+    }
+    // Diez en el día, aunque ya no haya cinco en la última hora
+    expect((await pedir(e.navegador('agente'), cuenta.telefono)).estado).toBe(429);
+    expect((await e.navegador('agente').entrar(cuenta.identificador)).estado).toBe(200);
   });
 
   it('20 por hora desde una IP', async () => {

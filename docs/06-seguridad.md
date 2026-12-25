@@ -139,7 +139,7 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 
 ## Abuso del registro
 - Solo prefijos de Guinea Ecuatorial.
-- Límites de SMS por teléfono (1 por minuto para cada tipo de código, y 5 por hora y 10 al día entre todos), IP (20 por hora), dispositivo y total diario, con corte y alerta. Cuentan igual exista o no la cuenta.
+- Límites de SMS por teléfono (1 por minuto para cada tipo de código, y 5 por hora y 10 al día; los de recuperar la contraseña se cuentan aparte, con sus propios 5 y 10, para que nadie deje a otra persona sin códigos para entrar), IP (20 por hora), dispositivo y total diario, con corte y alerta. Cuentan igual exista o no la cuenta.
 - La respuesta es la misma exista o no la cuenta.
 
 ## Peticiones
