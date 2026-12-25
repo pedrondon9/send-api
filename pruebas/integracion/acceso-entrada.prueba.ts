@@ -1,5 +1,9 @@
+import type { AddressInfo } from 'node:net';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { crearApi } from '../../src/crear-api.js';
+import { leerConfiguracion } from '../../src/infra/configuracion/configuracion.js';
+import { crearRegistro } from '../../src/infra/registros/registro.js';
 import {
   crearMasterDeEmpresa,
   crearSuperadmin,
@@ -134,11 +138,9 @@ describe('del comando del servidor a entrar', () => {
     ).rejects.toThrow('ya existe');
     const n = e.navegador('admin');
     await activar(n, enlace, '+240222000009');
-    // El código de activación acaba de salir: otro SMS al mismo teléfono espera un minuto
-    const pronto = await n.entrar('222000009');
-    expect(pronto.cuerpo.codigo).toBe('DEMASIADOS_INTENTOS');
-    expect(pronto.cuerpo.detalle.esperaSegundos).toBeLessThanOrEqual(60);
-    await e.pasarUnDia();
+    const creado = await e.ejecutar(sql`SELECT limite_puntos FROM master WHERE es_empresa`);
+    expect(creado.rows).toEqual([{ limite_puntos: 50 }]);
+    // Sin esperar el minuto: el código de activación es de otro tipo (decisión 83)
     expect((await n.entrar('222000009')).cuerpo.metodo).toBe('sms');
     const codigo = await e.codigo('+240222000009');
     const yo = await n.post('/acceso/segundo-factor', { codigo, recordarDispositivo: true });
@@ -161,6 +163,27 @@ describe('del comando del servidor a entrar', () => {
     await activar(n, enlace, '+240222000001');
     expect((await n.entrar('ana')).cuerpo.estado).toBe('abierta');
     expect((await n.get('/yo')).cuerpo.codigo).toBe('SEGUNDO_FACTOR_PENDIENTE');
+  });
+
+  it('restablecer quita los bloqueos, el automático y el manual', async () => {
+    const cuenta = await e.cuenta('central', 'superadmin');
+    const usuario = cuenta.identificador;
+    for (let i = 0; i < 10; i++) await e.navegador('admin').entrar(usuario, 'no es esta');
+    await e.ejecutar(sql`INSERT INTO usuario_bloqueo (usuario_id, origen, motivo, autor_id)
+      VALUES (${cuenta.id}, 'central', 'prueba', ${cuenta.id})`);
+    const vigentes = sql`SELECT origen FROM usuario_bloqueo
+      WHERE usuario_id = ${cuenta.id} AND quitado_en IS NULL ORDER BY origen`;
+    expect((await e.ejecutar(vigentes)).rows).toEqual([
+      { origen: 'automatico' },
+      { origen: 'central' },
+    ]);
+    expect((await e.navegador('admin').entrar(usuario)).cuerpo.codigo).toBe('DEMASIADOS_INTENTOS');
+
+    const { enlace } = await restablecerSuperadmin(e.servicios, { usuario });
+    expect((await e.ejecutar(vigentes)).rows).toEqual([]);
+    const n = e.navegador('admin');
+    await activar(n, enlace, cuenta.telefono);
+    expect((await n.entrar(usuario)).cuerpo.estado).toBe('abierta');
   });
 });
 
@@ -344,15 +367,75 @@ describe('sesión', () => {
   });
 });
 
-it('los SMS simulados se ven en local y no existen en producción', async () => {
+it('los SMS simulados se ven en local sin clave', async () => {
   const respuesta = await fetch(`${e.url}/simulado/sms?telefono=%2B240222000001`);
   const lista = (await respuesta.json()) as { telefono: string }[];
   expect(lista.length).toBeGreaterThan(0);
   expect(new Set(lista.map((s) => s.telefono))).toEqual(new Set(['+240222000001']));
-  const { modulosDeSmsSimulados } = await import('../../src/modulos/mensajes/index.js');
-  expect(modulosDeSmsSimulados({ entorno: 'produccion', sms: { proveedor: 'simulado' } })).toEqual(
-    [],
-  );
+});
+
+describe('los SMS simulados fuera de local', () => {
+  const CLAVE = Buffer.alloc(32, 21).toString('base64');
+  const conClave = { 'x-sms-simulado-clave': CLAVE };
+
+  /** La API en otro entorno, con la misma base, que en ensayo y producción exigiría TLS. */
+  async function en(
+    entorno: 'ensayo' | 'produccion',
+    cambios: Record<string, string>,
+    trabajo: (
+      pedir: (camino: string, cabeceras?: Record<string, string>) => Promise<unknown[]>,
+      lineas: readonly string[],
+    ) => Promise<void>,
+  ) {
+    const lineas: string[] = [];
+    const api = await crearApi(
+      { ...leerConfiguracion('api', { ...e.variables, ...cambios }), entorno },
+      crearRegistro('prueba', { write: (l) => void lineas.push(l) }),
+    );
+    try {
+      await api.listen(0);
+      const { port } = api.getHttpServer().address() as AddressInfo;
+      await trabajo(async (camino, cabeceras = {}) => {
+        const r = await fetch(`http://127.0.0.1:${String(port)}${camino}`, { headers: cabeceras });
+        const cuerpo: unknown = await r.json();
+        if (r.status === 200) return [200];
+        return [r.status, { ...(cuerpo as object), peticion: '' }];
+      }, lineas);
+    } finally {
+      await api.close();
+    }
+  }
+
+  it('en ensayo piden la clave o una IP de la lista; sin ellas, como si no existiera', async () => {
+    const cambios = { SMS_SIMULADO_CLAVE: CLAVE, SMS_SIMULADO_IPS: '203.0.113.0/24' };
+    await en('ensayo', cambios, async (pedir, lineas) => {
+      const noExiste = await pedir('/no-existe');
+      expect(noExiste[0]).toBe(404);
+      expect(await pedir('/simulado/sms')).toEqual(noExiste);
+      expect(await pedir('/simulado/sms', { 'x-sms-simulado-clave': 'otra' })).toEqual(noExiste);
+      expect(await pedir('/simulado/sms', { 'x-forwarded-for': '198.51.100.1' })).toEqual(noExiste);
+      expect(await pedir('/simulado/sms', conClave)).toEqual([200]);
+      expect(await pedir('/simulado/sms', { 'x-forwarded-for': '203.0.113.7' })).toEqual([200]);
+      expect(lineas.join('')).not.toContain(CLAVE);
+    });
+    // Quien no llega por un proxy de confianza no puede inventarse la IP
+    await en('ensayo', { ...cambios, PROXIES_DE_CONFIANZA: '10.9.9.9' }, async (pedir) => {
+      expect((await pedir('/simulado/sms', { 'x-forwarded-for': '203.0.113.7' }))[0]).toBe(404);
+    });
+    await en('ensayo', {}, async (pedir) => {
+      expect((await pedir('/simulado/sms', conClave))[0]).toBe(404);
+    });
+  });
+
+  it('en producción la ruta no existe, ni con la clave ni desde una IP de la lista', async () => {
+    const cambios = { SMS_SIMULADO_CLAVE: CLAVE, SMS_SIMULADO_IPS: '127.0.0.1' };
+    await en('produccion', cambios, async (pedir) => {
+      const noExiste = await pedir('/no-existe', conClave);
+      expect(noExiste[0]).toBe(404);
+      expect(await pedir('/simulado/sms', conClave)).toEqual(noExiste);
+      expect(await pedir('/simulado/sms')).toEqual(noExiste);
+    });
+  });
 });
 
 it('regla 11: ni contraseñas, ni códigos, ni teléfonos, ni cookies en los registros', async () => {

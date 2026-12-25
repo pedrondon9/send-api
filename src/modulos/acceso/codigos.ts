@@ -12,6 +12,7 @@ import type { BandejaDeSms } from '../mensajes/index.js';
 export type Proposito = 'activacion' | 'entrada' | 'recuperacion';
 
 const VIGENCIA_S = 300;
+/** Entre dos códigos del mismo tipo al mismo teléfono (decisión 83). */
 const ENTRE_ENVIOS_S = 60;
 const INTENTOS = 5;
 
@@ -58,7 +59,7 @@ export class Codigos {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(74, hashtext(${telefono}))`);
       const reciente = await this.ultimo(tx, datos);
       if (datos.reutilizar === true && reciente !== undefined) return { enviado: reciente };
-      const esperaS = await this.esperaPorLimites(tx, telefono, ip);
+      const esperaS = await this.esperaPorLimites(tx, proposito, telefono, ip);
       if (esperaS > 0) return { esperaS };
 
       await tx.execute(sql`
@@ -161,7 +162,12 @@ export class Codigos {
   }
 
   /** Segundos hasta poder enviar otro, o 0. El tope del día avisa a la central al alcanzarse. */
-  private async esperaPorLimites(tx: Consultas, telefono: string, ip: string): Promise<number> {
+  private async esperaPorLimites(
+    tx: Consultas,
+    proposito: Proposito,
+    telefono: string,
+    ip: string,
+  ): Promise<number> {
     const { politica } = this.configuracion;
     // Cada límite se libera cuando el envío número `maximo`, contando hacia atrás, sale del plazo
     const espera = (filtro: ReturnType<typeof sql>, maximo: number, plazoS: number) => sql`(
@@ -174,7 +180,7 @@ export class Codigos {
     const mismaIp = sql`ip <<= network(set_masklen(${ip}::inet, CASE family(${ip}::inet) WHEN 4 THEN 32 ELSE 64 END))`;
     const { rows } = await tx.execute<{ espera: number; tope: number | null }>(sql`
       SELECT ${espera(sql`usuario_id IS NOT NULL`, politica.smsMaximoDiario, 86_400)} AS tope, greatest(
-        ${espera(mismoTelefono, 1, ENTRE_ENVIOS_S)},
+        ${espera(sql`${mismoTelefono} AND proposito = ${proposito}`, 1, ENTRE_ENVIOS_S)},
         ${espera(mismoTelefono, politica.codigosPorHora, 3600)},
         ${espera(mismoTelefono, politica.codigosPorDia, 86_400)},
         ${espera(mismaIp, politica.codigosPorIpHora, 3600)},

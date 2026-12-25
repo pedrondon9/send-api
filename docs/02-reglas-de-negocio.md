@@ -155,7 +155,7 @@ Un **master** tiene nombre, titular, teléfono de acceso, límite de puntos de v
 - **Todo punto de venta pertenece a un único master desde que se crea y nunca cambia.** No hay ruta ni operación para hacerlo, y la base de datos lo impide.
 - Un punto de venta no tiene tipo propio: es el de su master.
 - El tipo se fija en la operación, con la versión de tarifa: el de quien envía, al crearla; el de quien paga, al pagarla.
-- **Master de la empresa.** Hay uno, de tipo `interno`, creado por el comando del servidor. De él cuelgan las agencias propias. Lo gestiona la central y funciona como los demás, salvo que es el único que recibe saldo de la tesorería y no se puede dar de baja.
+- **Master de la empresa.** Hay uno, de tipo `interno`, creado por el comando del servidor. De él cuelgan las agencias propias. Lo gestiona la central y funciona como los demás, salvo que es el único que recibe saldo de la tesorería y no se puede dar de baja. Nace con un límite de 50 puntos de venta, y cambiarlo es una acción de dos personas.
 - Nadie recibe saldo adelantado. Un master solo puede deber a Send lo que este adelantó en una incidencia, y queda como reclamación, fuera del libro.
 
 **Dinero del master**

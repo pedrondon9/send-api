@@ -110,7 +110,7 @@ Al aplicarlo, el número anterior recibe un aviso por SMS y todo queda en la aud
 
 **Cuántos superadministradores.** Se recomiendan **al menos tres**, con el comando del servidor como último recurso. Con dos, si uno pierde el acceso no queda nadie que pueda confirmar, y hay que usar el comando del servidor. También puede hacer falta con tres, si dos necesitan ayuda en los mismos 30 días: quienes ayudaron al primero quedan relacionados con él.
 
-**Comando del servidor.** Resuelve el caso en que no quedan superadministradores suficientes, por ejemplo en el arranque, si el último pierde también sus códigos de recuperación o si todos quedan bloqueados. Exige acceso a la máquina, deja registro en la auditoría, crea una alerta `comando_servidor` y no necesita la confirmación de otro superadministrador. No es una ruta de la API ni debe llegar a serlo.
+**Comando del servidor.** Resuelve el caso en que no quedan superadministradores suficientes, por ejemplo en el arranque, si el último pierde también sus códigos de recuperación o si todos quedan bloqueados. Exige acceso a la máquina, deja registro en la auditoría, crea una alerta `comando_servidor` y no necesita la confirmación de otro superadministrador. `restablecer` quita también los bloqueos de esa cuenta, manuales y automáticos. No es una ruta de la API ni debe llegar a serlo.
 
 ## Códigos
 - Aleatorios con el generador criptográfico. Nunca `Math.random`.
@@ -137,7 +137,7 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 
 ## Abuso del registro
 - Solo prefijos de Guinea Ecuatorial.
-- Límites de SMS por teléfono (1 por minuto, 5 por hora y 10 al día), IP (20 por hora), dispositivo y total diario, con corte y alerta. Cuentan igual exista o no la cuenta.
+- Límites de SMS por teléfono (1 por minuto para cada tipo de código, y 5 por hora y 10 al día entre todos), IP (20 por hora), dispositivo y total diario, con corte y alerta. Cuentan igual exista o no la cuenta.
 - La respuesta es la misma exista o no la cuenta.
 
 ## Peticiones
@@ -151,6 +151,7 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 - Las respuestas de idempotencia pueden contener códigos de cobro y números de cuenta: se borran a las 24 horas y solo se devuelven al mismo usuario, con su sesión.
 - Conservación de operaciones e identificación: 10 años como valor provisional, pendiente de asesoría legal.
 - Datos reales nunca en local ni en ensayo.
+- Los SMS simulados se leen en `/simulado/sms`: en ensayo, solo con una clave propia o desde una IP permitida, y si no, 404. En producción la ruta no existe.
 
 ## Base de datos externa
 Los datos viajan por la red y los guarda un servidor que no es el de la API.

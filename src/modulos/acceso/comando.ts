@@ -17,7 +17,8 @@ export interface EnlaceCreado {
 
 /** Los recomendados (docs/06). Los siguientes los nombra un superadmin y los confirma otro. */
 const SUPERADMINS = 3;
-const LIMITE_DE_PUNTOS = 10;
+/** Con el que nace el master de la empresa (decisión 85). */
+const LIMITE_DE_PUNTOS = 50;
 
 function telefonoDe(texto: string): string {
   const limpio = texto.replace(/[\s-]/g, '');

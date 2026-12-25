@@ -222,6 +222,41 @@ describe('códigos por SMS', () => {
     expect(await e.cuantosSms('+240222888888')).toBe(0);
   });
 
+  it('el minuto se cuenta por tipo de código; la hora y el día, por teléfono', async () => {
+    const cuenta = await e.cuenta('agente');
+    const { telefono } = cuenta;
+    const enviar = (proposito: 'activacion' | 'entrada' | 'recuperacion') =>
+      e.servicios.codigos
+        .enviar({
+          proposito,
+          usuarioId: cuenta.id,
+          telefono,
+          aplicacion: 'agente',
+          ip: e.navegador('agente').ip,
+        })
+        .then(
+          () => 'enviado',
+          (error: unknown) => (error as { codigo: string }).codigo,
+        );
+    const TIPOS = ['activacion', 'entrada', 'recuperacion'] as const;
+    for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('enviado');
+    for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('DEMASIADOS_INTENTOS');
+    // Cinco en la hora, sumando los tres tipos
+    await envejecer('61 seconds');
+    expect(await enviar('activacion')).toBe('enviado');
+    expect(await enviar('entrada')).toBe('enviado');
+    expect(await enviar('recuperacion')).toBe('DEMASIADOS_INTENTOS');
+    // Diez en el día
+    await envejecer('1 hour');
+    for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('enviado');
+    await envejecer('61 seconds');
+    expect(await enviar('activacion')).toBe('enviado');
+    expect(await enviar('entrada')).toBe('enviado');
+    await envejecer('1 hour');
+    for (const tipo of TIPOS) expect(await enviar(tipo)).toBe('DEMASIADOS_INTENTOS');
+    expect(await e.cuantosSms(telefono)).toBe(10);
+  });
+
   it('20 por hora desde una IP', async () => {
     const n = e.navegador('agente');
     const estados: number[] = [];
