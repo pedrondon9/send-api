@@ -179,7 +179,7 @@ const esquema = z.object({
   SMS_RECUPERACIONES_POR_DIA: entero(10, 1, 10_000),
   SMS_CODIGOS_POR_IP_HORA: entero(20, 1, 10_000),
   SMS_MAXIMO_DIARIO_ENTRADA: entero(500, 1, 1_000_000),
-  SMS_MAXIMO_DIARIO_RECUPERACION: entero(500, 1, 1_000_000),
+  SMS_MAXIMO_DIARIO_RECUPERACION: entero(200, 1, 1_000_000),
   SMS_PROVEEDOR: z
     .enum(['simulado', 'twilio'], { error: 'debe ser simulado o twilio' })
     .default('simulado'),

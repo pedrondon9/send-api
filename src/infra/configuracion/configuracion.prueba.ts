@@ -165,7 +165,7 @@ describe('acceso', () => {
       recuperacionesPorDia: 10,
       codigosPorIpHora: 20,
       maximoDiarioEntrada: 500,
-      maximoDiarioRecuperacion: 500,
+      maximoDiarioRecuperacion: 200,
     });
     expect(leer({}, 'servidor').acceso).toBeDefined();
     expect(leer({ CLAVE_PIN: undefined }, 'trabajador').acceso).toBeUndefined();
