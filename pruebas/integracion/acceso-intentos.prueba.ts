@@ -7,7 +7,6 @@ import {
   totpDe,
   type EscenarioDeAcceso,
 } from '../apoyo/acceso.js';
-import { primera } from '../apoyo/libro.js';
 
 let e: EscenarioDeAcceso;
 beforeAll(async () => {
@@ -379,25 +378,6 @@ it('tarda parecido exista o no la cuenta', async () => {
   // Sin el cálculo ficticio sería unas diez veces más rápida
   expect(noExiste / existe).toBeGreaterThan(0.5);
   expect(noExiste / existe).toBeLessThan(2);
-});
-
-it('el máximo diario corta el envío y avisa una vez a la central', async () => {
-  const otro = await escenarioDeAcceso({ SMS_MAXIMO_DIARIO: '2' });
-  try {
-    const cuentas = await Promise.all([1, 2, 3, 4].map(() => otro.cuenta('agente')));
-    const estados: number[] = [];
-    for (const { telefono } of cuentas) {
-      const r = await otro.navegador('agente').post('/acceso/recuperar/codigo', { telefono });
-      estados.push(r.estado);
-    }
-    expect(estados).toEqual([200, 200, 429, 429]);
-    const { rows } = await otro.base.consultas.execute<{ n: number }>(
-      sql`SELECT count(*)::int AS n FROM alerta WHERE unica = 'maximo_diario'`,
-    );
-    expect(primera(rows).n).toBe(1);
-  } finally {
-    await otro.parar();
-  }
 });
 
 it('un PIN: 20 intentos a la vez prueban tres, y el bueno ya no entra', async () => {

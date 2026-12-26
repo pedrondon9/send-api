@@ -2,7 +2,7 @@
 
 Claude Code actualiza este archivo al terminar cada fase.
 
-**Fase en curso:** 05, en la rama `fase-05`. Entrega A (acceso) hecha y corregida tras las dos revisiones (decisiones 83 a 89); pendiente de que la apruebe; la B (gestión) no empieza antes
+**Fase en curso:** 05, en la rama `fase-05`. Entrega A (acceso) hecha y corregida tras las dos revisiones (decisiones 83 a 90); pendiente de que la apruebe; la B (gestión) no empieza antes
 **Versión del contrato:** 1.1.0
 
 | Fase | Estado | Fecha | Notas |
@@ -12,7 +12,7 @@ Claude Code actualiza este archivo al terminar cada fase.
 | 02 Dinero y comisiones | Terminada | 2026-12-22 | Fusionada en `main`. `src/dominio`: `Xaf`, puntos básicos, validación de tarifa, cálculo y reparto de envíos, anulaciones y monedero, y estados de una operación. Cobertura completa obligatoria en `pnpm prueba`. Decisiones 62 y 63 |
 | 03 Contrato publicado | Terminada | 2026-12-23 | Fusionada en `main`. Revisada y corregida; integración continua en verde. Contrato `1.0.0` desde los esquemas Zod de `src/contratos`, con 256 rutas que responden 501 `NO_IMPLEMENTADO`. `pnpm contrato:comprobar` y `contrato:publicar`. Tarifa del contrato a `validarTarifa`. Respuestas abiertas y copias `…Entrada` estrictas de `Destinatario`, `Comisiones` y `Tramo`. Decisiones 64 a 66 |
 | 04 Libro de movimientos | Terminada | 2026-12-23 | Fusionada en `main`. Revisada y corregida; integración continua en verde. Tablas `master`, `agencia`, `operacion` (mínima), `cuenta`, `asiento`, `movimiento` e `idempotencia`, con sus reglas en la base. El saldo lo actualiza la base con cada movimiento. `src/modulos/libro`: una función por asiento de `docs/04`, `invertir` y `verificarLibro`. Registro de bloqueos en el orden de `docs/03`, reintento ante interbloqueos, servicio de idempotencia con respuesta cifrada y `pnpm libro:verificar`. Decisiones 67 a 71 |
-| 05 Personal, sesiones y permisos | En curso | | Entrega A: tablas de identidad, contrato `1.1.0`, guarda global, `Origin`, entrada, TOTP, bloqueos, activación, recuperación, PIN, espera, `/yo`, bandeja de SMS con proveedor simulado, `pg-boss` y `pnpm servidor`. Módulo `src/modulos/acceso`. Entrega B: gestión de personal, masters y puntos de venta, y acciones de dos personas. Decisiones 72 a 87 |
+| 05 Personal, sesiones y permisos | En curso | | Entrega A: tablas de identidad, contrato `1.1.0`, guarda global, `Origin`, entrada, TOTP, bloqueos, activación, recuperación, PIN, espera, `/yo`, bandeja de SMS con proveedor simulado, `pg-boss` y `pnpm servidor`. Módulo `src/modulos/acceso`. Entrega B: gestión de personal, masters y puntos de venta, y acciones de dos personas. Decisiones 72 a 90 |
 | 06 Clientes y SMS | Pendiente | | |
 | 07 Envíos en agencia y caja | Pendiente | | |
 | 08 Monedero | Pendiente | | |

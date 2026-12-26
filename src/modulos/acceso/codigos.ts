@@ -22,6 +22,12 @@ const PLANTILLAS = {
   recuperacion: 'codigo_recuperacion_contrasena',
 } as const;
 
+/** Los dos máximos diarios entre todas las cuentas (decisión 90). */
+const MAXIMOS = {
+  entrada: { cerrojo: 1, para: 'para entrar' },
+  recuperacion: { cerrojo: 2, para: 'para recuperar la contraseña y activar cuentas' },
+} as const;
+
 export interface CodigoEnviado {
   readonly id: string;
   readonly caduca: Date;
@@ -90,6 +96,7 @@ export class Codigos {
           caducaEn: enviado.caduca,
         });
       }
+      await this.avisarAlOchenta(tx, proposito);
       return { enviado };
     });
     if (resultado.enviado === undefined) {
@@ -161,7 +168,46 @@ export class Codigos {
       : { id: fila.id, caduca: new Date(fila.caduca), reenviarDesde: new Date(fila.reenviar) };
   }
 
-  /** Segundos hasta poder enviar otro, o 0. El tope del día avisa a la central al alcanzarse. */
+  /** El máximo diario que gasta un código, y qué envíos cuentan para él. */
+  private maximoDe(proposito: Proposito) {
+    const { politica } = this.configuracion;
+    const grupo = proposito === 'entrada' ? 'entrada' : 'recuperacion';
+    return {
+      grupo,
+      ...MAXIMOS[grupo],
+      maximo:
+        grupo === 'entrada' ? politica.maximoDiarioEntrada : politica.maximoDiarioRecuperacion,
+      // A una cuenta que no existe no se le envía nada
+      suyos: sql`usuario_id IS NOT NULL AND (proposito = 'entrada') = ${grupo === 'entrada'}`,
+    } as const;
+  }
+
+  private async avisarAlOchenta(tx: Consultas, proposito: Proposito): Promise<void> {
+    const { grupo, para, maximo, suyos } = this.maximoDe(proposito);
+    const { rows } = await tx.execute<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM codigo_verificacion
+      WHERE ${suyos} AND creado_en > now() - interval '1 day'`);
+    if ((rows[0]?.n ?? 0) < Math.ceil((maximo * 4) / 5)) return;
+    await this.avisar(tx, {
+      gravedad: 'media',
+      texto: `Los códigos por SMS ${para} han llegado al 80 % de su máximo diario`,
+      unica: `maximo_diario_80:${grupo}`,
+    });
+  }
+
+  /** Una vez al día: una alerta de ayer sin cerrar no calla la de hoy. */
+  private async avisar(
+    tx: Consultas,
+    alerta: { readonly gravedad: 'alta' | 'media'; readonly texto: string; readonly unica: string },
+  ): Promise<void> {
+    const { rows } = await tx.execute<{ dia: string }>(
+      sql`SELECT to_char(now(), 'YYYY-MM-DD') AS dia`,
+    );
+    const unica = `${alerta.unica}:${rows[0]?.dia ?? ''}`;
+    await crearAlerta(tx, { ...alerta, tipo: 'sms_fallido', unica });
+  }
+
+  /** Segundos hasta poder enviar otro, o 0. El máximo diario avisa a la central al alcanzarse. */
   private async esperaPorLimites(
     tx: Consultas,
     proposito: Proposito,
@@ -169,6 +215,9 @@ export class Codigos {
     ip: string,
   ): Promise<number> {
     const { politica } = this.configuracion;
+    const { grupo, cerrojo, para, maximo, suyos } = this.maximoDe(proposito);
+    // El último cerrojo, después de los de IP y teléfono: el máximo y su aviso también son exactos
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(76, ${cerrojo})`);
     // Cada límite se libera cuando el envío número `maximo`, contando hacia atrás, sale del plazo
     const espera = (filtro: ReturnType<typeof sql>, maximo: number, plazoS: number) => sql`(
       SELECT ceil(extract(epoch FROM creado_en + make_interval(secs => ${plazoS}) - now()))::int
@@ -189,7 +238,7 @@ export class Codigos {
     // En IPv6, su red /64
     const mismaIp = sql`ip <<= network(set_masklen(${ip}::inet, CASE family(${ip}::inet) WHEN 4 THEN 32 ELSE 64 END))`;
     const { rows } = await tx.execute<{ espera: number; tope: number | null }>(sql`
-      SELECT ${espera(sql`usuario_id IS NOT NULL`, politica.smsMaximoDiario, 86_400)} AS tope, greatest(
+      SELECT ${espera(suyos, maximo, 86_400)} AS tope, greatest(
         ${espera(mismoTipo, 1, ENTRE_ENVIOS_S)},
         ${espera(mismoTelefono, porHora, 3600)},
         ${espera(mismoTelefono, porDia, 86_400)},
@@ -197,11 +246,10 @@ export class Codigos {
         0) AS espera`);
     const { espera: propia = 0, tope = null } = rows[0] ?? {};
     if (tope !== null) {
-      await crearAlerta(tx, {
-        tipo: 'sms_fallido',
+      await this.avisar(tx, {
         gravedad: 'alta',
-        texto: 'Se ha alcanzado el máximo diario de códigos por SMS: no se envían más',
-        unica: 'maximo_diario',
+        texto: `Se ha alcanzado el máximo diario de códigos por SMS ${para}: no se envían más`,
+        unica: `maximo_diario:${grupo}`,
       });
     }
     return Math.max(propia, tope ?? 0);

@@ -139,7 +139,8 @@ La agencia de origen conoce el código de cobro y el importe. Con otra agencia d
 
 ## Abuso del registro
 - Solo prefijos de Guinea Ecuatorial.
-- Límites de SMS por teléfono (1 por minuto para cada tipo de código, y 5 por hora y 10 al día; los de recuperar la contraseña se cuentan aparte, con sus propios 5 y 10, para que nadie deje a otra persona sin códigos para entrar), IP (20 por hora), dispositivo y total diario, con corte y alerta. Cuentan igual exista o no la cuenta.
+- Límites de SMS por teléfono (1 por minuto para cada tipo de código, y 5 por hora y 10 al día; los de recuperar la contraseña se cuentan aparte, con sus propios 5 y 10, para que nadie deje a otra persona sin códigos para entrar), IP (20 por hora), dispositivo y total diario, con corte y alerta. Cuentan igual exista o no la cuenta, salvo el total diario, que solo cuenta los SMS que se envían.
+- El total diario son dos máximos entre todas las cuentas, 500 cada uno y configurables: uno para los códigos de entrada, que exigen la contraseña correcta, y otro para los de recuperar la contraseña y activar la cuenta. Agotar uno no corta el otro. Cada uno crea una alerta al llegar al 80 % y otra al agotarse, como mucho una vez al día.
 - Al entrar, si el código enviado hace menos de un minuto sigue vigente, vale ese y no se envía otro SMS. Uno ya usado, anulado o con sus 5 intentos gastados no se reutiliza. Si el último ya se usó bien, se envía otro sin esperar el minuto, y cuenta para los topes de la hora y del día; en los demás casos hay que esperar a que pase.
 - La respuesta es la misma exista o no la cuenta.
 

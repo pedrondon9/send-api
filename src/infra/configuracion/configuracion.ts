@@ -73,7 +73,10 @@ export interface Politica {
   readonly recuperacionesPorHora: number;
   readonly recuperacionesPorDia: number;
   readonly codigosPorIpHora: number;
-  readonly smsMaximoDiario: number;
+  /** Entre todas las cuentas. Los de entrar exigen la contraseña correcta (decisión 90). */
+  readonly maximoDiarioEntrada: number;
+  /** Los de recuperar la contraseña y activar la cuenta. */
+  readonly maximoDiarioRecuperacion: number;
 }
 
 export interface ConfiguracionDeSms {
@@ -175,7 +178,8 @@ const esquema = z.object({
   SMS_RECUPERACIONES_POR_HORA: entero(5, 1, 1000),
   SMS_RECUPERACIONES_POR_DIA: entero(10, 1, 10_000),
   SMS_CODIGOS_POR_IP_HORA: entero(20, 1, 10_000),
-  SMS_MAXIMO_DIARIO: entero(500, 1, 1_000_000),
+  SMS_MAXIMO_DIARIO_ENTRADA: entero(500, 1, 1_000_000),
+  SMS_MAXIMO_DIARIO_RECUPERACION: entero(500, 1, 1_000_000),
   SMS_PROVEEDOR: z
     .enum(['simulado', 'twilio'], { error: 'debe ser simulado o twilio' })
     .default('simulado'),
@@ -343,7 +347,8 @@ function politicaDe(v: z.output<typeof esquema>): Politica {
     recuperacionesPorHora: v.SMS_RECUPERACIONES_POR_HORA,
     recuperacionesPorDia: v.SMS_RECUPERACIONES_POR_DIA,
     codigosPorIpHora: v.SMS_CODIGOS_POR_IP_HORA,
-    smsMaximoDiario: v.SMS_MAXIMO_DIARIO,
+    maximoDiarioEntrada: v.SMS_MAXIMO_DIARIO_ENTRADA,
+    maximoDiarioRecuperacion: v.SMS_MAXIMO_DIARIO_RECUPERACION,
   };
 }
 
