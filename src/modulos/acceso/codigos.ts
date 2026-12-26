@@ -12,7 +12,7 @@ import type { BandejaDeSms } from '../mensajes/index.js';
 export type Proposito = 'activacion' | 'entrada' | 'recuperacion';
 
 const VIGENCIA_S = 300;
-/** Entre dos códigos del mismo tipo al mismo teléfono (decisión 83). */
+/** Entre dos códigos del mismo tipo al mismo teléfono, salvo tras usar el de entrada (decisión 83). */
 const ENTRE_ENVIOS_S = 60;
 const INTENTOS = 5;
 
@@ -182,11 +182,15 @@ export class Codigos {
       AND (proposito = 'recuperacion') = ${recupera}`;
     const porHora = recupera ? politica.recuperacionesPorHora : politica.codigosPorHora;
     const porDia = recupera ? politica.recuperacionesPorDia : politica.codigosPorDia;
+    // Quien ya usó su código de entrada demostró tener el teléfono: no espera el minuto. Uno sin usar
+    // sí hace esperar (decisión 83)
+    const mismoTipo = sql`${mismoTelefono} AND proposito = ${proposito}
+      AND (proposito <> 'entrada' OR usado_en IS NULL)`;
     // En IPv6, su red /64
     const mismaIp = sql`ip <<= network(set_masklen(${ip}::inet, CASE family(${ip}::inet) WHEN 4 THEN 32 ELSE 64 END))`;
     const { rows } = await tx.execute<{ espera: number; tope: number | null }>(sql`
       SELECT ${espera(sql`usuario_id IS NOT NULL`, politica.smsMaximoDiario, 86_400)} AS tope, greatest(
-        ${espera(sql`${mismoTelefono} AND proposito = ${proposito}`, 1, ENTRE_ENVIOS_S)},
+        ${espera(mismoTipo, 1, ENTRE_ENVIOS_S)},
         ${espera(mismoTelefono, porHora, 3600)},
         ${espera(mismoTelefono, porDia, 86_400)},
         ${espera(mismaIp, politica.codigosPorIpHora, 3600)},

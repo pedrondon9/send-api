@@ -293,19 +293,52 @@ describe('códigos por SMS', () => {
     const paso = { codigo, recordarDispositivo: false };
     expect((await segundo.post('/acceso/segundo-factor', paso)).estado).toBe(200);
 
-    // Ya usado, no vale para nadie más ni se reutiliza: hay que esperar al minuto
+    // Ya usado, no vale para nadie más ni se reutiliza: se envía otro sin esperar el minuto
     expect((await primero.post('/acceso/segundo-factor', paso)).cuerpo.codigo).toBe(
       'CODIGO_INCORRECTO',
     );
-    const tercero = await e.navegador('agente').entrar(cuenta.identificador);
-    expect(tercero.cuerpo.codigo).toBe('DEMASIADOS_INTENTOS');
-    expect(tercero.cuerpo.detalle.esperaSegundos).toBeLessThanOrEqual(60);
-    await envejecer('61 seconds');
     expect((await e.navegador('agente').entrar(cuenta.identificador)).estado).toBe(200);
+    expect(await e.cuantosSms(cuenta.telefono)).toBe(2);
     // Pasado el minuto se envía otro, aunque el anterior siguiera vigente
     await envejecer('61 seconds');
     expect((await e.navegador('agente').entrar(cuenta.identificador)).estado).toBe(200);
     expect(await e.cuantosSms(cuenta.telefono)).toBe(3);
+  });
+
+  it('tras usar el código de entrada se envía otro sin esperar, con los topes de hora y día', async () => {
+    const cuenta = await e.cuenta('agente');
+    const entrar = async () => {
+      const n = e.navegador('agente');
+      const r = await n.entrar(cuenta.identificador);
+      if (r.estado !== 200) return r.cuerpo.codigo;
+      const paso = { codigo: await e.codigo(cuenta.telefono), recordarDispositivo: false };
+      return (await n.post('/acceso/segundo-factor', paso)).estado;
+    };
+    for (const enviados of [5, 10]) {
+      for (let i = 0; i < 5; i++) expect(await entrar()).toBe(200);
+      // Cinco en la hora: ni con el último usado
+      expect(await entrar()).toBe('DEMASIADOS_INTENTOS');
+      expect(await e.cuantosSms(cuenta.telefono)).toBe(enviados);
+      await envejecer('1 hour');
+    }
+    // Diez en el día
+    expect(await entrar()).toBe('DEMASIADOS_INTENTOS');
+  });
+
+  it('un código de entrada gastado con fallos, o uno usado de otro tipo, sí hacen esperar', async () => {
+    const cuenta = await e.cuenta('agente');
+    await e.navegador('agente').entrar(cuenta.identificador);
+    await e.ejecutar(
+      sql`UPDATE codigo_verificacion SET intentos = 5 WHERE telefono = ${cuenta.telefono}`,
+    );
+    const r = await e.navegador('agente').entrar(cuenta.identificador);
+    expect(r.cuerpo.codigo).toBe('DEMASIADOS_INTENTOS');
+    expect(r.cuerpo.detalle.esperaSegundos).toBeLessThanOrEqual(60);
+
+    expect((await pedir(e.navegador('agente'), cuenta.telefono)).estado).toBe(200);
+    await e.ejecutar(sql`UPDATE codigo_verificacion SET usado_en = now()
+      WHERE telefono = ${cuenta.telefono} AND proposito = 'recuperacion'`);
+    expect((await pedir(e.navegador('agente'), cuenta.telefono)).estado).toBe(429);
   });
 
   it('20 por hora desde una IP', async () => {
